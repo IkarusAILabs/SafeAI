@@ -161,9 +161,11 @@
   kind: scan
   path: tests/fixtures/langgraph/representative
   expected_frameworks: [langgraph]
-  expected_rules:
-    TOOL_ORPHAN_IMPLEMENTED: low
-  notes: Conditional-edge workflow recognized; orphan-tool heuristic fires.
+  notes: >-
+    Conditional-edge workflow recognized. Until 2026-11-29 this entry also
+    expected TOOL_ORPHAN_IMPLEMENTED (low); the only such finding named the
+    unattributed bucket `unknown:unattributed`, not a tool. #324 fixed that
+    defect, so the expectation recorded the bug and was removed.
 
 - id: llamaindex-rag
   intent: positive

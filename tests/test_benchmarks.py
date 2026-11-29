@@ -89,3 +89,18 @@ def test_result_payload_structured(tmp_path):
     for result in payload["results"]:
         assert set(result) >= {"id", "intent", "status", "mismatches",
                                "observed", "duration_s"}
+
+
+def test_full_catalog_passes():
+    """The release checklist runs the full catalog (``--subset full``) and
+    blocks the release on a failure. Pull-request CI ran only the smoke
+    subset, so an expectation that a fix made wrong (#324) went unseen
+    until the v2.17.0 release checklist stopped on it. Every entry runs
+    here, so a pull request finds it first."""
+    runner = _load_runner()
+    failures = []
+    for entry in runner.load_catalog():
+        result = runner.run_entry(entry)
+        if result.get("status") == "fail":
+            failures.append((entry["id"], result.get("mismatches")))
+    assert failures == []
