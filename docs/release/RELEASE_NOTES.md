@@ -3,6 +3,70 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.17.0 (2026-11-29)
+
+**Credibility track.** This release adds no new signal. It makes the
+statements SafeAI already makes checkable, and makes the gates refuse
+where they used to pass without checking.
+
+### Upgrading: exit codes that change
+
+All three changes refuse where a run used to pass:
+
+- **Authority gates against a baseline with no diff to read exit 2.**
+  `--fail-on-authority-change`, `--fail-on-escalation`,
+  `--unknown-authority block` or a policy `authority.unknown: deny`
+  against a baseline with neither `tool_surface` nor
+  `normalized_capabilities` used to exit 0. Re-baseline, or pass
+  `--allow-diff-blind-baseline` to keep the old warning.
+- **`--unknown-authority block` needs `--baseline`.** Without one it is a
+  usage error. A policy file that sets `authority.unknown: deny` with no
+  baseline only warns.
+- **Gate inputs that could never work refuse.** A `--policy` file that
+  does not exist, and a `--fail-on-rule` pattern that matches only
+  escalation rules, exit 2.
+
+### What's new
+
+- **Analysis completeness.** Every report says whether each collected
+  file was read and analysed (`analysis_completeness`). A partial scan
+  prints a warning; `--strict-analysis` makes it exit 2.
+- **Tool functions hold their own authority.** In CrewAI, LangChain,
+  LangGraph, OpenAI Agents, Google ADK, LlamaIndex, Haystack, Semantic
+  Kernel, Microsoft Agent Framework and AutoGen files, the shell, file and
+  HTTP calls in a registered tool's body are attributed to that tool,
+  with their line and access mode.
+- **Verifiable provenance.** The release ships the Sigstore bundle of its
+  build-provenance attestation, `safeai-2.17.0-provenance.sigstore.json`,
+  in place of an unsigned statement. See
+  [docs/reference/VERIFICATION.md](../reference/VERIFICATION.md).
+
+### Fixed
+
+- A parser failure no longer aborts the scan; it is a diagnostic.
+- A project with only infrastructure-as-code files (Terraform, Kubernetes
+  RBAC, CloudFormation, Serverless, Helm) is counted as analysed.
+- Bedrock Agent, Azure AI Foundry and n8n are no longer reported for
+  files that only mention them.
+- AutoGen agents are inventoried and named by their own names.
+- `safeai scan` on a path that does not exist exits 2.
+
+### Benchmark
+
+The authority benchmark holds 58/58. Its digests changed: tool-body
+attribution closed a blind spot that 13 expected answers had recorded,
+and the project owner reviewed and revised those 13 answers (see
+`docs/benchmarks/authority/REVIEW_TOOL_BODIES.md`).
+
+### Research (study tooling, outside the scanner)
+
+Protocols and tooling for the credibility track: external corpus review
+(C-1), a real-world change study (C-2, targets confirmed, run under way),
+incident replay (C-3), an authority-surface census (C-5) and a claims
+ledger in CI (C-8). No study result is published in this release.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.16.0 (2026-11-06)
 
 **Change Coverage, Identity & Governance Evidence, IaC Collectors.** One

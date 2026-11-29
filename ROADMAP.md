@@ -711,7 +711,7 @@ lower its bar.
 Guarantee checks that need no labeller (G-1 to G-6, opened 2026-11-14:
 gate inputs fail closed, incomplete analysis, release verification,
 benchmark reproduction, a wider claims ledger, owner decisions) are in
-`docs/research/CREDIBILITY_TRACK.md`. G-1 to G-3 are done; the rest are PLANNED.
+`docs/research/CREDIBILITY_TRACK.md`. G-1 to G-3 and G-6 are done; G-4 and G-5 are PLANNED.
 
 Process items that also bear on credibility stay where they are: P-1
 (DCO as a required check), P-2 (OpenSSF Best Practices), P-3 (required
@@ -814,6 +814,12 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
+- **v2.17.0** — Credibility track, first release: fail-closed gates
+  (#333, G-1), analysis completeness (G-2), verifiable release
+  provenance (G-3), tool-body attribution across the Python frameworks
+  with 13 owner-reviewed benchmark truth revisions (58/58, new
+  digests), and study tooling and protocols for C-1 to C-8. No new
+  signal; no study result published.
 - **v2.16.0** — Plans v2.14 to v2.16 in one release (no v2.14.0 or
   v2.15.0): delegation and identity changes in the OCSF export,
   LangGraph and AutoGen delegation, Kubernetes and organisation

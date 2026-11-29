@@ -2,7 +2,7 @@
 
 How to check that a SafeAI release is the one this repository built.
 
-Current release: **v2.16.0**. Releases are at
+Current release: **v2.17.0**. Releases are at
 https://github.com/IkarusAILabs/SafeAI/releases.
 
 Every step below is run against the latest release by the
@@ -51,8 +51,8 @@ Needs [`gh`](https://cli.github.com) (signed in),
 
 ```bash
 git clone https://github.com/IkarusAILabs/SafeAI.git
-bash SafeAI/scripts/verify_release.sh 2.16.0
-# Expected last line: All checks passed for v2.16.0.
+bash SafeAI/scripts/verify_release.sh 2.17.0
+# Expected last line: All checks passed for v2.17.0.
 ```
 
 With no version, the script verifies the latest release.
@@ -62,7 +62,7 @@ With no version, the script verifies the latest release.
 Set the version once:
 
 ```bash
-VERSION=2.16.0
+VERSION=2.17.0
 REPO=IkarusAILabs/SafeAI
 ```
 
@@ -80,13 +80,13 @@ Without `gh`, download each asset from
 
 ```bash
 sha256sum -c SHA256SUMS
-# Expected: four lines ending in ": OK"
+# Expected: three lines ending in ": OK" (four up to v2.16.0)
 ```
 
 On macOS use `shasum -a 256 -c SHA256SUMS`. On Windows (PowerShell):
 
 ```powershell
-$VERSION = "2.16.0"
+$VERSION = "2.17.0"
 $wheel = "safeai_static_analyzer-$VERSION-py3-none-any.whl"
 $hash = (Get-FileHash -Algorithm SHA256 $wheel).Hash.ToLower()
 $expected = (Get-Content SHA256SUMS | Select-String $wheel).Line.Split()[0]

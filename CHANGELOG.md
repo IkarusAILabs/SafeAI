@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-11-29
+
+The credibility track's first release: study tooling and protocols,
+fail-closed gates, analysis completeness and verifiable provenance.
+Exit codes change in three places, all toward refusing: see *Changed*
+and *Fixed*. The authority benchmark holds 58/58 with new digests
+(tool-body attribution and thirteen owner-reviewed truth revisions).
+
 ### Added
 
 - **Release verification is tested against the latest release (G-3).**
@@ -119,6 +127,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A Terraform-only project was reported as "nothing analysed".**
+  `analysis_completeness` counted only the files the source loader
+  reads, so a project the IaC collectors had read (Terraform,
+  Kubernetes RBAC, CloudFormation, Serverless, Helm) showed
+  `nothing_analysed`, and `--strict-analysis` refused it. IaC files now
+  count as collected and read; an IaC file the collectors could not
+  parse is an `iac_parsing` failure. Found while preparing this release:
+  four authority-benchmark inputs were affected. Benchmark digests are
+  unchanged.
 - **`docs/reference/VERIFICATION.md` described v2.3.0 under the
   repository's earlier address, and two checks that cannot work.** It is
   rewritten for the current release. The `slsa-verifier` step is
@@ -309,9 +326,10 @@ the scanner is unchanged and gains no network path.
 
 ### Not yet done
 
-- No study has run. C-2 targets await the owner's confirmation and
-  pinned ranges; no incident has been verified (each needs two people to
-  set its visibility and expected rules); no reviewer has labelled anything.
+- No study result is published. The C-2 targets are confirmed and the
+  history run is under way; nothing has been labelled. No incident has
+  been verified (each needs two people), and the C-5 census aggregate
+  waits for its 30-repository human check.
 
 ## [2.16.0] - 2026-11-06
 
