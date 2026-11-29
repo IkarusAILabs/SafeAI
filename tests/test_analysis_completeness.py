@@ -219,3 +219,29 @@ def test_strict_analysis_takes_precedence_over_findings(tmp_path):
     _add_unreadable(root)
     rc, _, _ = _scan(root, tmp_path, "--strict-analysis")
     assert rc == 2
+
+
+def test_infrastructure_as_code_files_count_as_analysed(tmp_path, capsys):
+    """A Terraform-only project was reported as nothing_analysed, and
+    --strict-analysis refused it, though the IaC collectors read it."""
+    root = tmp_path / "tf"
+    root.mkdir()
+    (root / "main.tf").write_text(
+        'resource "aws_iam_role" "agent" {\n  name = "agent-role"\n}\n', encoding="utf-8")
+    rc, report, _ = _scan(root, tmp_path, "--strict-analysis")
+    assert rc == 0
+    completeness = report["analysis_completeness"]
+    assert (completeness["status"], completeness["files_collected"],
+            completeness["files_read"]) == ("complete", 1, 1)
+    assert "analysis is" not in capsys.readouterr().err
+
+
+def test_unparsed_infrastructure_as_code_is_incomplete():
+    report = {"files_scanned": 1,
+              "iac_correlations": {"files": {"terraform": ["ok.tf", "bad.tf"],
+                                             "unparsed": ["bad.tf"]}}}
+    completeness = build_analysis_completeness(report)
+    assert completeness["status"] == INCOMPLETE
+    assert (completeness["files_collected"], completeness["files_read"]) == (3, 2)
+    assert completeness["failures"] == [
+        {"file": "bad.tf", "stage": "iac_parsing", "component": "iac"}]

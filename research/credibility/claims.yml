@@ -224,14 +224,17 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.16.0'
+  quote: 'Current release: v2.17.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.16.0
+  claimed: 2.17.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.16.0'
+    until: '2026-11-29'
+    why: release v2.17.0
   - quote: 'Current release: v2.3.0'
     until: '2026-11-15'
     why: stale; thirteen releases behind, under the repository's earlier address
@@ -241,10 +244,11 @@ claims:
   retrieved: '2026-11-08'
   quote: 'Released. Current release: v2.16.0.'
   kind: count
-  status: counted
+  status: stale
   count: release
   claimed: 2.16.0
-  note: Fails the check at the next release until the page is updated (or this is marked stale).
+  note: Marked stale at the v2.17.0 release (2026-11-29); the owner updates the website, then
+    the quote is re-taken with --web and the status returns to counted.
   replaced:
   - quote: Completed · Pending Release
     until: '2026-11-08'

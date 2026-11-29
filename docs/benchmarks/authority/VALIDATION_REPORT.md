@@ -280,7 +280,7 @@ accuracy without coverage does not graduate.
   delegation and three IaC collectors leave both digests unchanged;
   eleven new pending cases (forty-four pending in all), none reviewed
   yet.
-- Unreleased (tool-body attribution, #334): shell, file and HTTP calls
+- v2.17.0 (tool-body attribution, #334): shell, file and HTTP calls
   in registered Python tool functions are attributed to that tool.
   Thirteen cases whose truth recorded the old gap were revised by the
   project owner on review of their inputs

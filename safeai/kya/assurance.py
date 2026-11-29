@@ -123,6 +123,18 @@ INCOMPLETE = "incomplete"
 NOTHING_ANALYSED = "nothing_analysed"
 
 
+def _iac_files(report):
+    """(read, unparsed) IaC file paths from the IaC collectors' record."""
+    iac = report.get("iac_correlations")
+    files = (iac or {}).get("files") if isinstance(iac, dict) else None
+    if not isinstance(files, dict):
+        return set(), set()
+    unparsed = {str(p) for p in files.get("unparsed") or []}
+    read = {str(p) for kind, paths in files.items() if kind != "unparsed"
+            for p in paths or []} - unparsed
+    return read, unparsed
+
+
 def build_analysis_completeness(report):
     """Say whether every collected file was read and analysed.
 
@@ -133,6 +145,14 @@ def build_analysis_completeness(report):
     read, a parser, component extractor or analyser plugin raised, or a
     configuration file could not be parsed. ``nothing_analysed`` means no
     file was read at all, so an absence of findings says nothing.
+
+    Infrastructure-as-code files (Terraform, Kubernetes RBAC,
+    CloudFormation, Serverless, Helm) are read by the IaC collectors, not
+    the source loader, so they are counted from
+    ``iac_correlations["files"]``: a Terraform-only project is analysed,
+    not empty. An IaC file the collectors could not read or parse
+    (``unparsed``) is collected but not read, as an ``iac_parsing``
+    failure.
 
     Deterministic: failures are sorted and carry no error text, which can
     hold host paths. The full text stays in ``report["diagnostics"]``.
@@ -157,8 +177,12 @@ def build_analysis_completeness(report):
             failures.add((finding.get("file") or "", "configuration_parsing",
                           finding["rule_id"]))
 
-    collected = int(report.get("files_scanned") or 0)
-    files_read = max(collected - len(unread), 0)
+    iac_read, iac_unparsed = _iac_files(report)
+    for path in iac_unparsed:
+        failures.add((path, "iac_parsing", "iac"))
+
+    collected = int(report.get("files_scanned") or 0) + len(iac_read) + len(iac_unparsed)
+    files_read = max(collected - len(unread) - len(iac_unparsed), 0)
     if files_read == 0:
         status = NOTHING_ANALYSED
     elif failures:

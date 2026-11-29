@@ -480,7 +480,26 @@ signal and change no measured number.
 | G-3 | **Release verification that works for the current release.** `docs/reference/VERIFICATION.md` rewritten for the current release and address; `scripts/verify_release.sh` runs its steps and the `verify-release` workflow runs the script against the latest release. | Signatures, SBOM and provenance count only if a reader can verify them by following the document | The workflow passes, and the version on the page is a counted claim in the ledger (`verification-release`) | **DONE (2026-11-15)**; see *Left open by G-3* |
 | G-4 | **Benchmark reproducible from a clean clone.** One documented command recomputes the published digest; CI fails if the report and the recomputed value differ. | The published numbers can be re-derived, not only read | The command and the check exist; how much the `authority-benchmark` job already covers is not yet checked | PLANNED |
 | G-5 | **Wider claims ledger.** Extend `claims.yml` (C-8) to `SECURITY.md`, `docs/reference/LIMITATIONS.md`, the action's Marketplace text and the package metadata; point the README badges at the current repository address. | Claims outside the README and the website are unchecked today | Each added claim is `counted`, `tested`, `limitation`, or listed as `unmeasured` with its study | PLANNED |
-| G-6 | **Owner decisions.** Close or refresh the "scan and share" issues (#129–#141) that C-6 replaces; decide P-1 (DCO as a required check) and P-3 (required review). At 2026-11-14 `main` requires `Lint` and `Tests (Python 3.11)` only. | The stated process and the enforced process should be the same | Decisions recorded here | PLANNED (owner) |
+| G-6 | **Owner decisions.** Close or refresh the "scan and share" issues (#129–#141) that C-6 replaces; decide P-1 (DCO as a required check) and P-3 (required review). At 2026-11-14 `main` requires `Lint` and `Tests (Python 3.11)` only. | The stated process and the enforced process should be the same | Decisions recorded here | **DONE (2026-11-29)**; see *G-6, decisions* |
+
+**G-6, decisions (owner, 2026-11-29).**
+
+- **Required checks on `main` (P-1).** `DCO sign-off`, `Lint`,
+  `Tests (Python 3.11 / 3.12 / 3.13)` and `Authority benchmark (Python
+  3.11 / 3.12 / 3.13)` are required, with branches up to date before
+  merging. Before, only `Lint` and `Tests (Python 3.11)` were.
+- **Required review (P-3): not enforced.** The project has one
+  maintainer, and administrators are held to the rules, so a required
+  approving review would block every change. Revisit when a second
+  maintainer joins. OpenSSF Scorecard's Code-Review check stays low
+  until then; that is stated here, not hidden.
+- **"Scan and share" issues.** #129–#132 and #135–#141 are closed as
+  not planned, each with a note pointing to C-2, C-5 and C-6. A false
+  positive or a missed capability is still welcome as a bug report.
+- **`--strict-analysis`** stays opt-in; an incomplete scan now warns
+  (see *Left open by G-2*).
+- **Release provenance.** The unsigned statement is replaced by the
+  signed attestation bundle (see *Left open by G-3*).
 
 **G-1, what was found (2026-11-14).** Each was reproduced on `main` at
 `2ee0cd3` before the fix.
