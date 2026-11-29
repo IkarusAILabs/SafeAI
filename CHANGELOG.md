@@ -31,7 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A scan that read no file reports `nothing_analysed`.
 - **`--strict-analysis`** exits 2 when the status is not `complete`,
   after the reports are written, and takes precedence over exit 1.
-  Without the flag the exit code is unchanged.
+  Without the flag the exit code is unchanged, and an incomplete scan
+  prints a warning on stderr that names the failures and the flag. The
+  gate stays opt-in (owner decision, 2026-11-29) so that existing CI
+  jobs keep their exit codes.
 
 ### Changed
 

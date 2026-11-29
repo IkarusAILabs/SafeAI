@@ -150,9 +150,32 @@ def test_unparseable_configuration_finding_is_incomplete():
 
 # --- the gate -----------------------------------------------------------------
 
-def test_strict_analysis_passes_a_complete_scan(project, tmp_path):
+def test_strict_analysis_passes_a_complete_scan(project, tmp_path, capsys):
     rc, _, _ = _scan(project, tmp_path, "--strict-analysis")
     assert rc == 0
+    assert "analysis is" not in capsys.readouterr().err
+
+
+def test_without_the_flag_an_incomplete_scan_warns_and_keeps_its_exit_code(
+        project, tmp_path, capsys):
+    rc, _, _ = _scan(project, tmp_path)
+    assert rc == 0
+    assert "analysis is" not in capsys.readouterr().err
+    _add_unreadable(project)
+    rc, report, _ = _scan(project, tmp_path)
+    assert rc == 0
+    err = capsys.readouterr().err
+    assert "safeai: warning: analysis is incomplete (1 of 2 collected files read" in err
+    assert "pass --strict-analysis to fail an incomplete scan" in err
+    assert report["analysis_completeness"]["status"] == "incomplete"
+
+
+def test_without_the_flag_an_empty_scan_root_warns(tmp_path, capsys):
+    root = tmp_path / "empty"
+    root.mkdir()
+    rc, _, _ = _scan(root, tmp_path)
+    assert rc == 0
+    assert "safeai: warning: analysis is nothing_analysed" in capsys.readouterr().err
 
 
 def test_strict_analysis_refuses_an_unreadable_file(project, tmp_path, capsys):
