@@ -12,11 +12,15 @@ Invariants:
     1. Any filename containing an X.Y.Z version must contain exactly
        <version> (no historical artifacts, e.g. safeai-2.0.1-*.json).
     2. Every wheel/sdist basename must contain <version>.
-    3. Exactly one ``*-sbom.spdx.json`` and one ``*-slsa-provenance.json``,
-       both carrying <version>; no generically named ``provenance.json``.
+    3. Exactly one ``*-sbom.spdx.json`` and one
+       ``*-provenance.sigstore.json`` (a Sigstore bundle), both carrying
+       <version>; no generically named ``provenance.json`` and no
+       unsigned ``*-slsa-provenance.json`` statement.
     4. Every wheel/sdist has a ``.sig`` + ``.pem`` Cosign sidecar.
-    5. ``SHA256SUMS`` lists every wheel/sdist/SBOM/provenance file with a
-       digest matching the recomputed SHA-256 (signature-to-artifact link).
+    5. ``SHA256SUMS`` lists every wheel/sdist/SBOM file with a digest
+       matching the recomputed SHA-256 (signature-to-artifact link). The
+       signatures, certificates and the Sigstore bundle verify themselves
+       and are not listed.
 
 Exit codes: 0 pass · 1 invariant violated · 2 usage error.
 """
@@ -25,11 +29,31 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import sys
 
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
+BUNDLE_SUFFIX = "-provenance.sigstore.json"
+BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle"
+
+
+def _bundle_problems(path, name):
+    """A Sigstore bundle is JSON with a sigstore media type and a DSSE envelope."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            bundle = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return [f"{name}: not a readable JSON Sigstore bundle ({exc})"]
+    if not isinstance(bundle, dict):
+        return [f"{name}: not a Sigstore bundle"]
+    problems = []
+    if not str(bundle.get("mediaType", "")).startswith(BUNDLE_MEDIA_TYPE):
+        problems.append(f"{name}: mediaType is not a Sigstore bundle")
+    if not isinstance(bundle.get("dsseEnvelope"), dict):
+        problems.append(f"{name}: no DSSE envelope")
+    return problems
 
 
 def sha256_file(path):
@@ -66,17 +90,22 @@ def verify(assets_dir, version):
         if version not in name:
             problems.append(f"{name}: package filename lacks version {version}")
 
-    # 3. Exactly one versioned SBOM + one versioned SLSA provenance.
+    # 3. Exactly one versioned SBOM + one versioned Sigstore provenance bundle.
     sboms = [n for n in files if n.endswith("-sbom.spdx.json")]
-    slsa = [n for n in files if n.endswith("-slsa-provenance.json")]
+    bundles = [n for n in files if n.endswith(BUNDLE_SUFFIX)]
     if len(sboms) != 1:
         problems.append(f"expected exactly one *-sbom.spdx.json, found {sboms}")
-    if len(slsa) != 1:
-        problems.append(
-            f"expected exactly one *-slsa-provenance.json, found {slsa}")
+    if len(bundles) != 1:
+        problems.append(f"expected exactly one *{BUNDLE_SUFFIX}, found {bundles}")
+    for name in bundles:
+        problems += _bundle_problems(os.path.join(assets_dir, name), name)
+    for name in files:
+        if name.endswith("-slsa-provenance.json"):
+            problems.append(f"{name}: unsigned provenance statement; ship the "
+                            f"Sigstore bundle (*{BUNDLE_SUFFIX}) instead")
     if "provenance.json" in files:
         problems.append("provenance.json: generically named provenance; "
-                        "must be versioned *-slsa-provenance.json")
+                        f"must be versioned *{BUNDLE_SUFFIX}")
 
     # 4. Cosign sidecars per package.
     for name in packages:
@@ -95,7 +124,8 @@ def verify(assets_dir, version):
             parts = line.split()
             if len(parts) >= 2:
                 recorded[parts[1]] = parts[0]
-    linked = [n for n in files if n == "SHA256SUMS" or n.endswith((".sig", ".pem"))]
+    linked = [n for n in files
+              if n == "SHA256SUMS" or n.endswith((".sig", ".pem", BUNDLE_SUFFIX))]
     for name in files:
         if name in linked:
             continue

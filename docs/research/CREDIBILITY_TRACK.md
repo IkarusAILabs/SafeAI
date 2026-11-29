@@ -549,11 +549,13 @@ Cosign step was not run by hand; the workflow runs it.
 
 **Left open by G-3.**
 
-- The release still ships `safeai-X.Y.Z-slsa-provenance.json`. A file
-  with "slsa-provenance" in its name that cannot be verified invites the
-  wrong conclusion. Removing it, or replacing it with the attestation
-  bundle, changes `release.yml` and the asset list and is the owner's
-  decision.
+- ~~The release still ships `safeai-X.Y.Z-slsa-provenance.json`.~~
+  **Owner decision (2026-11-29):** replaced from v2.17.0 by the signed
+  Sigstore bundle of the build-provenance attestation,
+  `safeai-X.Y.Z-provenance.sigstore.json`, which `gh attestation verify
+  --bundle` checks from the release assets alone. The release gate
+  refuses the old statement. `sign-release.yml`, a second attest
+  workflow that had failed on every run since September, is removed.
 - `SHA256SUMS` and the SBOM are unsigned.
 - Release tags are unsigned.
 - Only v2.16.0 was checked. Releases signed before the repository moved

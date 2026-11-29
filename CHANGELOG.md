@@ -35,6 +35,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Releases ship the signed provenance, not an unsigned statement.**
+  Up to v2.16.0 each release carried `safeai-X.Y.Z-slsa-provenance.json`,
+  written by hand in `release.yml`: unsigned, with the git commit as its
+  subject and the repository's earlier address, so no verifier could
+  check it. From v2.17.0 the release carries the Sigstore bundle of the
+  build-provenance attestation as `safeai-X.Y.Z-provenance.sigstore.json`,
+  and `gh attestation verify --bundle` checks the wheel and the sdist
+  against it from the release assets alone. `SHA256SUMS` no longer lists
+  a provenance file. `scripts/verify_release_assets.py` refuses an
+  unsigned statement and checks the bundle's media type and envelope;
+  `scripts/verify_release.sh` verifies the bundle when a release has one.
+  `sign-release.yml`, a second attest workflow that pinned an action
+  version that no longer resolves and failed on every run since
+  September, is removed; the release workflow attests every release.
 - **A requested authority gate no longer passes when the baseline
   cannot answer it (fail-closed).** With `--fail-on-authority-change`,
   `--fail-on-escalation`, `--unknown-authority block`, or a policy file

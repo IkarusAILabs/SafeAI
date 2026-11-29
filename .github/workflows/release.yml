@@ -294,7 +294,7 @@ jobs:
     if: needs.checklist.outputs.floater != 'true'
     runs-on: ubuntu-latest
     permissions:
-      # Least privilege: this job writes SBOM/provenance JSON locally and
+      # Least privilege: this job writes the SBOM and checksums locally and
       # uploads artifacts — it mints no OIDC tokens (Sigstore attestation
       # lives in the sign job, which keeps id-token: write).
       contents: read
@@ -322,28 +322,6 @@ jobs:
       - name: Generate SBOM
         run: python scripts/generate_release_artifacts.py ${{ needs.checklist.outputs.version }}
 
-      - name: Generate SLSA provenance
-        run: |
-          TAG="${{ needs.checklist.outputs.version }}"
-          SHA="${{ needs.checklist.outputs.sha }}"
-          cat > "dist/safeai-${TAG}-slsa-provenance.json" << PROV
-          {
-            "_type": "https://in-toto.io/Statement/v1",
-            "subject": [{"name": "safeai-${TAG}.tar.gz", "digest": {"sha1": "${SHA}"}}],
-            "predicateType": "https://slsa.dev/provenance/v1",
-            "predicate": {
-              "buildType": "https://github.com/ikaruscareer/SafeAI/.github/workflows/release.yml",
-              "externalParameters": {
-                "source": {"uri": "git+https://github.com/ikaruscareer/SafeAI@${SHA}", "digest": {"sha1": "${SHA}"}}
-              },
-              "metadata": {
-                "buildInvocationId": "${{ github.run_id }}",
-                "completeness": {"parameters": true, "environment": false, "materials": false}
-              }
-            }
-          }
-          PROV
-
       - name: Generate SHA-256 checksums
         run: |
           VER="${{ needs.checklist.outputs.version }}"
@@ -362,7 +340,6 @@ jobs:
           path: |
             release-artifacts/safeai-${{ needs.checklist.outputs.version }}-sbom.spdx.json
             dist/SHA256SUMS
-            dist/safeai-${{ needs.checklist.outputs.version }}-slsa-provenance.json
           retention-days: 5
 
   # ── Gate 4: Sign + Attest ────────────────────────────────────────────
@@ -398,6 +375,7 @@ jobs:
           python-version: "3.12"
 
       - name: Attest build provenance (Sigstore)
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -444,7 +422,12 @@ jobs:
           cp dist/*.whl dist/*.tar.gz signed/
           cp dist/*.sig dist/*.pem signed/
           cp attestations/dist/SHA256SUMS signed/
-          cp "attestations/dist/safeai-${VER}-slsa-provenance.json" signed/
+          # The signed Sigstore bundle of the build-provenance attestation
+          # above, so the provenance can be verified from the release
+          # assets alone (gh attestation verify --bundle). It replaces a
+          # hand-written, unsigned statement that no verifier could check.
+          cp "${{ steps.provenance.outputs.bundle-path }}" \
+            "signed/safeai-${VER}-provenance.sigstore.json"
           cp "attestations/release-artifacts/safeai-${VER}-sbom.spdx.json" signed/
           echo "Release assets:"
           ls -la signed/

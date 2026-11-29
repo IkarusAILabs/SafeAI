@@ -18,15 +18,18 @@ If a step stops working, that workflow fails.
 | `safeai_static_analyzer-X.Y.Z.tar.gz` | Source distribution | Checksum, Cosign signature, Sigstore build-provenance attestation |
 | `*.sig`, `*.pem` | Cosign keyless signature and certificate for the wheel and the sdist | — |
 | `safeai-X.Y.Z-sbom.spdx.json` | SPDX SBOM | Checksum only |
-| `safeai-X.Y.Z-slsa-provenance.json` | A descriptive statement written by the release workflow | Checksum only; **not signed, see below** |
-| `SHA256SUMS` | SHA-256 of the wheel, the sdist, the SBOM and the statement | Not signed itself |
+| `safeai-X.Y.Z-provenance.sigstore.json` | From v2.17.0: the Sigstore build-provenance attestation for the wheel and the sdist, as a bundle | Signed (it is the attestation itself) |
+| `safeai-X.Y.Z-slsa-provenance.json` | Up to v2.16.0 only: a descriptive statement written by the release workflow | Checksum only; **not signed, see below** |
+| `SHA256SUMS` | SHA-256 of the wheel, the sdist and the SBOM (up to v2.16.0, also the statement) | Not signed itself |
 
 ## What is not verifiable today
 
 Read this before relying on a check that does not exist.
 
-- **`safeai-X.Y.Z-slsa-provenance.json` is not a verifiable SLSA
-  provenance.** The release workflow writes it by hand. It is unsigned,
+- **`safeai-X.Y.Z-slsa-provenance.json`, shipped up to v2.16.0, is
+  not a verifiable SLSA provenance.** From v2.17.0 it is no longer shipped;
+  the signed attestation bundle takes its place. The release workflow
+  wrote it by hand. It is unsigned,
   its subject is the git commit and not an artifact digest, and it
   still names the repository's earlier address. `slsa-verifier` cannot
   verify it. The verifiable provenance is the Sigstore attestation in
@@ -127,6 +130,22 @@ done
 # Expected: exit code 0 for both
 ```
 
+From v2.17.0 the release also carries the attestation itself, so the
+same check works from the downloaded assets, without looking the
+attestation up on GitHub:
+
+```bash
+for artifact in \
+  "safeai_static_analyzer-${VERSION}-py3-none-any.whl" \
+  "safeai_static_analyzer-${VERSION}.tar.gz"; do
+  gh attestation verify "$artifact" \
+    --bundle "safeai-${VERSION}-provenance.sigstore.json" \
+    --repo "$REPO" \
+    --signer-workflow "${REPO}/.github/workflows/release.yml" \
+    --source-ref "refs/tags/v${VERSION}"
+done
+```
+
 ### 5. PyPI
 
 The wheel on PyPI should be the wheel in the release.
@@ -183,7 +202,9 @@ the installer action itself.
 **What is signed.** Every `dist/*.whl` and `dist/*.tar.gz` gets a
 detached `.sig` signature and `.pem` certificate (keyless OIDC via
 GitHub Actions) and a Sigstore build-provenance attestation. The SBOM,
-the provenance statement and `SHA256SUMS` ship alongside unsigned.
+`SHA256SUMS` (and, up to v2.16.0, the provenance statement) ship
+alongside unsigned. From v2.17.0 the attestation itself also ships, as
+`safeai-X.Y.Z-provenance.sigstore.json`.
 
 **How maintainers detect signing failures.** The pipeline signs, then
 *verifies* (`cosign verify-blob` against the artifact with the expected

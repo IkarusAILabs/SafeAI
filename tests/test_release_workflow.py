@@ -358,3 +358,25 @@ def test_release_skips_floating_tags():
     assert module.is_floater("2.5") is True
     assert module.is_floater("2.5.0") is False
     assert module.is_floater("main") is False
+
+
+def test_release_ships_the_signed_attestation_not_a_hand_written_statement():
+    """Up to v2.16.0 the release shipped an unsigned, hand-written
+    ``*-slsa-provenance.json`` that no verifier could check. The asset is
+    now the Sigstore bundle of the build-provenance attestation."""
+    with open(WORKFLOW, encoding="utf-8") as fh:
+        text = fh.read()
+    assert "slsa-provenance.json" not in text
+    sign = _load()["jobs"]["sign"]["steps"]
+    attest = next(s for s in sign if str(s.get("uses", "")).startswith(
+        "actions/attest-build-provenance@"))
+    assert attest.get("id") == "provenance"
+    prepare = next(s for s in sign if s.get("name") == "Prepare release assets")
+    assert "steps.provenance.outputs.bundle-path" in prepare["run"]
+    assert "-provenance.sigstore.json" in prepare["run"]
+
+
+def test_no_second_attest_workflow():
+    """sign-release.yml duplicated the sign job, pinned an action version
+    that no longer resolves, and failed on every run since September."""
+    assert not os.path.exists(os.path.join(os.path.dirname(WORKFLOW), "sign-release.yml"))

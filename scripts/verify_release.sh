@@ -32,7 +32,7 @@ echo "Verifying ${REPO} ${TAG} in ${WORK}"
 echo "== 1. Download the release assets"
 gh release download "$TAG" --repo "$REPO"
 
-echo "== 2. Checksums (SHA256SUMS lists the wheel, the sdist, the SBOM and the provenance statement)"
+echo "== 2. Checksums (SHA256SUMS lists the wheel, the sdist and the SBOM)"
 sha256sum -c SHA256SUMS
 for name in \
   "safeai_static_analyzer-${VERSION}-py3-none-any.whl" \
@@ -63,6 +63,21 @@ for artifact in \
     --source-ref "refs/tags/${TAG}"
   echo "Attestation verified: ${artifact}"
 done
+# From v2.17.0 the release also ships the attestation as a Sigstore
+# bundle, so it can be checked from the release assets alone.
+BUNDLE="safeai-${VERSION}-provenance.sigstore.json"
+if [ -f "$BUNDLE" ]; then
+  for artifact in \
+    "safeai_static_analyzer-${VERSION}-py3-none-any.whl" \
+    "safeai_static_analyzer-${VERSION}.tar.gz"; do
+    gh attestation verify "$artifact" \
+      --bundle "$BUNDLE" \
+      --repo "$REPO" \
+      --signer-workflow "${REPO}/.github/workflows/release.yml" \
+      --source-ref "refs/tags/${TAG}"
+    echo "Attestation verified from the release bundle: ${artifact}"
+  done
+fi
 
 echo "== 5. The wheel on PyPI is the wheel in the release"
 mkdir pypi

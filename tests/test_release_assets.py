@@ -25,19 +25,20 @@ def _clean_tree(tmp_path, version="2.2.1"):
     wheel = f"safeai_static_analyzer-{version}-py3-none-any.whl"
     sdist = f"safeai_static_analyzer-{version}.tar.gz"
     sbom = f"safeai-{version}-sbom.spdx.json"
-    slsa = f"safeai-{version}-slsa-provenance.json"
+    bundle = f"safeai-{version}-provenance.sigstore.json"
     for name, content in (
         (wheel, b"wheel-bytes"),
         (sdist, b"sdist-bytes"),
         (sbom, json.dumps({"spdxVersion": "SPDX-2.3"})),
-        (slsa, json.dumps({"_type": "in-toto"})),
+        (bundle, json.dumps({"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+                             "verificationMaterial": {}, "dsseEnvelope": {}})),
     ):
         _write(os.path.join(str(tmp_path), name), content)
     for name in (wheel, sdist):
         _write(os.path.join(str(tmp_path), name + ".sig"), b"sig")
         _write(os.path.join(str(tmp_path), name + ".pem"), b"pem")
     lines = []
-    for name in (wheel, sdist, sbom, slsa):
+    for name in (wheel, sdist, sbom):
         with open(os.path.join(str(tmp_path), name), "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()
         lines.append(f"{digest}  {name}")
@@ -98,3 +99,24 @@ def test_unlisted_file_fails(tmp_path):
 def test_bad_version_usage():
     mod = _load()
     assert mod.main([".", "not-a-version"]) == 2
+
+
+def test_unsigned_slsa_statement_fails(tmp_path):
+    mod = _load()
+    root = _clean_tree(tmp_path)
+    _write(os.path.join(root, "safeai-2.2.1-slsa-provenance.json"), b"{}")
+    problems = mod.verify(root, "2.2.1")
+    assert any("unsigned provenance statement" in p for p in problems)
+
+
+def test_missing_or_malformed_bundle_fails(tmp_path):
+    mod = _load()
+    root = _clean_tree(tmp_path)
+    bundle = os.path.join(root, "safeai-2.2.1-provenance.sigstore.json")
+    _write(bundle, json.dumps({"mediaType": "text/plain"}))
+    problems = mod.verify(root, "2.2.1")
+    assert any("mediaType is not a Sigstore bundle" in p for p in problems)
+    assert any("no DSSE envelope" in p for p in problems)
+    os.remove(bundle)
+    assert any("expected exactly one *-provenance.sigstore.json" in p
+               for p in mod.verify(root, "2.2.1"))
