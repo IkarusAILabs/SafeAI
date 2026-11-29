@@ -521,9 +521,11 @@ signal and change no measured number.
 **Left open by G-2.**
 
 - The gate is opt-in. Without `--strict-analysis` a partial scan still
-  exits 0; the record and the coverage notes say it was partial. Making
-  it the default would change the exit code of existing CI jobs and is
-  the owner's decision.
+  exits 0; the record and the coverage notes say it was partial.
+  **Owner decision (2026-11-29):** it stays opt-in, because making it
+  the default would change the exit code of existing CI jobs. A partial
+  scan without the flag now prints a warning on stderr that names the
+  failures and the flag, so it is never silent.
 - A failure inside a built-in analyser is not caught: it aborts the
   scan with a traceback (not exit 0, so it does not fail open).
 - `complete` covers the files SafeAI collected. Files of unsupported
