@@ -97,8 +97,8 @@ def _build_parser():
                            "not be read, a parser, component extractor or analyser "
                            "plugin failed, a configuration file could not be parsed, "
                            "or no file was read at all. Without this flag the same "
-                           "facts are reported (analysis_completeness) and the exit "
-                           "code is unchanged.")
+                           "facts are reported (analysis_completeness) and printed as "
+                           "a warning, and the exit code is unchanged.")
     scan.add_argument("--pr-comment", dest="pr_comment_path",
                       help="Write a reviewer-facing Markdown summary of capability "
                            "escalations to PATH (never posted anywhere)")
