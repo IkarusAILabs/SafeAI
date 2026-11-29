@@ -127,6 +127,13 @@ and *Fixed*. The authority benchmark holds 58/58 with new digests
 
 ### Fixed
 
+- **The release catalog expected a defect.** `benchmarks/catalog.yml`
+  expected `TOOL_ORPHAN_IMPLEMENTED` on the LangGraph fixture; the only
+  such finding named the unattributed bucket, which #324 stopped
+  reporting. Pull-request CI ran only the catalog's smoke subset, so the
+  first v2.17.0 release run stopped at its checklist, before anything
+  was built or published. The expectation is removed, and the full
+  catalog now runs in the test suite.
 - **A Terraform-only project was reported as "nothing analysed".**
   `analysis_completeness` counted only the files the source loader
   reads, so a project the IaC collectors had read (Terraform,
