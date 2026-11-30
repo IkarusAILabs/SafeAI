@@ -603,6 +603,13 @@ person, by Rule 2.
 | Verify incidents | Two verifiers (+ an adjudicator) | `incident_verify.py packets --count 20` in the pre-registered order, fill the sheets, `apply`. Continue in batches until at least 10 verified `visible` incidents, or the candidates run out. |
 | Recruit C-1 reviewers | Owner | At least one from outside SafeAI's authors, who consents to be named. `label_kit.py review-packets` produces their packets. |
 
+**Recruitment route (2026-11-30).** Labellers, checkers and verifiers for
+C-1, C-2, C-3 and C-5 are recruited as co-authors who take no part in
+building SafeAI, or as named, acknowledged annotators; authorship is
+agreed in writing before any result is seen and does not depend on the
+outcome. One recruitment serves both repositories. The full plan is
+OpenPulse `docs/research/PUBLICATION_ROADMAP.md` §3.
+
 ## Work series (planned 2026-11-14)
 
 What can move now, in order. Each step says who it needs. "Machine"

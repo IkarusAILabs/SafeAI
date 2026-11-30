@@ -215,8 +215,9 @@ accuracy without coverage does not graduate.
 4. Repo-scoped (not tool-scoped) identity links yield UNKNOWN
    verdicts even with resolved grants (multiple_identities,
    attachment_chain pattern).
-5. Change/escalation denominators are small (5/4): CANDIDATE reads
-   carry visible TP counts, not large-sample confidence.
+5. Change/escalation denominators are small (7 and 5 true positives;
+   5/4 before #334): CANDIDATE reads carry visible TP counts, not
+   large-sample confidence.
 6. Sensitivity is proven, not assumed: 8-area live-logic mutation
    tests (identity, namespace, wildcard, grant, capability
    attribution, correlation, change classification, UNKNOWN
