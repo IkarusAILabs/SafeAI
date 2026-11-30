@@ -357,6 +357,8 @@ accountable human decisions.*
 - **Research deliverables per milestone:** schema, benchmark, dataset,
   experiment, reproducibility package, technical report, paper, or
   reference implementation — engineering must generate academic value.
+  What is published from these, when, and behind which gate:
+  `docs/research/PUBLICATIONS.md` (opened 2026-11-30).
 - **Metrics already tracked:** unknown/inferred/evidence-backed rates
   are wired into routine reporting since v2.7
   (`summary.evidence_metrics`); report movement in these before
@@ -707,6 +709,13 @@ lower its bar.
 | C-6 | **Coordinated disclosure as a by-product.** A finding from C-2, C-3 or C-5 that a human has confirmed as exploitable is reported privately under `community-scans/disclosure-policy.md`, published only after a fix. The published number is the **maintainer acceptance rate** (accepted / filed), not a finding count. Replaces the "scan and share" issues (#129–#141). | External precision | Credibility of findings | PLANNED; no automated filing, ever |
 | C-7 | **Open-source design partners.** Run the SafeAI action in the CI of 3–5 agent projects for a month; record which review requests maintainers found useful. | Usefulness of review-only output | Whether Lane B helps anyone | PLANNED |
 | C-8 | **Claims ledger.** Every claim in the README and the website linked to the measurement that backs it, or reworded until one exists. | Honesty of the public claims | Claims ahead of evidence | **STARTED (2026-11-08):** `research/credibility/claims.yml` (30 claims at 2026-11-15) and `scripts/claims_check.py` in CI (`--web` re-checks the website); README numbers corrected; website revised by the owner, leaving no overclaim or stale fact |
+
+**Publications from this track** (opened 2026-11-30):
+`docs/research/PUBLICATIONS.md`. Pieces that rest on committed evidence
+(the claims ledger, fail-closed gates, the pre-registration and its
+protocol-change log, the C-3 screening funnel) can be published now;
+C-2, C-3 recall and C-5 are published only after labelling, as their
+protocols require. Every published number joins the claims ledger.
 
 Guarantee checks that need no labeller (G-1 to G-6, opened 2026-11-14:
 gate inputs fail closed, incomplete analysis, release verification,
