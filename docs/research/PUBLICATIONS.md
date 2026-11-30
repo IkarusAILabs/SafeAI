@@ -5,7 +5,11 @@
 > §Credibility track. Companion list for the ecosystem plane:
 > OpenPulse `docs/PUBLICATIONS.md`. Pieces that belong to the whole
 > programme (both planes) are listed here, in §Programme pieces, and
-> only linked from OpenPulse, so the two lists cannot drift.
+> only linked from OpenPulse, so the two lists cannot drift. The
+> full-paper plan for both repositories (owner-only steps, the people
+> each study needs, the co-author route, deadlines) is OpenPulse
+> `docs/research/PUBLICATION_ROADMAP.md`; SafeAI's labelled studies are
+> its paper C.
 
 Until now, publication was planned only as the credibility track's
 Phase 3 technical report and the B5 Blueprint report. Much of what the
@@ -52,7 +56,7 @@ that must wait for labelled numbers.
 |---|---|---|---|---|
 | S-1 | **We put our public claims under CI** | Blog; short experience report | C-8: `claims.yml` (30 claims), `scripts/claims_check.py`, inventory of 2026-11-08 | READY |
 | S-2 | **Exit 0 must mean "checked"** | Blog (practitioner) | G-1, G-2, G-3; `tests/test_gate_inputs_fail_closed.py`, `tests/test_analysis_completeness.py`, `verify-release` workflow | READY |
-| S-3 | **Govern authority changes, not findings** | Position paper (workshop) | Agent Authority Model, evidence classes, ChangeGuard; `VALIDATION_REPORT.md` at v2.17.0 | READY, with the current numbers |
+| S-3 | **Govern authority changes, not findings** | Position paper (workshop) | Agent Authority Model, evidence classes, ChangeGuard; `VALIDATION_REPORT.md` at v2.17.0 | READY, with the current numbers (blind spot 5 corrected 2026-11-30) |
 | S-4 | **From advisories to agent incidents: a screening funnel** | Dataset note | C-3 search of 2026-11-07, `incident_screening.json` | READY for part A; part B BLOCKED: people |
 | S-5 | **Real-world authority change: precision and misses on 1,599 commits** | Technical report (credibility track Phase 3 exit) | C-2 run (rerun of 2026-11-29), labels, `label_kit.py score` | BLOCKED: people |
 | S-6 | **What agent authority looks like in public MCP servers** | Short paper + blog | C-5 run of 2026-11-09 and the 30-repository human check | BLOCKED: people |
@@ -112,13 +116,12 @@ that must wait for labelled numbers.
   honest; one without them is an overclaim. (The *Starting point*
   table in `CREDIBILITY_TRACK.md` keeps the v2.16.0 figures, 0.4851
   and 5/4 cases, as the baseline; it is not the current state.)
-- **Before publishing.** Correct `VALIDATION_REPORT.md` blind spot 5
-  ("denominators are small (5/4)"), which predates the 7 and 5 true
-  positives in the same report.
+- Blind spot 5 in `VALIDATION_REPORT.md` now reads 7 and 5 true
+  positives (corrected 2026-11-30).
+- **Venue candidates.** FSE 2027 Ideas, Visions and Reflections
+  (12 Feb 2027) or an FSE 2027 workshop (11 Feb 2027); check both.
 - **Must not say.** That SafeAI fills a gap other tools leave (C-4 has
   not run).
-- **Venue candidates.** A software-supply-chain or AI-agent security
-  workshop.
 
 ### S-4 — From advisories to agent incidents
 
@@ -136,9 +139,14 @@ that must wait for labelled numbers.
   answers encoded the tool-body blind spot and were revised after #334
   (AI-drafted proposals, each decided by the owner); a migration pass
   once overwrote hand-written truth and forced migration was retired;
-  v2.7.0 shipped with 52 of 58 cases holding because no test ran the
-  whole corpus; a known LangGraph false positive is left in place
-  because fixing it changes the frozen digests.
+  a known LangGraph false positive is left in place because fixing it
+  changes the frozen digests.
+- **A separate point, not a truth error.** v2.7.0 shipped with 52 of 58
+  cases holding: six failed on a scanner false negative (a shell call
+  split over two lines), unseen because no test ran the full corpus.
+  No truth changed; the detector was fixed and CI now runs the whole
+  corpus. It belongs in the piece as "run the whole benchmark", not as
+  corrupted truth.
 - **Must say.** One project; 31 of the 58 cases were annotated
   independently, 27 migrated from SafeAI's own fixtures; the 13
   revisions were decided by the owner, not by an outside reviewer
@@ -166,6 +174,7 @@ this section.
 |---|---|---|---|---|
 | X-1 | **Pre-registering a security-tool evaluation, including what went wrong** | Methodology essay; short paper | SafeAI `CREDIBILITY_TRACK.md` (rules, seeded orders, blind packets, protocol-change log); OpenPulse `evaluation/REGISTRATION.md`, `docs/research/TRACK_T_REGISTRATION.md` | READY |
 | X-2 | **When "independent" labels and reviews turn out to be AI-assisted** | Methods note | OpenPulse `research/RESEARCH_READINESS_AUDIT.md` F-02, F-03; `labelling/PILOT.md`; SafeAI Rule 2 ("no LLM produces a label") | GATED: F-03 resolved and disclosed in TR-2026-01 first |
+| X-4 | **Auditing our own evidence: an experience report** | Short paper (industry or experience track) | Combines S-1, S-10, X-1 and OpenPulse O-5, O-10, O-11 | READY to draft |
 | X-3 | **Four evidence planes for AI-mediated software change** | Position paper | `docs/research/RESEARCH_ALIGNMENT.md` | LATER: after S-5 or OpenPulse O-2 has independent numbers |
 
 ### X-1 — Pre-registration in an industrial tool evaluation
@@ -192,6 +201,26 @@ this section.
 - **Why it matters.** Vendor benchmarks rarely pre-register; this shows
   the cost is low and the tooling is reusable.
 
+### X-4 — Auditing our own evidence (experience report)
+
+- **Why one paper.** S-1, S-10, X-1, O-5, O-10 and O-11 share one theme:
+  a small team audited its own evidence and found that the claims, the
+  gold standard, the statistics, the regression suite and three
+  "discoveries" were wrong in ways the headline numbers hid. As six blog
+  posts they repeat each other; as one paper they are a contribution
+  (a catalogue of self-audit failure modes, each with the check that
+  now catches it). The blog posts are then cut from the paper, not
+  written separately.
+- **Must say.** Two projects, one maintainer; every effectiveness
+  number is still developer-labelled or fixture-based; what each check
+  does not catch (D16 only by the invariants, F1 by none of them).
+- **Venue candidates** (dates checked 2026-11-30 on conf.researchr.org;
+  check the call before writing): FSE 2027 Industry Papers (23 Jan 2027),
+  or Ideas, Visions and Reflections (12 Feb 2027). MSR 2027's industry
+  track (18 Dec 2026) is too close.
+- **Gate.** The two refreshes it cites (OpenPulse F-14, SafeAI blind
+  spot 5) are made; AI assistance in drafting is disclosed.
+
 ### X-2 — AI-assisted labels and reviews
 
 - **Gate.** The authors decide F-03, and TR-2026-01 and its cover note
@@ -204,9 +233,9 @@ this section.
 
 ## Order
 
-1. Now: S-1, S-2, X-1, S-4 part A.
-2. Next: S-3 (with the current numbers, after the blind-spot 5 fix),
-   S-10.
+1. Now: X-4 (draft for 23 Jan 2027; S-1, S-10 and X-1 are cut from
+   it), S-2, S-4 part A.
+2. Next: S-3 (with the current numbers).
 3. After F-03 is resolved: X-2.
 4. As labellers arrive: S-6 (needs two checkers for 30 repositories,
    the smallest labelled study), then S-5, S-4 part B.
