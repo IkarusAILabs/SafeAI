@@ -59,6 +59,62 @@ offline, and local-first.
 
 ---
 
+## 2027 direction (added 2026-12-06)
+
+This section sets priorities for 2027. It removes nothing below: every
+layer, credibility item, shipped release and REMOVE entry stays as
+written. Commercial plans (pricing, targets, effort) are kept out of
+this public roadmap; it records product scope and status only.
+
+**Primary use case.** Change control for AI coding agents across an
+organisation's repositories. Coding agents such as Claude Code, Cursor,
+Windsurf and Copilot, and the MCP servers they use, are configured in
+files that grant shell, network, package-install and credential
+authority (`.claude/settings.json`, `.mcp.json`, editor rules). SafeAI
+already parses these. ChangeGuard remains the flagship: *what did this
+pull request change in what an agent may do, and who approved it?*
+
+**Priority order for 2027.**
+
+1. **Credibility (C-1 to C-8) and onboarding first.** Finish the census
+   blind check (C-5) and publish it; run coordinated disclosure (C-6).
+   Widen C-7 from open-source projects to companies that run coding
+   agents (design partners), with the same rule that maintainers', not
+   SafeAI's, judgement of usefulness is what gets recorded.
+2. **Delivery where review happens.** PR comments and SARIF already
+   ship; the next step is the lowest-friction install (see D-1).
+3. **Agent-to-dependency attribution** with OpenPulse, through an
+   interface contract rather than a code dependency (see D-3).
+4. **EE1 organisation inventory and baselines** may start as a beta
+   with design partners alongside C (see the amended P8 below). Lane-A
+   graduation still requires published measurements (ADR-0008).
+
+**New work items.**
+
+| # | Item | Layer | Status |
+|---|---|---|---|
+| D-1 | **One-click PR delivery.** A GitHub App that posts the existing authority-change PR comment and uploads SARIF, as an alternative to the Action YAML. Same scanner, same offline scan path; the App only transports results. | 6 | PLANNED |
+| D-2 | **`insufficient-evidence` policy outcome.** An explicit outcome when a required input or check could not be established, alongside `pass \| warn \| review-required \| block \| accepted-exception` (`safeai/kya/contract.py: POLICY_OUTCOMES`). Additive manifest change; makes the fail-closed gates (G-1) visible as a decision rather than an error. | 3, 6 | PLANNED |
+| D-3 | **Agent-to-dependency attribution interface.** Export, per pull request, the dependency routes an agent holds (`dependency` dimension, shipped in v2.9) and the manifests and lockfiles it changed, in a form OpenPulse can consume for its trust and upstream-change evidence. SafeAI states *that* an agent could and did change dependencies; judging the package stays OpenPulse's plane. | 5, 7 | PLANNED (interface); combined decision stays RESEARCH ITEM |
+| D-4 | **Agent Change Manifest.** A shared evidence record per agent-made change that references the SafeAI manifest and the OpenPulse evidence contract by digest: agent identity and baseline, tools and MCP integrations, repository/commit/PR, authority changes, dependency changes with trust evidence, infrastructure permission changes, policy decision and approval. Unknown fields stay `unknown`. | 4, 7 | RESEARCH ITEM |
+
+**Deferred until a design partner asks** (not removed): new collectors
+and exports beyond those shipped (further IaC formats, further standards
+exports, S3–S5 follow-ups); credentialed live IAM/RBAC reconciliation
+(EE3); Blueprint scenario fixtures (B5). Reason: the Credibility track
+already found signals running ahead of measurement; new signals now
+need a user who asked for them.
+
+**Combined assurance (research hypothesis, not a capability).** An
+AI-made change may be reviewed faster and more safely when agent
+authority evidence and dependency evidence are combined under one
+deterministic policy. This is the Layer 7 flagship experiment, now to
+be run on design-partner repositories as well as fixtures. No claim is
+made until a working integration exists and the experiment has been
+published.
+
+---
+
 ## Product model: Discover / Compare / Govern (retained)
 
 - **DISCOVER** — what authority can the agent potentially exercise?
@@ -773,6 +829,16 @@ review on `main`) in `docs/releases/IMPLEMENTATION_PLAN_V2_8_TO_V2_13.md`.
 - **P8 — Enterprise Evidence Plane:** only after the evidence model
   is validated — aggregation, retention, SSO/RBAC, routing,
   integrations (EE0–EE4 sequencing unchanged).
+  *Amended 2026-12-06:* EE1 (organisation inventory, cross-repository
+  baselines, drift) may run as a design-partner beta alongside C,
+  because design-partner use is itself part of the validation (C-7).
+  It aggregates Community scan output only; no detection is gated by
+  edition. EE3 (live IAM/RBAC reconciliation) waits for a design
+  partner that needs it. EE2 and EE4 sequencing is unchanged.
+- **D — 2027 delivery and attribution (added 2026-12-06):** one-click
+  PR delivery, `insufficient-evidence` outcome, agent-to-dependency
+  attribution interface, Agent Change Manifest (D-1 to D-4 in
+  *2027 direction*).
 
 ---
 
@@ -785,7 +851,10 @@ review on `main`) in `docs/releases/IMPLEMENTATION_PLAN_V2_8_TO_V2_13.md`.
   `--fail-on-risk-over`; runtime enforcement/monitoring in core.
 - **DEFER:** CE-V validation packs (after measurement exists);
   curated signed packs (process); component manifests;
-  CloudFormation/Helm/serverless.
+  CloudFormation/Helm/serverless (since implemented in v2.16, Lane B;
+  kept here as history). *Added 2026-12-06:* further collectors and
+  exports, EE3 live reconciliation and B5 fixtures until a design
+  partner asks (see *2027 direction*).
 - **MERGE:** regulatory profile packs into Layer 4 evidence-mapping
   work (secondary context, not a track); System Card / Evidence Pack
   into the Evidence Contract outcome.
