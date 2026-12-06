@@ -234,15 +234,20 @@ def test_confirmed_targets_are_the_ones_the_eligibility_check_passed():
         check = {t["id"]: t for t in json.load(fh)["targets"]}
     assert set(targets) == set(check)
     confirmed = {i for i, t in targets.items() if t["status"] == "confirmed"}
-    assert confirmed == {i for i, c in check.items() if c["eligible"]}
-    assert len(confirmed) == 6
-    for target_id in confirmed:
+    # awslabs-mcp was confirmed on 2026-11-14 and excluded on 2026-12-06
+    # for scan time, before any of its output was seen (Protocol changes).
+    dropped_after_confirmation = {"awslabs-mcp"}
+    eligible = {i for i, c in check.items() if c["eligible"]}
+    assert confirmed == eligible - dropped_after_confirmation
+    assert len(confirmed) == 5
+    for target_id in confirmed | dropped_after_confirmation:
         suggested = check[target_id]["suggested_range"]
         assert (targets[target_id]["from"], targets[target_id]["to"]) == (
             suggested["from"], suggested["to"])
         assert suggested["first_parent_commits"] >= 50
     assert all(t["status"] == "excluded" and t["reason"]
                for i, t in targets.items() if i not in confirmed)
+    assert "scan time" in targets["awslabs-mcp"]["reason"]
 
 
 # --- C-3 incident replay -------------------------------------------------------------------
