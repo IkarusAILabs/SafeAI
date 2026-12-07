@@ -31,11 +31,18 @@ machine-readable evidence for policy and human review.
 
 ## How to read this roadmap
 
-Status labels reflect the actual repository (re-baselined at v2.5.0,
-re-checked at v2.16.0 on 2026-11-06; see
-*Repository status* below), not earlier milestone claims:
+Status labels reflect the actual repository (re-baselined at v2.5.0;
+status rows re-checked at v2.16.0 on 2026-11-06; the current release
+is v2.17.0, 2026-11-29; the benchmark figures, the Credibility track
+and the 2027 items D-2 and D-3 were re-checked against `main` on
+2026-12-07; see *Repository status* below), not earlier milestone
+claims:
 
-- **SHIPPED AND VERIFIED** — implemented, tested, and exercised.
+- **SHIPPED AND VERIFIED** — implemented, tested, and exercised by
+  SafeAI's own tests and benchmark corpus. That corpus was written or
+  migrated by SafeAI's authors, so *verified* here is not independent
+  validation. No measurement on code SafeAI's authors did not write has
+  been published yet; producing one is the Credibility track's job.
 - **PARTIALLY SHIPPED** — core exists; stated scope is incomplete.
 - **IMPLEMENTED BUT INSUFFICIENTLY VALIDATED** — code exists but no
   published precision/recall or attribution measurement backs it.
@@ -47,7 +54,8 @@ re-checked at v2.16.0 on 2026-11-06; see
 The work is organised in **research layers** (§Layers 1–8), not a
 chronological feature list, plus a **Credibility track** (§Credibility
 track, C-1 to C-8) that measures the layers on code SafeAI's authors
-did not write. Layers 1–3 are the validated core; Layers
+did not write. Layers 1–3 are the implemented core, validated on
+SafeAI's own corpus and not yet independently; Layers
 4–6 extend it; Layer 7 is future integration research; Layer 8 validates
 all of it. Milestones (P0–P8) sequence the layers; work may proceed in
 parallel where dependencies allow.
@@ -94,8 +102,8 @@ pull request change in what an agent may do, and who approved it?*
 | # | Item | Layer | Status |
 |---|---|---|---|
 | D-1 | **One-click PR delivery.** A GitHub App that posts the existing authority-change PR comment and uploads SARIF, as an alternative to the Action YAML. Same scanner, same offline scan path; the App only transports results. | 6 | PLANNED |
-| D-2 | **`insufficient-evidence` policy outcome.** An explicit outcome when a required input or check could not be established, alongside `pass \| warn \| review-required \| block \| accepted-exception` (`safeai/kya/contract.py: POLICY_OUTCOMES`). Additive manifest change; makes the fail-closed gates (G-1) visible as a decision rather than an error. | 3, 6 | PLANNED |
-| D-3 | **Agent-to-dependency attribution interface.** Export, per pull request, the dependency routes an agent holds (`dependency` dimension, shipped in v2.9) and the manifests and lockfiles it changed, in a form OpenPulse can consume for its trust and upstream-change evidence. SafeAI states *that* an agent could and did change dependencies; judging the package stays OpenPulse's plane. Interface approved 2026-12-07 (OpenPulse decision 22): two versioned JSON documents per pull request, `safeai.agent-dependency-routes` and `openpulse.dependency-change-evidence`, v0.1, exchanged as files. Step 1 done: the schemas are adopted as a pinned copy of OpenPulse's (`schemas/agent-interface/v0.1/`), with a cross-check test against `safeai/analysis/package_managers.py` (`tests/test_agent_interface_schemas.py`). Step 2 done: `safeai manifest agent-routes` writes the routes document from a verified manifest and the pull request's `git` diff (`safeai/kya/agent_routes.py`, `docs/exports/agent-dependency-routes.md`). | 5, 7 | IN PROGRESS (schemas and exporter shipped; Action wiring PLANNED, after OpenPulse's consumer); combined decision stays RESEARCH ITEM |
+| D-2 | **`insufficient-evidence` policy outcome.** An explicit outcome when a required input or check could not be established, alongside `pass \| warn \| review-required \| block \| accepted-exception` (`safeai/kya/contract.py: POLICY_OUTCOMES`). Additive manifest change; makes the fail-closed gates (G-1) visible as a decision rather than an error. | 3, 6 | PLANNED. OpenPulse's counterpart shipped in OpenPulse v0.23.0 (`PASS` / `VIOLATION` / `INSUFFICIENT_EVIDENCE`, `docs/INSUFFICIENT_EVIDENCE.md` there); SafeAI's outcome stays its own, under the same name |
+| D-3 | **Agent-to-dependency attribution interface.** Export, per pull request, the dependency routes an agent holds (`dependency` dimension, shipped in v2.9) and the manifests and lockfiles it changed, in a form OpenPulse can consume for its trust and upstream-change evidence. SafeAI states *that* an agent could and did change dependencies; judging the package stays OpenPulse's plane. Interface approved 2026-12-07 (OpenPulse decision 22): two versioned JSON documents per pull request, `safeai.agent-dependency-routes` and `openpulse.dependency-change-evidence`, v0.1, exchanged as files. Step 1 done: the schemas are adopted as a pinned copy of OpenPulse's (`schemas/agent-interface/v0.1/`), with a cross-check test against `safeai/analysis/package_managers.py` (`tests/test_agent_interface_schemas.py`). Step 2 done: `safeai manifest agent-routes` writes the routes document from a verified manifest and the pull request's `git` diff (`safeai/kya/agent_routes.py`, `docs/exports/agent-dependency-routes.md`). | 5, 7 | IN PROGRESS. SafeAI: schemas and the `manifest agent-routes` exporter on `main`, unreleased; Action wiring PLANNED. OpenPulse: its consumer is released (OpenPulse v0.24.0, 2026-12-07: the strict reader for this document, the change-evidence document, `attest --agent-routes` / `--change-evidence` and the Action inputs), experimental 0.1. Not yet done: a run that feeds this exporter's real output to OpenPulse's reader; each side is tested on its own fixtures only. The combined decision stays RESEARCH ITEM |
 | D-4 | **Agent Change Manifest.** A shared evidence record per agent-made change that references the SafeAI manifest and the OpenPulse evidence contract by digest: agent identity and baseline, tools and MCP integrations, repository/commit/PR, authority changes, dependency changes with trust evidence, infrastructure permission changes, policy decision and approval. Unknown fields stay `unknown`. | 4, 7 | RESEARCH ITEM |
 
 **Deferred until a design partner asks** (not removed): new collectors
@@ -221,7 +229,7 @@ authority → REVIEW, with all of the above attached.
 
 ---
 
-## Repository status (verified at v2.5.0; v2.6 benchmark hardened; v2.7 evidence metrics + CI benchmark gate; v2.8 provenance audit + control mappings in JSON/SARIF; v2.10–v2.16 rows updated)
+## Repository status (verified at v2.5.0; v2.6 benchmark hardened; v2.7 evidence metrics + CI benchmark gate; v2.8 provenance audit + control mappings in JSON/SARIF; v2.10–v2.16 rows updated; benchmark row current at v2.17.0)
 
 | Area | Status | Evidence |
 |---|---|---|
@@ -397,8 +405,9 @@ accountable human decisions.*
   fixtures, each with expected evidence and expected authority
   classification) + `safeai benchmark` harness (entity/attribution/change/unknown
   PRF with three-state outcomes, determinism digests, 8-area mutation tests)
-  + published measurements (`docs/benchmarks/authority/VALIDATION_REPORT.md`,
-  digest `de9cb45150bd39da1ba793cc0b44420f32451e2ffbb474408f792fddb515c64b`).
+  + published measurements (`docs/benchmarks/authority/VALIDATION_REPORT.md`;
+  digest at v2.17.0, CI path, `d8e3c02f4cfbac3e442fc27f9a8163d52d3f174c92f07c10be5bbf558f115580`;
+  `de9cb451…` before tool-body attribution, #334).
   Target remainder: publishable dataset + reproducibility package.
 - **Evaluation methodology (IMPLEMENTED, VALIDATED on corpus):**
   entity discovery P/R/F1 (with insufficient_evidence, never 0/1);
@@ -757,11 +766,11 @@ lower its bar.
 
 | # | Item | What it measures | Gap it closes | Status |
 |---|---|---|---|---|
-| C-1 | **External review of the pending corpus.** Two reviewers label each of the 44 pending cases independently, with agreement (Cohen's kappa) published; adjudicated cases are promoted to the authority corpus. | Whether SafeAI's candidate truth is right | AI-drafted, unreviewed truth | **IMPLEMENTED (tooling, v2.17 dev):** `scripts/label_kit.py review-packets` / `agreement`; review not started |
-| C-2 | **Real-world change study.** Replay the first-parent history of pre-registered open-source agent applications and MCP servers through `--baseline`; humans label every reported change (is it real? is it material?) and a stratified sample of silent commits (was a change missed?). | ChangeGuard precision and recall per change type on real commits | Change / escalation measured on 5 and 4 fixtures; Lane-B signals cannot graduate | **IMPLEMENTED (tooling, v2.17 dev):** `scripts/history_study.py`, `scripts/label_kit.py packets` / `score`, `scripts/target_check.py`; 9 targets proposed, 6 eligible by the recorded check (`research/credibility/target_check.json`); **the owner confirmed those 6 on 2026-11-14** (1,599 commits, ranges pinned before any run); `awslabs-mcp` excluded on 2026-12-06 for scan time, before its output was seen (5 targets, 1,299 commits); run and labelling to follow |
-| C-3 | **Incident replay.** For publicly disclosed agent, MCP and skill security advisories, scan the vulnerable revision (and the commit that introduced the flaw, where known) and record whether SafeAI would have flagged it before the fix. Flaws visible only at run time are counted as expected `unknown`, apart from misses. | Recall on real incidents | No real-world recall | **IMPLEMENTED (tooling, v2.17 dev):** `scripts/incident_search.py`, `scripts/incident_replay.py`; `scripts/incident_verify.py` (seeded order, blind two-person verification); search of 2026-11-07: 183 candidate incidents from 726 advisory matches, none verified yet |
-| C-4 | **Comparative measurement** (= E2 / R-1), with the cases every tool misses, SafeAI's included. | Position against Agentic Radar, Cisco MCP Scanner, Snyk Agent Scan, Aguara | "Fills the gap" claim | PLANNED, after C-2 targets are fixed (same repositories) |
-| C-5 | **Authority surface census.** A descriptive measurement of pre-registered public MCP servers and agent configurations: share with shell / write / execute authority, without a declared approval control, with static credentials, and the unknown rate. Aggregates only; no per-project ranking. | What agent authority looks like in practice | Positioning claims without data | **IMPLEMENTED (tooling, v2.17 dev):** `scripts/census.py`; protocol fixed 2026-11-08; frame (official MCP registry) and a seeded sample of 200 eligible repositories committed before any scan; run of 2026-11-09: 199 of 200 scanned, 1 failed (a parser crash, since fixed); shares held back until the blind human check (two checkers needed) is adjudicated |
+| C-1 | **External review of the pending corpus.** Two reviewers label each of the 44 pending cases independently, with agreement (Cohen's kappa) published; adjudicated cases are promoted to the authority corpus. | Whether SafeAI's candidate truth is right | AI-drafted, unreviewed truth | **IMPLEMENTED (tooling, v2.17.0):** `scripts/label_kit.py review-packets` / `agreement`; review not started |
+| C-2 | **Real-world change study.** Replay the first-parent history of pre-registered open-source agent applications and MCP servers through `--baseline`; humans label every reported change (is it real? is it material?) and a stratified sample of silent commits (was a change missed?). | ChangeGuard precision and recall per change type on real commits | Change / escalation measured on 5 and 4 fixtures; Lane-B signals cannot graduate | **IMPLEMENTED (tooling, v2.17 dev):** `scripts/history_study.py`, `scripts/label_kit.py packets` / `score`, `scripts/target_check.py`; 9 targets proposed, 6 eligible by the recorded check (`research/credibility/target_check.json`); **the owner confirmed those 6 on 2026-11-14** (1,599 commits, ranges pinned before any run); `awslabs-mcp` excluded on 2026-12-06 for scan time, before its output was seen (5 targets, 1,299 commits); **history run finished 2026-12-07** with scanner `c9589ee`: 8 reported change units, counts per type published before labelling (fewer than 10 of any type, so every per-type precision will read *insufficient*); 137 blind items in 136 packets; labelling not started (two labellers needed) |
+| C-3 | **Incident replay.** For publicly disclosed agent, MCP and skill security advisories, scan the vulnerable revision (and the commit that introduced the flaw, where known) and record whether SafeAI would have flagged it before the fix. Flaws visible only at run time are counted as expected `unknown`, apart from misses. | Recall on real incidents | No real-world recall | **IMPLEMENTED (tooling, v2.17.0):** `scripts/incident_search.py`, `scripts/incident_replay.py`; `scripts/incident_verify.py` (seeded order, blind two-person verification); search of 2026-11-07: 183 candidate incidents from 726 advisory matches, none verified yet |
+| C-4 | **Comparative measurement** (= E2 / R-1), with the cases every tool misses, SafeAI's included. | Position against Agentic Radar, Cisco MCP Scanner, Snyk Agent Scan, Aguara | "Fills the gap" claim | **PROTOCOL APPROVED (2026-12-07):** tools pinned in `research/credibility/c4_tools.yml` (`confirmed`), Part A on the 58 reviewed corpus cases, Part B on the 1,299 C-2 commits; Snyk Agent Scan and Cisco MCP Scanner not run, with reasons; nothing run yet |
+| C-5 | **Authority surface census.** A descriptive measurement of pre-registered public MCP servers and agent configurations: share with shell / write / execute authority, without a declared approval control, with static credentials, and the unknown rate. Aggregates only; no per-project ranking. | What agent authority looks like in practice | Positioning claims without data | **IMPLEMENTED (tooling, v2.17.0):** `scripts/census.py`; protocol fixed 2026-11-08; frame (official MCP registry) and a seeded sample of 200 eligible repositories committed before any scan; run of 2026-11-09: 199 of 200 scanned, 1 failed (a parser crash, since fixed); its per-repository results were lost uncommitted, and the rerun of 2026-12-06 at the same commit and sample scanned 198 of 200 (the same crash, and one repository deleted since); shares held back until the blind human check (two checkers needed) is adjudicated |
 | C-6 | **Coordinated disclosure as a by-product.** A finding from C-2, C-3 or C-5 that a human has confirmed as exploitable is reported privately under `community-scans/disclosure-policy.md`, published only after a fix. The published number is the **maintainer acceptance rate** (accepted / filed), not a finding count. Replaces the "scan and share" issues (#129–#141). | External precision | Credibility of findings | PLANNED; no automated filing, ever |
 | C-7 | **Open-source design partners.** Run the SafeAI action in the CI of 3–5 agent projects for a month; record which review requests maintainers found useful. | Usefulness of review-only output | Whether Lane B helps anyone | PLANNED |
 | C-8 | **Claims ledger.** Every claim in the README and the website linked to the measurement that backs it, or reworded until one exists. | Honesty of the public claims | Claims ahead of evidence | **STARTED (2026-11-08):** `research/credibility/claims.yml` (30 claims at 2026-11-15) and `scripts/claims_check.py` in CI (`--web` re-checks the website); README numbers corrected; website revised by the owner, leaving no overclaim or stale fact |
