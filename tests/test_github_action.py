@@ -123,6 +123,8 @@ def test_action_inputs_map_to_real_cli_flags():
         "scorecard-summary",   # --scorecard-summary
         "scorecard-fail-under", # --scorecard-fail-under
         "pr-comment-post",     # --pr-comment-post
+        "agent-routes",        # manifest agent-routes --output (D-3)
+        "base-sha",            # manifest agent-routes --base (D-3)
     }
     assert inputs == expected
 
@@ -464,3 +466,118 @@ def test_workflow_validates_action():
     assert "uses: ./" in text  # runs the composite action against fixtures
     assert "permissions:" in text
     assert "contents: read" in text
+
+
+# --- agent-routes (ROADMAP D-3) ------------------------------------------------------------
+
+SHA_A = "a" * 40
+SHA_B = "b" * 40
+
+
+def _git(repo, *args):
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", *args],
+        cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_action_agent_routes_input_and_output(action):
+    assert action["inputs"]["agent-routes"]["default"] == ""
+    assert action["inputs"]["base-sha"]["default"] == "${{ github.event.pull_request.base.sha }}"
+    assert (action["outputs"]["agent-routes-path"]["value"]
+            == "${{ steps.safeai.outputs.agent-routes-path }}")
+    env = action["runs"]["steps"][1]["env"]
+    assert env["SAFEAI_PR_HEAD_SHA"] == "${{ github.event.pull_request.head.sha }}"
+
+
+def test_driver_agent_routes_argv_no_shell(driver):
+    argv = driver.build_agent_routes_argv("/t/m.json", SHA_A, "/w", "/w/routes.json")
+    assert argv[1:] == ["-m", "safeai", "manifest", "agent-routes", "/t/m.json",
+                        "--base", SHA_A, "--repo", "/w", "--output", "/w/routes.json"]
+
+
+@pytest.mark.parametrize(
+    ("base", "pr_head", "head", "fragment"),
+    [
+        ("", "", SHA_B, "no base commit"),
+        ("main", "", SHA_B, "full lower-case commit SHA"),
+        (SHA_A, "", None, "git rev-parse HEAD failed"),
+        (SHA_A, SHA_B, "c" * 40, "merge commit"),
+    ],
+)
+def test_driver_agent_routes_refusals(driver, base, pr_head, head, fragment):
+    assert fragment in driver.check_agent_routes_inputs(base, pr_head, head)
+
+
+def test_driver_agent_routes_accepts_the_pull_requests_head(driver):
+    assert driver.check_agent_routes_inputs(SHA_A, SHA_B, SHA_B) is None
+    assert driver.check_agent_routes_inputs(SHA_A, "", SHA_B) is None  # base-sha given by hand
+
+
+def test_driver_agent_routes_refuses_the_merge_commit_checkout(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "README.md").write_text("x\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    proc = _run_driver({
+        "GITHUB_WORKSPACE": str(repo),
+        "INPUT_AGENT_ROUTES": "routes.json",
+        "INPUT_BASE_SHA": _git(repo, "rev-parse", "HEAD"),
+        "SAFEAI_PR_HEAD_SHA": "d" * 40,
+        "INPUT_SARIF": "",
+    })
+    assert proc.returncode == 2
+    assert "merge commit" in proc.stderr
+    assert not (repo / "routes.json").exists()
+
+
+def test_driver_writes_the_routes_document_for_a_pull_request(tmp_path):
+    """End to end through the driver: scan, manifest, routes document, output."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "settings.json").write_text(
+        json.dumps({"permissions": {"allow": ["Bash(npm install:*)"]}}), encoding="utf-8")
+    (repo / "package-lock.json").write_text('{"lockfileVersion": 3}\n', encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / "package-lock.json").write_text('{"lockfileVersion": 3, "packages": {}}\n',
+                                            encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "head")
+    head = _git(repo, "rev-parse", "HEAD")
+    out = tmp_path / "out.txt"
+    out.write_text("", encoding="utf-8")
+    # Our own event payload: on CI the runner's real one would name its own pull request.
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"number": 7}}), encoding="utf-8")
+    proc = _run_driver({
+        "GITHUB_EVENT_PATH": str(event),
+        "GITHUB_WORKSPACE": str(repo),
+        "GITHUB_OUTPUT": str(out),
+        "RUNNER_TEMP": str(tmp_path),
+        "INPUT_PATH": ".",
+        "INPUT_SARIF": "",
+        "INPUT_SCORECARD": "",
+        "INPUT_SCORECARD_JSON": "",
+        "INPUT_SCORECARD_SUMMARY": "false",
+        "INPUT_AGENT_ROUTES": "out/routes.json",
+        "INPUT_BASE_SHA": base,
+        "SAFEAI_PR_HEAD_SHA": head,
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_REPOSITORY": "example-org/example-app",
+        "GITHUB_EVENT_NAME": "pull_request",
+        "GITHUB_REF": "refs/pull/7/merge",
+    })
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    routes = repo / "out" / "routes.json"
+    doc = json.loads(routes.read_text(encoding="utf-8"))
+    assert (doc["repository"], doc["pull_request"]) == ("example-org/example-app", 7)
+    assert (doc["base_commit"], doc["head_commit"]) == (base, head)
+    assert [f["path"] for f in doc["changed_dependency_files"]] == ["package-lock.json"]
+    assert "npm:install" in doc["agents"][0]["routes"]
+    assert f"agent-routes-path={routes}" in out.read_text(encoding="utf-8")

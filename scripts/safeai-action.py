@@ -146,6 +146,53 @@ def validate_version(version):
     return None
 
 
+_COMMIT_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+
+
+def build_agent_routes_argv(manifest, base_sha, repo, output):
+    """``python -m safeai manifest agent-routes`` argv (ROADMAP D-3), no shell.
+
+    Repository and pull request number come from the CI environment, which
+    the exporter reads itself.
+    """
+    return [sys.executable, "-m", "safeai", "manifest", "agent-routes", manifest,
+            "--base", base_sha, "--repo", repo, "--output", output]
+
+
+def checkout_head(repo):
+    """The checked-out commit (``git rev-parse HEAD``), or None."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", repo, "rev-parse", "HEAD"],
+            capture_output=True, text=True, check=False, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    head = proc.stdout.strip()
+    return head if proc.returncode == 0 and _COMMIT_RE.match(head) else None
+
+
+def check_agent_routes_inputs(base_sha, pr_head_sha, head):
+    """An error message when the routes document cannot be written correctly.
+
+    OpenPulse refuses a routes document for another head commit than the
+    pull request's, so the checkout must be the pull request's head, not
+    the merge commit ``actions/checkout`` uses by default.
+    """
+    if not base_sha:
+        return ("agent-routes needs a pull_request event (or the base-sha input): "
+                "no base commit")
+    if not _COMMIT_RE.match(base_sha):
+        return f"base-sha must be a full lower-case commit SHA; got {base_sha!r}"
+    if head is None:
+        return "agent-routes needs a git checkout of the pull request (git rev-parse HEAD failed)"
+    if pr_head_sha and head != pr_head_sha:
+        return (f"agent-routes: the checkout is {head[:12]}, not the pull request's head "
+                f"{pr_head_sha[:12]} (actions/checkout uses the merge commit by default). "
+                "Check out `ref: ${{ github.event.pull_request.head.sha }}` with "
+                "`fetch-depth: 0`, or OpenPulse refuses the document as for another commit")
+    return None
+
+
 def workspace_root():
     """Return the GitHub workspace (or the process cwd as a fallback)."""
     return os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
@@ -238,8 +285,12 @@ def main(argv=None):
     scorecard_summary = action_input("scorecard-summary", "true")
     scorecard_fail_under = action_input("scorecard-fail-under")
     pr_comment_post = as_bool(action_input("pr-comment-post", "false"))
+    agent_routes = action_input("agent-routes")
+    base_sha = action_input("base-sha").strip()
+    pr_head_sha = env_val("SAFEAI_PR_HEAD_SHA").strip()
 
     scan_dir = resolve_path(scan_dir)
+    agent_routes = resolve_path(agent_routes)
     sarif = resolve_path(sarif)
     rules = resolve_path(rules)
     baseline = resolve_path(baseline)
@@ -259,6 +310,8 @@ def main(argv=None):
         ("scorecard", scorecard),
         ("scorecard-json", scorecard_json),
         ("scorecard-summary", scorecard_summary_path),
+        ("agent-routes", agent_routes),
+        ("base-sha", base_sha),
     ):
         if value:
             error = validate_no_control_chars(value, label)
@@ -323,6 +376,20 @@ def main(argv=None):
     if not os.path.exists(scan_dir):
         print(f"::error::scan path does not exist: {scan_dir}", file=sys.stderr)
         return 2
+
+    routes_manifest = ""
+    if agent_routes:
+        if "--manifest" in extra_args:
+            print("::error::agent-routes writes its own manifest; remove --manifest from "
+                  "extra-args", file=sys.stderr)
+            return 2
+        error = check_agent_routes_inputs(base_sha, pr_head_sha, checkout_head(workspace_root()))
+        if error:
+            print(f"::error::{error}", file=sys.stderr)
+            return 2
+        routes_dir = os.environ.get("RUNNER_TEMP") or tempfile.mkdtemp(prefix="safeai-action-")
+        routes_manifest = os.path.join(routes_dir, "safeai-agent-routes-manifest.json")
+        extra_args = [*extra_args, "--manifest", routes_manifest]
 
     if not skip_install:
         find_links = env_val("SAFEAI_ACTION_FIND_LINKS")
@@ -394,6 +461,21 @@ def main(argv=None):
 
     safeai_version = get_safeai_version()
     set_output("safeai-version", safeai_version)
+
+    if agent_routes:
+        if not os.path.exists(routes_manifest):
+            print(f"::error::agent-routes: the scan wrote no manifest (exit code "
+                  f"{proc.returncode}); no routes document", file=sys.stderr)
+            return proc.returncode or 2
+        os.makedirs(os.path.dirname(agent_routes) or ".", exist_ok=True)
+        routes_cmd = build_agent_routes_argv(
+            routes_manifest, base_sha, workspace_root(), agent_routes)
+        routes = subprocess.run(routes_cmd, cwd=neutral_cwd, check=False)
+        if routes.returncode != 0 or not os.path.exists(agent_routes):
+            print(f"::error::agent-routes: no routes document written (exit code "
+                  f"{routes.returncode})", file=sys.stderr)
+            return proc.returncode or routes.returncode or 2
+        set_output("agent-routes-path", agent_routes)
 
     return proc.returncode
 
