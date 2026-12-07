@@ -65,7 +65,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: ikaruscareer/SafeAI@v2
+- uses: IkarusAILabs/SafeAI@v2
   with:
     path: .
     fail-on: critical

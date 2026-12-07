@@ -25,7 +25,7 @@ jobs:
       - name: Run SafeAI
         id: safeai
         continue-on-error: true
-        uses: ikaruscareer/SafeAI@689b976b3f2380c77b151481ad1431c4696c90c8 # upstream main
+        uses: IkarusAILabs/SafeAI@689b976b3f2380c77b151481ad1431c4696c90c8 # upstream main
         with:
           path: examples/github-actions
           version: "1.8.0"

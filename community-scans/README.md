@@ -33,7 +33,7 @@ All scans are read-only static analysis. No target code is executed, no dependen
 
 ```bash
 # Clone SafeAI
-git clone https://github.com/ikaruscareer/SafeAI.git
+git clone https://github.com/IkarusAILabs/SafeAI.git
 cd SafeAI
 pip install -e .
 ```

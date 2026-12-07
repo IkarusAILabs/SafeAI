@@ -25,7 +25,7 @@ Our mission: **The lightweight, open-source Static AI Capability & Risk Analyzer
 ## Quick Start for Contributors
 
 ```bash
-git clone https://github.com/ikaruscareer/SafeAI.git
+git clone https://github.com/IkarusAILabs/SafeAI.git
 cd SafeAI
 pip install -e ".[dev]"
 ```
@@ -139,7 +139,7 @@ chore: update dependency versions
 
 ## Getting Help
 
-- Open a [Discussion](https://github.com/ikaruscareer/SafeAI/discussions)
+- Open a [Discussion](https://github.com/IkarusAILabs/SafeAI/discussions)
 - Check [GOOD_FIRST_ISSUES.md](./GOOD_FIRST_ISSUES.md) for starter tasks
 - Read [ARCHITECTURE_FOR_CONTRIBUTORS.md](./ARCHITECTURE_FOR_CONTRIBUTORS.md) to understand the codebase
 ---

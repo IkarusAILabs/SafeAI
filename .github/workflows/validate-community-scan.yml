@@ -78,7 +78,7 @@ jobs:
               requested_ref="master",
               resolved_commit_sha="a" * 40,
               safeai_version="1.0.0",
-              safeai_action_ref="ikaruscareer/SafeAI@d656581a1518f5e4aab1785efe0e5eeb3d892cd1",
+              safeai_action_ref="IkarusAILabs/SafeAI@d656581a1518f5e4aab1785efe0e5eeb3d892cd1",
               safeai_action_commit="d656581a1518f5e4aab1785efe0e5eeb3d892cd1",
               rule_set_version="",
               scan_timestamp_utc="2026-01-01T00:00:00Z",

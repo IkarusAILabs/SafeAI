@@ -45,7 +45,7 @@ def generate_sbom(tag: str, source_files: list[Path]) -> dict:
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": f"safeai-{tag}",
-        "documentNamespace": f"https://github.com/ikaruscareer/SafeAI/{tag}",
+        "documentNamespace": f"https://github.com/IkarusAILabs/SafeAI/{tag}",
         "documentCreationInfo": {
             "created": now,
             "creators": ["Tool: safeai-release-artifacts"],
@@ -56,7 +56,7 @@ def generate_sbom(tag: str, source_files: list[Path]) -> dict:
                 "SPDXID": package_id,
                 "name": "SafeAI-Static-Analyzer",
                 "versionInfo": tag.lstrip("v"),
-                "downloadLocation": f"https://github.com/ikaruscareer/SafeAI/archive/refs/tags/{tag}.tar.gz",
+                "downloadLocation": f"https://github.com/IkarusAILabs/SafeAI/archive/refs/tags/{tag}.tar.gz",
                 "licenseConcluded": "Apache-2.0",
                 "copyrightText": "Copyright 2026 IkarusCareer",
                 "checksums": [{"algorithm": "SHA256", "checksumValue": ""}],
@@ -91,10 +91,10 @@ def generate_provenance(tag: str, commit_sha: str, sbom_path: Path) -> dict:
         ],
         "predicateType": "https://slsa.dev/provenance/v1",
         "predicate": {
-            "buildType": "https://github.com/ikaruscareer/SafeAI/.github/workflows/ci.yml",
+            "buildType": "https://github.com/IkarusAILabs/SafeAI/.github/workflows/ci.yml",
             "externalParameters": {
                 "source": {
-                    "uri": f"https://github.com/ikaruscareer/SafeAI/archive/refs/tags/{tag}.tar.gz",
+                    "uri": f"https://github.com/IkarusAILabs/SafeAI/archive/refs/tags/{tag}.tar.gz",
                     "digest": {"sha1": commit_sha},
                 }
             },
@@ -112,7 +112,7 @@ def generate_provenance(tag: str, commit_sha: str, sbom_path: Path) -> dict:
             },
             "materials": [
                 {
-                    "uri": f"https://github.com/ikaruscareer/SafeAI/archive/refs/tags/{tag}.tar.gz",
+                    "uri": f"https://github.com/IkarusAILabs/SafeAI/archive/refs/tags/{tag}.tar.gz",
                     "digest": {"sha1": commit_sha},
                 }
             ],

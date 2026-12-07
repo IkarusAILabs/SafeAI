@@ -46,8 +46,8 @@ standalone = [
 
 [project.urls]
 Homepage = "https://safeai-analyzer.ikaruscareer.com"
-Repository = "https://github.com/ikaruscareer/SafeAI"
-Issues = "https://github.com/ikaruscareer/SafeAI/issues"
+Repository = "https://github.com/IkarusAILabs/SafeAI"
+Issues = "https://github.com/IkarusAILabs/SafeAI/issues"
 
 [project.scripts]
 safeai = "safeai.cmd.cli:main"
