@@ -153,9 +153,20 @@ NAME_PATTERNS = [
 NAME_GREP = r"""name|NewTool\(|\.tool\(|registerTool|AddTool\("""
 # A dependency-shaped line: "pkg": "version" (JSON), a requirement specifier, or a go.mod require.
 DEP_LINE = re.compile(
-    r"""^\s*"[@\w./-]+"\s*:\s*"[\^~<>=*\dvwl]|^\s*[A-Za-z0-9_.\[\]-]+\s*(==|>=|<=|~=|!=|<|>)|"""
-    r"""^\s*(require\s+)?[\w.-]+\.[\w./-]+\s+v\d"""
+    r"""^\s*"[@\w./-]+"\s*:\s*"[\^~<>=*\dvwl]|^\s*(require\s+)?[\w.-]+\.[\w./-]+\s+v\d"""
 )
+# A requirement specifier ("name>=1.2"): a name, then an operator, tested without a regex.
+REQ_NAME = re.compile(r"^\s*[A-Za-z0-9_.\[\]-]+\s*")
+REQ_OPERATORS = ("==", ">=", "<=", "~=", "!=", "<", ">")
+
+
+def is_dep_line(text: str) -> bool:
+    if DEP_LINE.search(text):
+        return True
+    name = REQ_NAME.match(text)
+    return bool(name) and text[name.end() :].startswith(REQ_OPERATORS)
+
+
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
@@ -463,7 +474,7 @@ def build(
         for r in rows
         if MANIFESTS.search(r["path"])
         and r["text"].strip()
-        and (r["path"] not in whole or DEP_LINE.search(r["text"]))
+        and (r["path"] not in whole or is_dep_line(r["text"]))
     ]
     L += ["", "## 5. Dependency manifest lines changed", ""]
     for p in sorted(whole):
