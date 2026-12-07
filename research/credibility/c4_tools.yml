@@ -1,9 +1,9 @@
 # C-4 comparative measurement: the tools compared, pinned before any run.
 #
 # Drafted 2026-12-07 from each tool's README at the pinned version; status
-# stays `proposed` until the owner approves the protocol in
-# docs/research/CREDIBILITY_TRACK.md (C-4). After approval no tool, version
-# or mode changes because of a result (Rule 1).
+# was `proposed` until the owner approved the protocol on 2026-12-07, with
+# decisions D1 to D4 as proposed (docs/research/CREDIBILITY_TRACK.md, C-4).
+# From then on no tool, version or mode changes because of a result (Rule 1).
 #
 # A mode is eligible only if it (a) reads files and never starts a target's
 # MCP server or runs its code (Rule 8), (b) sends nothing about a target to a
@@ -14,7 +14,7 @@
 # sha256 values are those PyPI and the project's checksums.txt publish for
 # the pinned artefacts; the run installs with --require-hashes.
 
-status: proposed
+status: confirmed
 safeai:
   commit: c9589ee  # the C-2 scanner, so C-2 labels and SafeAI output match
 tools:
@@ -29,7 +29,7 @@ tools:
     supports: [langgraph, crewai, n8n, openai-agents, autogen]
     not_run:
       - "test: runs the target's agents and needs OPENAI_API_KEY (Rule 8)"
-    status: proposed
+    status: confirmed
 
   - id: cisco-mcp-scanner
     repo: https://github.com/cisco-ai-defense/mcp-scanner
@@ -49,7 +49,7 @@ tools:
       No mode reads a repository offline without an LLM. Unless the owner
       decides otherwise (D2), the tool is reported as not run, with these
       reasons, and appears in no score.
-    status: proposed
+    status: confirmed
 
   - id: snyk-agent-scan
     repo: https://github.com/snyk/agent-scan
@@ -65,7 +65,7 @@ tools:
       Formerly Invariant MCP-Scan. Running it means accepting Snyk's terms
       and sending target content to Snyk; that is the owner's decision (D1).
       Proposed: reported as not run, with these reasons.
-    status: proposed
+    status: confirmed
 
   - id: aguara
     repo: https://github.com/garagon/aguara
@@ -82,4 +82,4 @@ tools:
     not_run:
       - "check, audit: match dependencies against known malicious releases; not authority analysis"
       - "discover, scan --auto: read this machine's client configs, not the target"
-    status: proposed
+    status: confirmed

@@ -611,7 +611,7 @@ def test_c4_tools_are_pinned_before_any_run():
 
     tools_file = os.path.join(ROOT, "research", "credibility", "c4_tools.yml")
     data = common.load_yaml(tools_file)
-    assert data["status"] in {"proposed", "confirmed"}
+    assert data["status"] == "confirmed"  # approved by the owner 2026-12-07
     ids = [t["id"] for t in data["tools"]]
     assert ids == ["agentic-radar", "cisco-mcp-scanner", "snyk-agent-scan", "aguara"]
     for tool in data["tools"]:
