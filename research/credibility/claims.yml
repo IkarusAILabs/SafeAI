@@ -224,14 +224,17 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.17.0'
+  quote: 'Current release: v2.18.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.17.0
+  claimed: 2.18.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.17.0'
+    until: '2026-12-07'
+    why: release v2.18.0
   - quote: 'Current release: v2.16.0'
     until: '2026-11-29'
     why: release v2.17.0
