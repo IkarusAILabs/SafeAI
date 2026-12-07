@@ -41,8 +41,8 @@
           "path": {"$ref": "agent-dependency-routes.schema.json#/$defs/path"},
           "head_sha256": {"$ref": "agent-dependency-routes.schema.json#/$defs/sha256_or_null"},
           "agreement": {
-            "enum": ["match", "only_openpulse", "only_safeai", "not_inspected", "hash_mismatch", "not_compared"],
-            "description": "With SafeAI's changed_dependency_files. only_safeai: an input OpenPulse compared and found unchanged. not_inspected: listed by SafeAI but not an input to this run, so OpenPulse did not look. not_compared: no routes document. hash_mismatch refuses the routes document."
+            "enum": ["match", "only_openpulse", "only_safeai", "hash_mismatch", "not_compared"],
+            "description": "With SafeAI's changed_dependency_files. not_compared: no routes document. hash_mismatch refuses the routes document."
           },
           "inspection_coverage": {"enum": ["COMPLETE", "PARTIAL", "FAILED", "NOT_APPLICABLE"]}
         }
