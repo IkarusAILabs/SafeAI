@@ -602,3 +602,23 @@ def test_export_skips_a_symbolic_link_that_loops(tmp_path):
     loop_path = dest / "loop"
     assert not os.path.lexists(loop_path) or os.path.islink(loop_path)
     assert not os.path.exists(loop_path)
+
+
+def test_c4_tools_are_pinned_before_any_run():
+    """C-4 pre-registration: every tool pinned by file hash, every mode not
+    run carries its reason, and nothing is confirmed without the owner."""
+    import re
+
+    tools_file = os.path.join(ROOT, "research", "credibility", "c4_tools.yml")
+    data = common.load_yaml(tools_file)
+    assert data["status"] in {"proposed", "confirmed"}
+    ids = [t["id"] for t in data["tools"]]
+    assert ids == ["agentic-radar", "cisco-mcp-scanner", "snyk-agent-scan", "aguara"]
+    for tool in data["tools"]:
+        assert tool["licence"] == "Apache-2.0"
+        assert re.fullmatch(r"\d+\.\d+\.\d+", str(tool["version"]))
+        digests = tool["sha256"] if isinstance(tool["sha256"], dict) else {"": tool["sha256"]}
+        assert all(re.fullmatch(r"[0-9a-f]{64}", d) for d in digests.values())
+        assert tool["status"] == data["status"]
+        if not tool["eligible_modes"]:
+            assert tool["not_run"] and tool.get("note")

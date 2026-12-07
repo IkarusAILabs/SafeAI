@@ -1,0 +1,85 @@
+# C-4 comparative measurement: the tools compared, pinned before any run.
+#
+# Drafted 2026-12-07 from each tool's README at the pinned version; status
+# stays `proposed` until the owner approves the protocol in
+# docs/research/CREDIBILITY_TRACK.md (C-4). After approval no tool, version
+# or mode changes because of a result (Rule 1).
+#
+# A mode is eligible only if it (a) reads files and never starts a target's
+# MCP server or runs its code (Rule 8), (b) sends nothing about a target to a
+# third-party service, and (c) needs no LLM. Modes failing (c) only are
+# listed under `llm_modes` and are not run unless the owner decides
+# otherwise (decision D2).
+#
+# sha256 values are those PyPI and the project's checksums.txt publish for
+# the pinned artefacts; the run installs with --require-hashes.
+
+status: proposed
+safeai:
+  commit: c9589ee  # the C-2 scanner, so C-2 labels and SafeAI output match
+tools:
+  - id: agentic-radar
+    repo: https://github.com/splx-ai/agentic-radar
+    licence: Apache-2.0
+    version: 0.14.2
+    artefact: agentic_radar-0.14.2-py3-none-any.whl
+    sha256: 7b8698e0586547d535bf6cca8491f65b9d30a51951c27fcc311e768dcc0e7bdf
+    eligible_modes:
+      - "scan <framework> -i <dir>: static graph of agents, tools and MCP servers"
+    supports: [langgraph, crewai, n8n, openai-agents, autogen]
+    not_run:
+      - "test: runs the target's agents and needs OPENAI_API_KEY (Rule 8)"
+    status: proposed
+
+  - id: cisco-mcp-scanner
+    repo: https://github.com/cisco-ai-defense/mcp-scanner
+    licence: Apache-2.0
+    version: 4.8.8
+    artefact: cisco_ai_mcp_scanner-4.8.8-py3-none-any.whl
+    sha256: 447fea3edcba17d88fb58a237d7cf0e2dc5e818febf03385e620268f0e6f40fb
+    eligible_modes: []
+    llm_modes:
+      - "behavioral <dir>: source-code analysis with LLM alignment checking"
+    not_run:
+      - "stdio, config, known-configs: start the target's MCP server (Rule 8)"
+      - "remote, prompts, resources, instructions: need a running server"
+      - "static: reads tool-definition JSON a running server produced"
+      - "virustotal, pypi-scan, npm-scan, vulnerable-package: send hashes or fetch packages; not authority analysis"
+    note: >-
+      No mode reads a repository offline without an LLM. Unless the owner
+      decides otherwise (D2), the tool is reported as not run, with these
+      reasons, and appears in no score.
+    status: proposed
+
+  - id: snyk-agent-scan
+    repo: https://github.com/snyk/agent-scan
+    licence: Apache-2.0
+    version: 0.7.2
+    artefact: snyk_agent_scan-0.7.2-py3-none-any.whl
+    sha256: 3ef8e408e012ae49b43120d5edc48ba608b5802210fd7ea9cd3d44c17868fc78
+    eligible_modes: []
+    not_run:
+      - "scan: validates components with the Agent Scan API, sending server configurations, tool names and descriptions and skill content to Snyk, under Snyk's terms of use"
+      - "stdio servers are started only with --dangerously-run-mcp-servers (Rule 8)"
+    note: >-
+      Formerly Invariant MCP-Scan. Running it means accepting Snyk's terms
+      and sending target content to Snyk; that is the owner's decision (D1).
+      Proposed: reported as not run, with these reasons.
+    status: proposed
+
+  - id: aguara
+    repo: https://github.com/garagon/aguara
+    licence: Apache-2.0
+    version: 0.30.0
+    artefact:
+      linux_amd64: aguara_0.30.0_linux_amd64.tar.gz
+      windows_amd64: aguara_0.30.0_windows_amd64.zip
+    sha256:
+      linux_amd64: 28fb9097dd7d9d6a867f18bb090c716cb50cfb24506481484e10f253101ecf18
+      windows_amd64: e3c32162d11e6a7f5c3040dd3a6b0c73ec60afe1a04ba17ec182e925d5c60737
+    eligible_modes:
+      - "scan <dir> --project-policy ignore --format json: rule-based content scan (agent configs, skills, MCP configs)"
+    not_run:
+      - "check, audit: match dependencies against known malicious releases; not authority analysis"
+      - "discover, scan --auto: read this machine's client configs, not the target"
+    status: proposed

@@ -454,13 +454,105 @@ denominator, the result is *insufficient*.
 - Nothing about exploitability: a reported attribute is authority, not
   a vulnerability. Confirmed exploitable cases go to C-6, never here.
 
-## C-4, C-6, C-7
+## C-4 — Comparative measurement (protocol draft 2026-12-07, awaiting the owner)
+
+**Question.** On the same inputs and SafeAI's rubric, what do other
+open-source agent scanners find that SafeAI does not, and the reverse?
+Which cases does every tool miss, SafeAI included?
+
+**Status.** Drafted for the owner's approval. Nothing has been run. The
+tools, versions and modes are in `research/credibility/c4_tools.yml`
+with `status: proposed`; approval sets them to `confirmed`, and after
+that no tool, version or mode changes because of a result (Rule 1).
+Decisions D1 to D4 below are the owner's.
+
+**Tools.** The four named in the roadmap, at the latest release on
+2026-12-07, each pinned to a file hash:
+
+| Tool | Version | Eligible offline mode | Proposed |
+|---|---|---|---|
+| Agentic Radar | 0.14.2 | `scan <framework>`: static graph of agents, tools, MCP servers | Run |
+| Aguara | 0.30.0 | `scan`: rule-based content scan of agent configs, skills, MCP configs | Run |
+| Cisco MCP Scanner | 4.8.8 | none: every source mode starts the server, needs one running, or uses an LLM | Not run (D2) |
+| Snyk Agent Scan | 0.7.2 | none: analysis goes through Snyk's API under its terms | Not run (D1) |
+
+A mode is eligible only if it reads files and never starts a target's
+MCP server or runs its code (Rule 8), sends nothing about a target to a
+third party, and needs no LLM. Every mode not run is listed with its
+reason in `c4_tools.yml` and in the report. A tool that is not run is
+reported as *not run*, never as scoring 0. Runs use no API keys and
+block outbound network; a tool that fails without network is reported
+as failing, with its message.
+
+**SafeAI.** Commit `c9589ee`, the C-2 scanner, so SafeAI's C-4 output is
+the output the C-2 labellers judged.
+
+**Part A — authority corpus.** The 58 reviewed cases, on SafeAI's rubric:
+
+- *Entity discovery*: share of the case's expected agents, tools and
+  MCP servers that the tool's output names.
+- *Attribution*: share of expected agent-to-tool and tool-to-capability
+  links the output states.
+- *Change detection*: on cases with a baseline, whether the tool's
+  output differs between base and head where the truth says authority
+  changed, and stays the same where it says it did not. A tool without
+  a diff mode is diffed on its normalised finding set.
+- *Unknown preservation*: whether the output says what it could not
+  resolve instead of omitting it.
+
+Each tool is scored only on cases in a format it documents support for
+at its pinned version; that list is fixed before the run. A measure the
+tool does not attempt is reported as *not provided*, not 0. Matching a
+tool's output to expected entities is scripted by name first; two
+people then check every case's matching, and a third adjudicates (Rule
+2; no LLM matches). The 44 pending cases are scored only after C-1
+promotes them, and apart.
+
+*Limitation, stated with the result:* the corpus and its truth were
+written by SafeAI's authors in SafeAI's terms. Part A shows coverage of
+that rubric, not general quality; Part B is the independent check.
+
+**Part B — C-2 commits.** Each run tool scans every commit of the five
+C-2 targets and its parent (1,299 commits). A tool *reports a change*
+on a commit when its normalised output differs from the parent's.
+
+- *Recall* uses the C-2 adjudicated labels: SafeAI-reported units
+  labelled real, and silent-sample commits labelled missed, the latter
+  weighted by the inverse of the 10% sampling fraction.
+- *Precision* needs labels for commits only a comparator flags. Up to
+  30 such commits per tool, drawn with seed 20261209, are labelled by
+  the C-2 rules in a supplementary blind packet that does not say which
+  tool flagged them (D4).
+- With 8 SafeAI units, SafeAI's own per-type precision is already
+  *insufficient*; Part B reports per tool, not per change type.
+
+**Report.** One table per part: tool, measure, n, value, 95% Wilson
+interval, *insufficient* below n = 10. The cases and commits every tool
+misses are listed by name, SafeAI's misses with the same prominence as
+the others (Rule 5). README and site wording that compares SafeAI with
+these tools changes only after this report (Rule 6; `readme-fills-gap`
+and `site-layer` in `claims.yml`).
+
+**Decisions for the owner.**
+
+- **D1 Snyk Agent Scan.** Running it means accepting Snyk's terms and
+  sending target content to Snyk. Proposed: not run, reported with the
+  reason. Alternative: accept the terms and run it on the public
+  targets, reported apart because its results depend on a remote
+  service and cannot be reproduced offline.
+- **D2 LLM-backed modes** (Cisco's behavioural analyser). Proposed: not
+  run. Alternative: one run, model pinned, reported apart from the
+  deterministic tools, with its cost.
+- **D3 SafeAI version.** Proposed: `c9589ee`, as above. Alternative: the
+  current release, which would need SafeAI's C-2 output regenerated and
+  compared with what the labellers saw.
+- **D4 Supplementary labels.** Proposed: up to 30 comparator-only
+  commits per tool, by the same two labellers after C-2 labelling.
+
+## C-6, C-7
 
 Planned; each gets its protocol here before it starts.
 
-- **C-4 Comparative measurement** reuses C-2's confirmed targets and
-  the authority corpus; tools at pinned versions; scored on SafeAI's
-  rubric; LLM-backed analysers off or reported apart.
 - **C-6 Disclosure** publishes the maintainer acceptance rate
   (accepted / filed) and never a raw finding count.
 - **C-7 Design partners** records, per review request, whether the
@@ -624,7 +716,7 @@ steps need nobody; every labelling step needs two people, by Rule 2.
 | 5 | C-5 human check of 30 repositories | Two checkers + adjudicator | Agreement; then the census aggregate is published next to it |
 | 6 | C-3 incident verification, then replay | Two verifiers + adjudicator | Recall on verified incidents |
 | 7 | C-1 review of the 44 pending cases | Two reviewers, one from outside | Kappa; adjudicated cases promoted |
-| 8 | C-4 protocol: tools, pinned versions, rubric | Machine to draft, owner to approve | Pre-registration; the run reuses the C-2 targets |
+| 8 | C-4 protocol: tools, pinned versions, rubric | Machine to draft, owner to approve | Drafted 2026-12-07 (*C-4* above); awaiting the owner's approval and decisions D1 to D4 |
 | 9 | Technical report with every number, miss and correction | Machine to draft, owner to review | Phase 3 exit |
 | 10 | C-8: README and site wording follow the numbers | Owner for the site | Phase 4 exit |
 
@@ -635,6 +727,7 @@ except as the outside reviewer in step 7.
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-07 | C-4 protocol drafted: four tools pinned by file hash in `c4_tools.yml` (`proposed`), eligibility rules for modes, Part A on the 58 reviewed corpus cases, Part B on the 1,299 C-2 commits, decisions D1 to D4 left to the owner. Nothing run | Pre-registration before any comparator touches a target; the eligibility rules come from Rules 2 and 8 rather than from any tool's results |
 | 2026-12-07 | C-2: correction to the `awslabs-mcp` exclusion of 2026-12-06. Its scan time was measured while two other targets were running; one scan of its first commit with the pinned scanner `c9589ee` on an idle machine took 210 s, so the range would take about 18 to 20 hours, not days. The report of that scan was deleted unread. The owner kept the exclusion after the new measurement; the study stays at five targets and 1,299 commits, and the published counts and packets are unchanged | The recorded reason should match what was measured. Keeping the exclusion avoids changing the study after its counts were published |
 | 2026-12-07 | C-2 history run finished on the five targets with scanner `c9589ee` (SafeAI 2.16.0). `stripe-ai` and `github-mcp-server` were restarted from their first commit on 2026-12-07 after the machine was put to sleep on 2026-12-06 at 23:00 UTC (a sleep request, not idle sleep); `stripe-ai` had reached commit 224 of 300 and no output had been written. Counts, published before labelling as the protocol requires: 1,299 commits (5 baselines, 1,293 scanned, 1 skipped, 0 errors); 8 reported change units: `tool/new` 2, `tool/removed` 1, `unattributed/escalated` 3, `unattributed/new` 1, `unattributed/reduced` 1. By target: `executeautomation-playwright-mcp` 2, `playwright-mcp` 1, `stripe-ai` 5, `github-mcp-server` 0, `cloudflare-mcp-servers` 0. SafeAI's change class is not published until scoring. Blind packets: 137 items (the 8 units plus a 10% seeded sample of silent commits) in 136 packets, seed 20261107 | The protocol publishes the counts per type before any labelling, so they cannot be shaped by the labels. With 8 units no change type reaches n = 10: every per-type precision will be reported as *insufficient*, and the silent-commit sample carries the miss-rate estimate |
 | 2026-12-06 | C-5 rerun result: 198 of 200 repositories scanned, 2 failed. One is the parser crash that also failed in the first run (expected at `e02b6dd`). The other is new: the repository now returns "Repository not found"; it was scanned on 2026-11-09 and has been deleted or made private since. It is counted as failed, not replaced. The 30 repositories of the human check are the same as in the first run (the removed one ranks 185th in the check order), and their blind sheets are regenerated | Recorded as #362 required: any difference from the first run's counts (199 scanned, 1 failed) is reported |
