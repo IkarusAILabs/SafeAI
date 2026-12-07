@@ -24,13 +24,14 @@ BASE = ROOT / "schemas" / "agent-interface" / "v0.1"
 ROUTES = BASE / "agent-dependency-routes.schema.json"
 EVIDENCE = BASE / "dependency-change-evidence.schema.json"
 
-#: SHA-256 of each file as copied from OpenPulse (commit beac836, OpenPulse#381).
+#: SHA-256 of each file as copied from OpenPulse (commit beac836, OpenPulse#381; the
+#: change-evidence schema from commit 9898f95, OpenPulse#394, which adds `not_inspected`).
 #: Update only together with OpenPulse's canonical copy.
 PINNED = {
     "agent-dependency-routes.schema.json":
         "96b97939720e8eb1a0cc4c19e80a492a768f67472049afc43545ce79b08b8511",
     "dependency-change-evidence.schema.json":
-        "5ba687931acfc870d8a5ef0b1cd48bb91e2a73b5273b62c0eb3ae238130fbc2e",
+        "fe031c41d0234557c1e57b408b6f536a9efe87af411b9f9df29c89b052bf7cb1",
     "examples/agent-dependency-routes.json":
         "75689f9243c14cf0f180e03b3d8afc10de7ed40bfa2dabd292b8d81553e01811",
     "examples/dependency-change-evidence-standalone.json":
