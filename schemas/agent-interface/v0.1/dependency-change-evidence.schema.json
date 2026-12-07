@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openpulse.dev/schemas/agent-interface/v0.1/dependency-change-evidence.schema.json",
+  "title": "OpenPulse dependency change evidence v0.1 (OpenPulse -> SafeAI)",
+  "description": "Per pull request: for each dependency added or changed between the base and head files, the verdict relationships, trust summary and evidence-contract hashes, the run's trust policy outcome, per-file agreement with SafeAI's routes document, and which agents' routes cover the change. Evidence only, never a merge decision (that is SafeAI's D-4). Experimental (0.1). docs/AGENT_ATTRIBUTION_INTERFACE.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document",
+    "version",
+    "repository",
+    "pull_request",
+    "base_commit",
+    "head_commit",
+    "routes_document_digest",
+    "files",
+    "dependencies",
+    "policy",
+    "attribution",
+    "unknowns"
+  ],
+  "properties": {
+    "document": {"const": "openpulse.dependency-change-evidence"},
+    "version": {"const": "0.1"},
+    "repository": {"anyOf": [{"type": "null"}, {"$ref": "agent-dependency-routes.schema.json#/$defs/repository"}]},
+    "pull_request": {"anyOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]},
+    "base_commit": {"anyOf": [{"type": "null"}, {"$ref": "agent-dependency-routes.schema.json#/$defs/commit"}]},
+    "head_commit": {"anyOf": [{"type": "null"}, {"$ref": "agent-dependency-routes.schema.json#/$defs/commit"}]},
+    "routes_document_digest": {
+      "anyOf": [{"type": "null"}, {"$ref": "agent-dependency-routes.schema.json#/$defs/digest"}],
+      "description": "sha256 of the routes document's bytes as read; null when none was given."
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "head_sha256", "agreement", "inspection_coverage"],
+        "properties": {
+          "path": {"$ref": "agent-dependency-routes.schema.json#/$defs/path"},
+          "head_sha256": {"$ref": "agent-dependency-routes.schema.json#/$defs/sha256_or_null"},
+          "agreement": {
+            "enum": ["match", "only_openpulse", "only_safeai", "hash_mismatch", "not_compared"],
+            "description": "With SafeAI's changed_dependency_files. not_compared: no routes document. hash_mismatch refuses the routes document."
+          },
+          "inspection_coverage": {"enum": ["COMPLETE", "PARTIAL", "FAILED", "NOT_APPLICABLE"]}
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "change", "file", "trust_summary", "relationships", "contract_hashes"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1, "maxLength": 300},
+          "change": {"enum": ["added", "changed"]},
+          "file": {"$ref": "agent-dependency-routes.schema.json#/$defs/path"},
+          "trust_summary": {
+            "anyOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "CONFIRMED_MALICIOUS",
+                  "VERIFIED_FAILURE",
+                  "SUSPICIOUS_INCONCLUSIVE",
+                  "MISSING_EVIDENCE",
+                  "VERIFIED_RELATIONSHIP",
+                  "NOT_PERFORMED"
+                ],
+                "properties": {
+                  "CONFIRMED_MALICIOUS": {"type": "integer", "minimum": 0},
+                  "VERIFIED_FAILURE": {"type": "integer", "minimum": 0},
+                  "SUSPICIOUS_INCONCLUSIVE": {"type": "integer", "minimum": 0},
+                  "MISSING_EVIDENCE": {"type": "integer", "minimum": 0},
+                  "VERIFIED_RELATIONSHIP": {"type": "integer", "minimum": 0},
+                  "NOT_PERFORMED": {"type": "integer", "minimum": 0}
+                }
+              }
+            ],
+            "description": "Evidence contract 2.4 trust_assurance.summary; null when trust checks did not run (never read as clean)."
+          },
+          "relationships": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "enum": [
+                "AFFECTS_ARTIFACT",
+                "AFFECTS_VERSION",
+                "AFFECTS_PACKAGE",
+                "NOT_AFFECTED",
+                "RELATED",
+                "AFFECTS_PROJECT",
+                "UNKNOWN"
+              ]
+            },
+            "description": "affected_dependency.relationship of each evidence contract for the dependency, in contract order."
+          },
+          "contract_hashes": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {"$ref": "agent-dependency-routes.schema.json#/$defs/digest"},
+            "description": "provenance.content_hash of each evidence contract; verify them with the evidence consumer (v0.19.0)."
+          }
+        }
+      }
+    },
+    "policy": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome", "not_established"],
+          "properties": {
+            "outcome": {"enum": ["PASS", "VIOLATION", "INSUFFICIENT_EVIDENCE"]},
+            "not_established": {
+              "type": "array",
+              "maxItems": 20000,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["reason", "dependency", "condition"],
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "check_not_run",
+                      "budget_spent",
+                      "ecosystem_not_covered",
+                      "file_unreadable",
+                      "entry_unpinned",
+                      "coverage_partial"
+                    ]
+                  },
+                  "dependency": {"type": "string", "minLength": 1, "maxLength": 300},
+                  "condition": {"anyOf": [{"type": "null"}, {"type": "string", "maxLength": 2100}]}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "The trust policy outcome (v0.23.0, docs/INSUFFICIENT_EVIDENCE.md); null without a policy."
+    },
+    "attribution": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["agents_with_routes", "basis"],
+          "properties": {
+            "agents_with_routes": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {"type": "string", "minLength": 1, "maxLength": 300}
+            },
+            "basis": {"type": "string", "minLength": 1, "maxLength": 300}
+          }
+        }
+      ],
+      "description": "Agents whose routes cover a changed file: SafeAI's statement, carried, not verified. null without a routes document."
+    },
+    "unknowns": {"$ref": "agent-dependency-routes.schema.json#/$defs/unknowns"}
+  }
+}

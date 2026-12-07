@@ -1,0 +1,30 @@
+{
+  "document": "openpulse.dependency-change-evidence",
+  "version": "0.1",
+  "repository": null,
+  "pull_request": null,
+  "base_commit": null,
+  "head_commit": null,
+  "routes_document_digest": null,
+  "files": [
+    {
+      "path": "poetry.lock",
+      "head_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "agreement": "not_compared",
+      "inspection_coverage": "NOT_APPLICABLE"
+    }
+  ],
+  "dependencies": [
+    {
+      "label": "PyPI:flask==3.0.3",
+      "change": "changed",
+      "file": "poetry.lock",
+      "trust_summary": null,
+      "relationships": ["NOT_AFFECTED"],
+      "contract_hashes": ["sha256:9999999999999999999999999999999999999999999999999999999999999999"]
+    }
+  ],
+  "policy": null,
+  "attribution": null,
+  "unknowns": [{"field": "trust_summary", "reason": "trust checks were not requested (--trust not given)"}]
+}

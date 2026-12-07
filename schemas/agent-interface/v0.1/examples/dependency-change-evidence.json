@@ -1,0 +1,45 @@
+{
+  "document": "openpulse.dependency-change-evidence",
+  "version": "0.1",
+  "repository": "example-org/example-app",
+  "pull_request": 123,
+  "base_commit": "1111111111111111111111111111111111111111",
+  "head_commit": "2222222222222222222222222222222222222222",
+  "routes_document_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+  "files": [
+    {
+      "path": "package-lock.json",
+      "head_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "agreement": "match",
+      "inspection_coverage": "NOT_APPLICABLE"
+    }
+  ],
+  "dependencies": [
+    {
+      "label": "npm:left-pad==1.3.0",
+      "change": "added",
+      "file": "package-lock.json",
+      "trust_summary": {
+        "CONFIRMED_MALICIOUS": 0,
+        "VERIFIED_FAILURE": 0,
+        "SUSPICIOUS_INCONCLUSIVE": 0,
+        "MISSING_EVIDENCE": 1,
+        "VERIFIED_RELATIONSHIP": 2,
+        "NOT_PERFORMED": 1
+      },
+      "relationships": ["UNKNOWN"],
+      "contract_hashes": ["sha256:7777777777777777777777777777777777777777777777777777777777777777"]
+    }
+  ],
+  "policy": {
+    "outcome": "INSUFFICIENT_EVIDENCE",
+    "not_established": [
+      {"reason": "check_not_run", "dependency": "npm:left-pad==1.3.0", "condition": "confirmed_malicious"}
+    ]
+  },
+  "attribution": {
+    "agents_with_routes": ["claude-code:.claude/settings.json"],
+    "basis": "safeai.agent-dependency-routes 0.1, observed routes"
+  },
+  "unknowns": []
+}
