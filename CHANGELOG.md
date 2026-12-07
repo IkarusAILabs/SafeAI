@@ -24,15 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adopted schema and accepted by OpenPulse's strict reader.
   `docs/exports/agent-dependency-routes.md`.
 
-### Changed
-
-- **Pinned `dependency-change-evidence` schema updated from OpenPulse**
-  (IkarusAILabs/OpenPulse#394, after the first end-to-end run of the
-  exporter into OpenPulse): `agreement` gains `not_inspected`, a changed
-  file SafeAI lists that OpenPulse did not read (for npm, `package.json`).
-  It replaces `only_safeai` for that case, which read as a disagreement.
-  No change to what SafeAI writes.
-
 ## [2.17.0] - 2026-11-29
 
 The credibility track's first release: study tooling and protocols,
