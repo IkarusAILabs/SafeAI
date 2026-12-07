@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.12"
       - id: safeai
-        uses: ikaruscareer/SafeAI@<full-commit-sha>
+        uses: IkarusAILabs/SafeAI@<full-commit-sha>
         with:
           agent-routes: agent-dependency-routes.json
       - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.0 or later

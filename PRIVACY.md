@@ -98,7 +98,7 @@ No network call is made unless telemetry is explicitly enabled and the endpoint 
 
 For privacy questions or concerns, open an issue at:
 
-https://github.com/ikaruscareer/SafeAI/issues
+https://github.com/IkarusAILabs/SafeAI/issues
 
 ---
 

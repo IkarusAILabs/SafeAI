@@ -7,7 +7,7 @@ This guide walks you through scanning a framework and sharing your results with 
 1. Python 3.11+ installed
 2. SafeAI cloned and installed:
    ```bash
-   git clone https://github.com/ikaruscareer/SafeAI.git
+   git clone https://github.com/IkarusAILabs/SafeAI.git
    cd SafeAI
    pip install -e .
    ```
@@ -264,5 +264,5 @@ This is normal for some frameworks. SafeAI detects frameworks by analyzing impor
 
 ## Questions?
 
-- Open an issue: https://github.com/ikaruscareer/SafeAI/issues
-- Check existing issues for answers: https://github.com/ikaruscareer/SafeAI/issues?q=is%3Aissue+is%3Aopen
+- Open an issue: https://github.com/IkarusAILabs/SafeAI/issues
+- Check existing issues for answers: https://github.com/IkarusAILabs/SafeAI/issues?q=is%3Aissue+is%3Aopen

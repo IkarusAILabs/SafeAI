@@ -53,7 +53,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     env:
       MATRIX_TARGET: ${{ matrix.target }}
-      SAFEAI_ACTION_REF: ikaruscareer/SafeAI@v1.6
+      SAFEAI_ACTION_REF: IkarusAILabs/SafeAI@v1.6
       SAFEAI_ACTION_COMMIT: fef9781e3a68ba591448aa18e9d2f299b3869589
       SCAN_MODE: ${{ inputs.mode || 'private' }}
     steps:
@@ -86,7 +86,7 @@ jobs:
       - name: Run SafeAI
         id: safeai
         continue-on-error: true
-        uses: ikaruscareer/SafeAI@fef9781e3a68ba591448aa18e9d2f299b3869589
+        uses: IkarusAILabs/SafeAI@fef9781e3a68ba591448aa18e9d2f299b3869589
         with:
           path: target
           fail-on: critical

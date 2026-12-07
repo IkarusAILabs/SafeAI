@@ -7,7 +7,7 @@ Status: private pilot only. No schedule is enabled and no public report is autom
 This branch hardens the Community Scan workflow against the current SafeAI `main` implementation.
 
 - SafeAI release: `v1.6`
-- Marketplace Action ref: `ikaruscareer/SafeAI@v1.6`
+- Marketplace Action ref: `IkarusAILabs/SafeAI@v1.6`
 - Immutable Action commit: `fef9781e3a68ba591448aa18e9d2f299b3869589`
 - Target checkout: shallow, read-only, `persist-credentials: false`
 - Registry: disabled with `no-registry`

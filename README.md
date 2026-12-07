@@ -1,13 +1,13 @@
 # SafeAI — Agent Authority Security for the Software Supply Chain
 
-[![CI](https://github.com/ikaruscareer/SafeAI/actions/workflows/ci.yml/badge.svg)](https://github.com/ikaruscareer/SafeAI/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ikaruscareer/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/ikaruscareer/SafeAI)
+[![CI](https://github.com/IkarusAILabs/SafeAI/actions/workflows/ci.yml/badge.svg)](https://github.com/IkarusAILabs/SafeAI/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
 [![Latest Release](https://img.shields.io/badge/latest-v2.18.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.18.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
-Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/ikaruscareer/SafeAI) helps more security teams find it.
+Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
 
 **Know what your AI agent can do before you deploy it.**
 
@@ -363,13 +363,13 @@ pip install SafeAI-Static-Analyzer
 ```
 
 Unpinned on purpose — this always resolves to the latest stable
-release (see [releases](https://github.com/ikaruscareer/SafeAI/releases)).
+release (see [releases](https://github.com/IkarusAILabs/SafeAI/releases)).
 Verify the download with [`docs/reference/VERIFICATION.md`](docs/reference/VERIFICATION.md).
 
 ### Install from source
 
 ```bash
-git clone https://github.com/ikaruscareer/SafeAI.git
+git clone https://github.com/IkarusAILabs/SafeAI.git
 cd SafeAI
 pip install -e .
 ```
@@ -521,7 +521,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - uses: ikaruscareer/SafeAI@v2
+      - uses: IkarusAILabs/SafeAI@v2
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always()

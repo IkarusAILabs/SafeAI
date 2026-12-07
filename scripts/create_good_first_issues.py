@@ -3,7 +3,7 @@
 
 Usage:
     export GITHUB_TOKEN=ghp_...
-    export GITHUB_REPOSITORY=ikaruscareer/SafeAI
+    export GITHUB_REPOSITORY=IkarusAILabs/SafeAI
     python scripts/create_good_first_issues.py [--dry-run]
 """
 
@@ -43,7 +43,7 @@ def create_issue(session, repo, title, body, labels, dry_run=False):
 
 def main():
     token = os.environ.get("GITHUB_TOKEN")
-    repo = os.environ.get("GITHUB_REPOSITORY", "ikaruscareer/SafeAI")
+    repo = os.environ.get("GITHUB_REPOSITORY", "IkarusAILabs/SafeAI")
     dry_run = "--dry-run" in sys.argv
 
     if not token and not dry_run:

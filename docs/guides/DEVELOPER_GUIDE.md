@@ -76,7 +76,7 @@ jobs:
           persist-credentials: false
 
       - name: Run SafeAI
-        uses: ikaruscareer/SafeAI@v2
+        uses: IkarusAILabs/SafeAI@v2
         with:
           path: .
           fail-on: critical

@@ -56,7 +56,7 @@ GITHUB_URL = re.compile(
 
 SCHEMA_VERSION = 1
 ACCENT = "#0f766e"
-RISK_MODEL_URL = "https://github.com/ikaruscareer/SafeAI/blob/main/docs/architecture/RISK_MODEL.md"
+RISK_MODEL_URL = "https://github.com/IkarusAILabs/SafeAI/blob/main/docs/architecture/RISK_MODEL.md"
 
 DISCLAIMER = (
     "SafeAI results are static-analysis evidence. They describe what the "

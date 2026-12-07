@@ -23,4 +23,4 @@ compliant, or production-ready.
 ## Contributed by
 
 This example was contributed by [@Aming9303](https://github.com/Aming9303)
-in [PR #84](https://github.com/ikaruscareer/SafeAI/pull/84).
+in [PR #84](https://github.com/IkarusAILabs/SafeAI/pull/84).
