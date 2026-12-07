@@ -169,6 +169,16 @@ def manifest_targets(path_pattern):
     return []
 
 
+def is_dependency_manifest(path):
+    """True when a concrete file path's final segment names a manifest or lockfile.
+
+    Unlike :func:`manifest_targets`, ``path`` is a file, not a grant
+    pattern, so wildcards are never read as matching.
+    """
+    segment = str(path or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    return segment in DEPENDENCY_MANIFESTS or bool(_REQUIREMENTS_RE.match(segment))
+
+
 def registry_credentials(names):
     """The registry credential names among ``names``, sorted."""
     return sorted({str(n) for n in names or [] if str(n) in REGISTRY_CREDENTIAL_NAMES})

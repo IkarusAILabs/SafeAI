@@ -14,7 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `schemas/agent-interface/v0.1/` (`safeai.agent-dependency-routes` and
   `openpulse.dependency-change-evidence`, with examples) and a cross-check
   test that the route vocabulary accepts every dependency target SafeAI
-  emits. No exporter yet.
+  emits.
+- **`safeai manifest agent-routes`** (ROADMAP D-3, step 2): writes
+  `safeai.agent-dependency-routes` v0.1 for a pull request from a verified
+  manifest and `git diff <base> HEAD`: each agent's observed dependency
+  routes, the changed manifests and lockfiles with the SHA-256 of each side,
+  and what could not be stated (shell or unscoped write grants, routes
+  inferred from tool names) as unknowns. Offline; validated against the
+  adopted schema and accepted by OpenPulse's strict reader.
+  `docs/exports/agent-dependency-routes.md`.
 
 ## [2.17.0] - 2026-11-29
 
