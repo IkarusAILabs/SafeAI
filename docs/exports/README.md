@@ -34,6 +34,9 @@ Details: [OCSF mapping](OCSF.md) ·
 [SSF event type (experimental)](ssf-agent-authority-change-v0.1-experimental.md) ·
 [reference integration](../../examples/integrations/ocsf-ssf-consumer/README.md).
 
+For OpenPulse, `safeai manifest agent-routes` writes the agent dependency
+routes of a pull request: [agent-dependency-routes.md](agent-dependency-routes.md) (D-3).
+
 ## What the exports do not claim
 
 - No compliance result: control mappings are not exported as OCSF

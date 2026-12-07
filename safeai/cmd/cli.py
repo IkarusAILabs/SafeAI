@@ -303,6 +303,20 @@ def _build_parser():
                              help="Who the approval escalates to")
     man_approve.add_argument("--output", "-o", metavar="PATH",
                              help="Record path (default: <file>.approval.json)")
+    man_routes = manifest_sub.add_parser(
+        "agent-routes",
+        help="Write the agent dependency routes for a pull request (for OpenPulse; offline)")
+    man_routes.add_argument("file", help="Path to the head scan's safeai-manifest.json")
+    man_routes.add_argument("--base", required=True, metavar="REV",
+                            help="Base commit of the pull request (the checkout is the head)")
+    man_routes.add_argument("--repo", default=".", metavar="PATH",
+                            help="The git checkout (default: current directory)")
+    man_routes.add_argument("--repository", metavar="OWNER/NAME",
+                            help="Repository (default: from the CI environment)")
+    man_routes.add_argument("--pull-request", type=int, metavar="N",
+                            help="Pull request number (default: from the CI environment)")
+    man_routes.add_argument("--output", "-o", required=True, metavar="PATH",
+                            help="Output file (safeai.agent-dependency-routes v0.1 JSON)")
 
     telemetry = sub.add_parser("telemetry", help="Manage opt-in usage telemetry")
     telemetry.add_argument(
@@ -762,7 +776,8 @@ def main(argv=None):
         exit_code = _run_welcome()
     elif args.command == "manifest":
         if not getattr(args, "manifest_command", None):
-            parser.error("manifest requires a subcommand: validate|verify")
+            parser.error("manifest requires a subcommand: "
+                         "validate|verify|export|approve|agent-routes")
         from safeai.cmd.manifest_cli import run_manifest_command
         exit_code = run_manifest_command(args)
     elif args.command == "telemetry":
