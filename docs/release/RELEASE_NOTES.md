@@ -3,6 +3,56 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.18.0 (2026-12-07)
+
+**Agent-to-dependency attribution with OpenPulse (experimental, v0.1).**
+For a pull request, SafeAI can now state which agent held which
+dependency route (install through a package manager, or write access to a
+manifest or lockfile) and which manifests and lockfiles changed, as a
+`safeai.agent-dependency-routes` document. OpenPulse (v0.24.0 or later)
+reads it and answers with its evidence about the changed packages. SafeAI
+says only that an agent *could* and *did* change dependencies; judging
+the packages stays with OpenPulse.
+
+### What's new
+
+- **`safeai manifest agent-routes`** writes the document from a verified
+  manifest and the pull request's `git` diff. It works offline. Anything
+  it cannot state (a shell grant, a write grant that names no file, a
+  route guessed from a tool name) is listed as unknown, never turned
+  into a route.
+- **The Action's `agent-routes` input** does the same in CI and exposes
+  the file as `agent-routes-path`, for OpenPulse's `agent-routes` input.
+  **Check out the pull request's head commit** (`ref:
+  ${{ github.event.pull_request.head.sha }}`, `fetch-depth: 0`). With the
+  merge commit `actions/checkout` uses by default, OpenPulse would refuse
+  the document, so the Action stops with an error instead. A combined
+  workflow is in
+  [docs/exports/agent-dependency-routes.md](../exports/agent-dependency-routes.md).
+- The interface schemas are a pinned copy of OpenPulse's
+  (`schemas/agent-interface/v0.1/`).
+
+### Fixed
+
+- Reports stay valid JSON when scanned code holds a bytes literal, and
+  JSON and SARIF reports are written atomically (also on Windows, where
+  another process may hold the file).
+
+### Faster
+
+- Scans are 1.9 to 2.5 times faster on large repositories, with
+  byte-identical reports.
+
+### Not in this release
+
+- The interface's first end-to-end run was local. Running both Actions
+  together on a real pull request comes after this release, because the
+  Action installs SafeAI from PyPI.
+- No combined SafeAI and OpenPulse decision exists; that stays a research
+  item.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.17.0 (2026-11-29)
 
 **Credibility track.** This release adds no new signal. It makes the

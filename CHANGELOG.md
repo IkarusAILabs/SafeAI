@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-07
+
+The agent-to-dependency attribution interface with OpenPulse (ROADMAP
+D-3), experimental v0.1: SafeAI writes, per pull request, which agent held
+which dependency route and which manifests and lockfiles changed, for
+OpenPulse to consume. Also: reports stay valid JSON and are written
+atomically, and scans are about twice as fast on large repositories. No
+exit code changes for existing usage.
+
 ### Added
 
 - **Agent-to-dependency attribution interface schemas, v0.1** (ROADMAP D-3,
@@ -32,6 +41,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it is the merge commit `actions/checkout` uses by default, because
   OpenPulse refuses a document for another head commit. Off by default;
   nothing else changes.
+
+### Fixed
+
+- **Reports stay valid JSON** (#365): a bytes literal in scanned code (for
+  example `trimmable_tools=b"search"`) made `json.dump` fail half-way and
+  left a truncated report. Such literals are now recorded as unknown, and
+  JSON and SARIF reports are serialised first and then moved into place,
+  so a failure never leaves a partial file.
+- **Atomic report writes on Windows** (#369): the move is retried when
+  another process holds the file, then written directly; reports keep the
+  permissions a plain write would give (umask), not 0600.
+
+### Changed
+
+- **Faster scans** (#370): each file's semantic document is built once per
+  scan instead of once per framework parser. Reports are byte-identical on
+  six public repositories; scans are 1.9 to 2.5 times faster.
 
 ## [2.17.0] - 2026-11-29
 
