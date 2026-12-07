@@ -47,10 +47,12 @@ targets:
     # 300 first-parent commits; range suggested by the check of 2026-11-08
     reason: >-
       Excluded by the owner on 2026-12-06 for scan time, after its run had
-      started and before any of its output was seen: one commit of this
-      monorepo took about 13 minutes to scan, so the 300-commit range
-      would take days. Confirmed on 2026-11-14; the range is kept for a
-      later run with a faster scanner.
+      started and before any of its output was seen. Confirmed on
+      2026-11-14; the range is kept for a later run with a faster scanner.
+      The first estimate (about 13 minutes per commit, days in all) was
+      measured with two other targets running. Re-measured on 2026-12-07
+      on an idle machine: 210 s per commit, about 18 to 20 hours for the
+      range. The owner kept the exclusion (see Protocol changes).
     why: Many Python MCP servers in one repository; tools added and changed often.
 
   - id: github-mcp-server
