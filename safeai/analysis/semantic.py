@@ -48,15 +48,22 @@ def _name_of(node):
     return None
 
 
+_JSON_CONSTANTS = (str, int, float, bool)
+
+
 def _literal_value(node):
     """Extract a compile-time literal value from an AST expression node.
 
     Returns the raw value for constants, a sentinel for f-strings,
     a ``(kind, name)`` tuple for references, or ``None`` when the
-    value cannot be statically determined.
+    value cannot be statically determined. Only constants JSON can
+    represent are returned: ``bytes``, ``...`` and complex numbers
+    become ``None``, because these values reach the JSON report.
     """
     if isinstance(node, ast.Constant):
-        return node.value
+        if node.value is None or isinstance(node.value, _JSON_CONSTANTS):
+            return node.value
+        return None
     if isinstance(node, ast.JoinedStr):
         return "<fstring>"
     if isinstance(node, ast.Name):
