@@ -142,8 +142,12 @@ per-verdict-class precision/recall publication remains open.
   piece is an experimental, file-based interface (v0.1, D-3 in
   `ROADMAP.md`): SafeAI exports the dependency routes an agent holds,
   and OpenPulse (v0.24.0) reads them and writes back dependency
-  change evidence. Neither tool imports the other, and the two sides
-  have not yet been run together on SafeAI's real output.
+  change evidence. Neither tool imports the other. The two sides were
+  first run together on SafeAI's real exporter output on 2026-12-07,
+  locally, on one real dependency change with an added agent
+  configuration. That is an interface check, not a validation of any
+  combined decision. A run of both GitHub Actions on a real pull
+  request is still to do.
 - No runtime authority is proven by either plane.
 - Regulatory framings (CRA, AI Act, DORA) are secondary context for
   evidence design, not validation of it.

@@ -23,6 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inferred from tool names) as unknowns. Offline; validated against the
   adopted schema and accepted by OpenPulse's strict reader.
   `docs/exports/agent-dependency-routes.md`.
+- **The Action's `agent-routes` input** (ROADMAP D-3, step 3): on a pull
+  request, the Action also writes the routes document to the given path
+  (scan with a manifest, then `safeai manifest agent-routes`) and exposes
+  it as the `agent-routes-path` output, for OpenPulse's `agent-routes`
+  input. `base-sha` defaults to the event's base commit. The checkout must
+  be the pull request's head commit: the Action stops with an error when
+  it is the merge commit `actions/checkout` uses by default, because
+  OpenPulse refuses a document for another head commit. Off by default;
+  nothing else changes.
 
 ## [2.17.0] - 2026-11-29
 

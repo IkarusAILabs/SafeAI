@@ -22,6 +22,42 @@ In GitHub Actions, `$BASE_SHA` is `${{ github.event.pull_request.base.sha }}`;
 repository and pull request number come from the environment. Fetch enough
 history for the base commit to be present (`fetch-depth: 0`, or fetch it).
 
+### With the SafeAI Action
+
+The Action's `agent-routes` input runs the scan with a manifest, then runs
+this command, and exposes the file as the `agent-routes-path` output.
+**Check out the pull request's head commit, not the merge commit**
+`actions/checkout` uses by default. The document records the checked-out
+commit, and OpenPulse refuses a document whose head commit is not the pull
+request's. Instead of writing such a document, the Action stops with an
+error that says so.
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  agent-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<full-commit-sha>
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@<full-commit-sha>
+        with:
+          python-version: "3.12"
+      - id: safeai
+        uses: ikaruscareer/SafeAI@<full-commit-sha>
+        with:
+          agent-routes: agent-dependency-routes.json
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.0 or later
+        with:
+          lockfile: package-lock.json
+          trust: pull-request
+          agent-routes: ${{ steps.safeai.outputs.agent-routes-path }}
+```
+
 **File only, offline.** The command reads the manifest and runs `git` on
 the local checkout. It sends nothing. The two tools exchange the file
 (a workflow artifact or the workspace); neither waits for the other.
