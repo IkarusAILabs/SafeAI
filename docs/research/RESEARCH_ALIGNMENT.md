@@ -77,19 +77,23 @@ not gate agent changes.
   IaC-observed authority on the benchmark corpus; report precision,
   recall, false-positive/negative rates per verdict class.
 - **E2 — Attribution accuracy** (P5): tool/capability/access-mode
-  attribution scored against annotated fixtures. Hardened measurement
-  (`docs/benchmarks/authority/VALIDATION_REPORT.md`, canonical truth
-  v2.0, 58 cases): attributable-only accuracy 1.0 (65/65 resolvable),
-  end-to-end 0.4851 (65/134) with 69 capabilities in
-  `unknown:unattributed` — the quantified code-defined-tools gap
-  (rate moved 0.4222 → 0.464 → 0.4851 from corpus mix alone: targeted
-  cases added attributable MCP/other capabilities and unresolved code
-  capabilities; the scanner did not improve and no benchmark change
-  raised any score); authority attribution LANE-B, change detection
-  LANE-B at model coverage 0.625, escalation detection LANE-B at
-  model coverage 0.8, overall NOT LANE-A READY with 17-item unknown
-  veto. Lane-A graduation correctly withheld; coverage floor proposed
-  (0.90) reported but not gated.
+  attribution scored against annotated fixtures. Measurement at
+  v2.17.0 (`docs/benchmarks/authority/VALIDATION_REPORT.md`, canonical
+  truth v2.0, 58 cases): attributable-only accuracy 1.0 (79/79
+  resolvable), end-to-end 0.5486 (79/144) with 65 capabilities in
+  `unknown:unattributed` — the quantified code-defined-tools gap.
+  Earlier moves of this rate (0.4222 → 0.464 → 0.4851) came from
+  corpus mix alone; the move to 0.5486 is the first from a scanner
+  change (tool-body attribution, #334), with thirteen truth revisions
+  reviewed by the owner. Authority attribution LANE-B, change
+  detection LANE-B at model coverage 0.875 (7/8), escalation detection
+  LANE-A CANDIDATE (5/5, on SafeAI's own fixtures), overall NOT
+  LANE-A READY with a 17-item unknown veto. Lane-A graduation
+  correctly withheld; coverage floor proposed (0.90) reported but not
+  gated. All of this is measured on SafeAI's own corpus; measurement
+  on code SafeAI's authors did not write is the Credibility track
+  (`docs/research/CREDIBILITY_TRACK.md`), with no published result
+  yet.
 
 ## Benchmark strategy
 
@@ -114,12 +118,13 @@ Hardened slice (canonical truth v2.0, 58 cases): entity discovery
 P/R/F1 with insufficient_evidence; 8 attribution levels with
 three-state outcomes (RESOLVED/UNRESOLVED/CONTRADICTED) and coverage
 fields; material-change/escalation P/R/F1 with measured corpus
-false-escalation (0.0, 4 observed) and missed-material (0.0) rates;
-unknown preservation 1.0 across five uncertainty kinds; per-class
-Lane-A (2× CANDIDATE: capability/identity; authority LANE-B at 0.4851,
-change LANE-B at 0.625, escalation LANE-B at 0.8, overall NOT READY +
-17-item veto); 8-area mutation tests; determinism digests; gold
-provenance (21 independent / 37 migrated); canonical-vs-legacy
+false-escalation (0.0, 5 observed at v2.17.0) and missed-material
+(0.0) rates; unknown preservation 1.0 across five uncertainty kinds;
+per-class Lane-A at v2.17.0 (3× CANDIDATE: capability, identity,
+escalation; authority LANE-B at 0.5486, change LANE-B at 0.875,
+overall NOT READY + 17-item veto); 8-area mutation tests; determinism
+digests; gold provenance (31 independent / 27 migrated at v2.17.0;
+21 / 37 before the #334 truth revisions); canonical-vs-legacy
 consistency checking. E1 verdict classes measured per-case; full
 per-verdict-class precision/recall publication remains open.
 - **E3 — Flagship: combined assurance** (P7): conditions A
@@ -133,7 +138,12 @@ per-verdict-class precision/recall publication remains open.
 ## What this alignment does NOT claim
 
 - No combined SafeAI/OpenPulse assurance model exists yet.
-- No cross-plane integration is implemented or committed.
+- No cross-plane *decision* is implemented. The only cross-plane
+  piece is an experimental, file-based interface (v0.1, D-3 in
+  `ROADMAP.md`): SafeAI exports the dependency routes an agent holds,
+  and OpenPulse (v0.24.0) reads them and writes back dependency
+  change evidence. Neither tool imports the other, and the two sides
+  have not yet been run together on SafeAI's real output.
 - No runtime authority is proven by either plane.
 - Regulatory framings (CRA, AI Act, DORA) are secondary context for
   evidence design, not validation of it.
