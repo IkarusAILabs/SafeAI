@@ -1,0 +1,26 @@
+{
+  "document": "safeai.agent-dependency-routes",
+  "version": "0.1",
+  "repository": "example-org/example-app",
+  "pull_request": 123,
+  "base_commit": "1111111111111111111111111111111111111111",
+  "head_commit": "2222222222222222222222222222222222222222",
+  "agents": [
+    {
+      "agent_id": "claude-code:.claude/settings.json",
+      "routes": ["npm:install", "manifest:package-lock.json"],
+      "route_status": "observed"
+    }
+  ],
+  "changed_dependency_files": [
+    {
+      "path": "package-lock.json",
+      "base_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "head_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ],
+  "unknowns": [
+    {"field": "agents[1].routes", "reason": "a Bash(*) grant: dependency authority not inferred"}
+  ],
+  "safeai_manifest_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+}

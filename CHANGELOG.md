@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Agent-to-dependency attribution interface schemas, v0.1** (ROADMAP D-3,
+  step 1): a pinned byte-for-byte copy of OpenPulse's
+  `schemas/agent-interface/v0.1/` (`safeai.agent-dependency-routes` and
+  `openpulse.dependency-change-evidence`, with examples) and a cross-check
+  test that the route vocabulary accepts every dependency target SafeAI
+  emits. No exporter yet.
+
 ## [2.17.0] - 2026-11-29
 
 The credibility track's first release: study tooling and protocols,

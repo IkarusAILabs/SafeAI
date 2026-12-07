@@ -1,1 +1,3 @@
 requirements*.txt text eol=lf
+# Byte-for-byte copy of OpenPulse's schemas; tests pin their SHA-256.
+schemas/agent-interface/v0.1/** -text

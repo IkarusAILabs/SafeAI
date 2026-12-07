@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openpulse.dev/schemas/agent-interface/v0.1/agent-dependency-routes.schema.json",
+  "title": "SafeAI agent dependency routes v0.1 (SafeAI -> OpenPulse)",
+  "description": "Per pull request: which coding agent held which dependency route (SafeAI's dependency authority dimension) and which dependency files SafeAI saw change. Experimental (0.1) until both projects have shipped it once. A consumer never uses it to narrow what it checks: the document is built from configuration a pull request can change. docs/AGENT_ATTRIBUTION_INTERFACE.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document",
+    "version",
+    "repository",
+    "pull_request",
+    "base_commit",
+    "head_commit",
+    "agents",
+    "changed_dependency_files",
+    "unknowns",
+    "safeai_manifest_digest"
+  ],
+  "properties": {
+    "document": {"const": "safeai.agent-dependency-routes"},
+    "version": {"const": "0.1"},
+    "repository": {"$ref": "#/$defs/repository"},
+    "pull_request": {"type": "integer", "minimum": 1},
+    "base_commit": {"$ref": "#/$defs/commit"},
+    "head_commit": {"$ref": "#/$defs/commit"},
+    "agents": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["agent_id", "routes", "route_status"],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+            "description": "SafeAI's identifier for the agent configuration, as its manifest names it. Opaque to OpenPulse."
+          },
+          "routes": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/route"},
+            "description": "Dependency-dimension targets. A broad grant (Bash, Write(*)) yields none; SafeAI lists it in unknowns instead."
+          },
+          "route_status": {
+            "const": "observed",
+            "description": "From configuration: what the agent may do, never what it ran."
+          }
+        }
+      }
+    },
+    "changed_dependency_files": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "base_sha256", "head_sha256"],
+        "properties": {
+          "path": {"$ref": "#/$defs/path"},
+          "base_sha256": {"$ref": "#/$defs/sha256_or_null", "description": "null: the file is new in the pull request"},
+          "head_sha256": {"$ref": "#/$defs/sha256_or_null", "description": "null: the file was deleted"}
+        }
+      }
+    },
+    "unknowns": {"$ref": "#/$defs/unknowns"},
+    "safeai_manifest_digest": {"$ref": "#/$defs/digest"}
+  },
+  "$defs": {
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$"
+    },
+    "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "sha256_or_null": {"anyOf": [{"type": "null"}, {"type": "string", "pattern": "^[0-9a-f]{64}$"}]},
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000-\\u001f\\u007f\\\\]+$",
+      "description": "Relative to the repository root, forward slashes, no '..'."
+    },
+    "route": {
+      "type": "string",
+      "maxLength": 520,
+      "pattern": "^(?:[a-z0-9][a-z0-9_.-]{0,30}:(?:install|publish)|manifest:(?!/)(?!\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$))[^\\u0000-\\u001f\\u007f\\\\]{1,500})$",
+      "description": "'<manager>:install', '<manager>:publish' or 'manifest:<file>' (safeai/analysis/package_managers.py)."
+    },
+    "unknowns": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "reason"],
+        "properties": {
+          "field": {"type": "string", "minLength": 1, "maxLength": 200},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 500}
+        }
+      }
+    }
+  }
+}
