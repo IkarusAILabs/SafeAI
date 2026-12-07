@@ -552,7 +552,11 @@ def test_driver_writes_the_routes_document_for_a_pull_request(tmp_path):
     head = _git(repo, "rev-parse", "HEAD")
     out = tmp_path / "out.txt"
     out.write_text("", encoding="utf-8")
+    # Our own event payload: on CI the runner's real one would name its own pull request.
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"number": 7}}), encoding="utf-8")
     proc = _run_driver({
+        "GITHUB_EVENT_PATH": str(event),
         "GITHUB_WORKSPACE": str(repo),
         "GITHUB_OUTPUT": str(out),
         "RUNNER_TEMP": str(tmp_path),
