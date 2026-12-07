@@ -7,7 +7,8 @@ and SafeAI-specific properties (risk category, confidence,
 remediation, etc.).
 """
 
-import json
+
+from safeai.report.json_report import dump_json_atomic
 
 
 def write_sarif(report, path):
@@ -95,5 +96,4 @@ def write_sarif(report, path):
     if completeness:
         sarif["runs"][0]["properties"] = {"analysisCompleteness": completeness}
 
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(sarif, fh, indent=2)
+    dump_json_atomic(sarif, path)
