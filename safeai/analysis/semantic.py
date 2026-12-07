@@ -7,6 +7,7 @@ for symbol resolution and capability inference.
 """
 
 import ast
+from functools import lru_cache
 
 
 class SemanticDocument:
@@ -105,13 +106,28 @@ def _resolve_from_module(module, level, current_module, path=""):
     return prefix
 
 
+# Each framework parser's detect() and parse() ask for the same file's
+# document, so one scan built it about a dozen times per Python file
+# (60% of scan time on a 2,400-file repository). The document depends
+# only on these three arguments. Callers treat it as read-only.
+_DOCUMENT_CACHE_SIZE = 8192
+
+
 def build_semantic_document(path, content, module_name=""):
     """Parse a Python source string and produce a SemanticDocument.
 
     Walks the AST twice: once for top-level definitions (imports,
     functions, classes, assignments) and once for all call expressions
     so that nested calls are captured regardless of depth.
+
+    The result is cached per ``(path, content, module_name)`` and shared
+    between callers: do not modify it.
     """
+    return _build_semantic_document(path, content, module_name)
+
+
+@lru_cache(maxsize=_DOCUMENT_CACHE_SIZE)
+def _build_semantic_document(path, content, module_name):
     doc = SemanticDocument(path=path, module_name=module_name)
     try:
         tree = ast.parse(content)
