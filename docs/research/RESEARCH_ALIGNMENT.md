@@ -146,8 +146,10 @@ per-verdict-class precision/recall publication remains open.
   first run together on SafeAI's real exporter output on 2026-12-07,
   locally, on one real dependency change with an added agent
   configuration. That is an interface check, not a validation of any
-  combined decision. A run of both GitHub Actions on a real pull
-  request is still to do.
+  combined decision. The same day, after the v2.18.0 release, both
+  GitHub Actions ran together on a real pull request and agreed (same
+  head commit, lockfile `match`, agent attributed). That is still one
+  change with an added agent configuration.
 - No runtime authority is proven by either plane.
 - Regulatory framings (CRA, AI Act, DORA) are secondary context for
   evidence design, not validation of it.
