@@ -8,8 +8,7 @@
 # A mode is eligible only if it (a) reads files and never starts a target's
 # MCP server or runs its code (Rule 8), (b) sends nothing about a target to a
 # third-party service, and (c) needs no LLM. Modes failing (c) only are
-# listed under `llm_modes` and are not run unless the owner decides
-# otherwise (decision D2).
+# listed under `llm_modes` and are not run (decision D2).
 #
 # sha256 values are those PyPI and the project's checksums.txt publish for
 # the pinned artefacts; the run installs with --require-hashes.
@@ -46,9 +45,9 @@ tools:
       - "static: reads tool-definition JSON a running server produced"
       - "virustotal, pypi-scan, npm-scan, vulnerable-package: send hashes or fetch packages; not authority analysis"
     note: >-
-      No mode reads a repository offline without an LLM. Unless the owner
-      decides otherwise (D2), the tool is reported as not run, with these
-      reasons, and appears in no score.
+      No mode reads a repository offline without an LLM. Decided D2
+      (2026-12-07): LLM-backed modes are not run, so the tool is reported
+      as not run, with these reasons, and appears in no score.
     status: confirmed
 
   - id: snyk-agent-scan
@@ -63,8 +62,8 @@ tools:
       - "stdio servers are started only with --dangerously-run-mcp-servers (Rule 8)"
     note: >-
       Formerly Invariant MCP-Scan. Running it means accepting Snyk's terms
-      and sending target content to Snyk; that is the owner's decision (D1).
-      Proposed: reported as not run, with these reasons.
+      and sending target content to Snyk. Decided D1 (2026-12-07): not
+      run; reported with these reasons.
     status: confirmed
 
   - id: aguara
