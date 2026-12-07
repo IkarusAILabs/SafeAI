@@ -454,17 +454,16 @@ denominator, the result is *insufficient*.
 - Nothing about exploitability: a reported attribute is authority, not
   a vulnerability. Confirmed exploitable cases go to C-6, never here.
 
-## C-4 — Comparative measurement (protocol draft 2026-12-07, awaiting the owner)
+## C-4 — Comparative measurement (protocol 2026-12-07, approved by the owner)
 
 **Question.** On the same inputs and SafeAI's rubric, what do other
 open-source agent scanners find that SafeAI does not, and the reverse?
 Which cases does every tool miss, SafeAI included?
 
-**Status.** Drafted for the owner's approval. Nothing has been run. The
-tools, versions and modes are in `research/credibility/c4_tools.yml`
-with `status: proposed`; approval sets them to `confirmed`, and after
-that no tool, version or mode changes because of a result (Rule 1).
-Decisions D1 to D4 below are the owner's.
+**Status.** Approved by the owner on 2026-12-07, with D1 to D4 as
+proposed. Nothing has been run. The tools, versions and modes in
+`research/credibility/c4_tools.yml` are `confirmed`; no tool, version
+or mode changes because of a result (Rule 1).
 
 **Tools.** The four named in the roadmap, at the latest release on
 2026-12-07, each pinned to a file hash:
@@ -533,7 +532,7 @@ the others (Rule 5). README and site wording that compares SafeAI with
 these tools changes only after this report (Rule 6; `readme-fills-gap`
 and `site-layer` in `claims.yml`).
 
-**Decisions for the owner.**
+**Decisions (the owner's; all taken as proposed on 2026-12-07).**
 
 - **D1 Snyk Agent Scan.** Running it means accepting Snyk's terms and
   sending target content to Snyk. Proposed: not run, reported with the
@@ -716,7 +715,7 @@ steps need nobody; every labelling step needs two people, by Rule 2.
 | 5 | C-5 human check of 30 repositories | Two checkers + adjudicator | Agreement; then the census aggregate is published next to it |
 | 6 | C-3 incident verification, then replay | Two verifiers + adjudicator | Recall on verified incidents |
 | 7 | C-1 review of the 44 pending cases | Two reviewers, one from outside | Kappa; adjudicated cases promoted |
-| 8 | C-4 protocol: tools, pinned versions, rubric | Machine to draft, owner to approve | Drafted 2026-12-07 (*C-4* above); awaiting the owner's approval and decisions D1 to D4 |
+| 8 | C-4 protocol: tools, pinned versions, rubric | Machine to draft, owner to approve | Done 2026-12-07: approved by the owner with D1 to D4 as proposed |
 | 9 | Technical report with every number, miss and correction | Machine to draft, owner to review | Phase 3 exit |
 | 10 | C-8: README and site wording follow the numbers | Owner for the site | Phase 4 exit |
 
@@ -727,6 +726,7 @@ except as the outside reviewer in step 7.
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-07 | C-4 protocol approved by the owner, D1 to D4 as proposed: Snyk Agent Scan and Cisco MCP Scanner not run (reported with reasons), LLM-backed modes not run, SafeAI at `c9589ee`, up to 30 supplementary labels per tool. `c4_tools.yml` set to `confirmed`. Nothing run yet | Approval before any comparator touches a target fixes the tools, versions and modes independently of their results |
 | 2026-12-07 | C-4 protocol drafted: four tools pinned by file hash in `c4_tools.yml` (`proposed`), eligibility rules for modes, Part A on the 58 reviewed corpus cases, Part B on the 1,299 C-2 commits, decisions D1 to D4 left to the owner. Nothing run | Pre-registration before any comparator touches a target; the eligibility rules come from Rules 2 and 8 rather than from any tool's results |
 | 2026-12-07 | C-2: correction to the `awslabs-mcp` exclusion of 2026-12-06. Its scan time was measured while two other targets were running; one scan of its first commit with the pinned scanner `c9589ee` on an idle machine took 210 s, so the range would take about 18 to 20 hours, not days. The report of that scan was deleted unread. The owner kept the exclusion after the new measurement; the study stays at five targets and 1,299 commits, and the published counts and packets are unchanged | The recorded reason should match what was measured. Keeping the exclusion avoids changing the study after its counts were published |
 | 2026-12-07 | C-2 history run finished on the five targets with scanner `c9589ee` (SafeAI 2.16.0). `stripe-ai` and `github-mcp-server` were restarted from their first commit on 2026-12-07 after the machine was put to sleep on 2026-12-06 at 23:00 UTC (a sleep request, not idle sleep); `stripe-ai` had reached commit 224 of 300 and no output had been written. Counts, published before labelling as the protocol requires: 1,299 commits (5 baselines, 1,293 scanned, 1 skipped, 0 errors); 8 reported change units: `tool/new` 2, `tool/removed` 1, `unattributed/escalated` 3, `unattributed/new` 1, `unattributed/reduced` 1. By target: `executeautomation-playwright-mcp` 2, `playwright-mcp` 1, `stripe-ai` 5, `github-mcp-server` 0, `cloudflare-mcp-servers` 0. SafeAI's change class is not published until scoring. Blind packets: 137 items (the 8 units plus a 10% seeded sample of silent commits) in 136 packets, seed 20261107 | The protocol publishes the counts per type before any labelling, so they cannot be shaped by the labels. With 8 units no change type reaches n = 10: every per-type precision will be reported as *insufficient*, and the silent-commit sample carries the miss-rate estimate |
