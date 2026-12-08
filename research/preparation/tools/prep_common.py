@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess  # fixed argv lists only, never shell=True
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -56,24 +57,37 @@ def web_url(url: str) -> str:
     return url.strip().removesuffix("/").removesuffix(".git")
 
 
-def cached_clone(url: str, cache: str) -> str:
-    """A full bare clone of ``url`` under ``cache``, made once and fetched again on reuse.
+def cached_clone(url: str, cache: str, blobless: bool = False) -> str:
+    """A bare clone of ``url`` under ``cache``, made once and reused.
 
-    A local git directory is used as it is (tests use temporary repositories).
+    ``blobless`` makes a partial clone (``--filter=blob:none``): all commits and
+    trees, and file contents fetched on demand when a revision's file is read.
+    It suits tools that read a few files at a few revisions (C-3); a tool that
+    searches a whole tree (C-2's ``git grep``) wants a full clone. The clone is
+    made in ``<path>.tmp`` and renamed only when it succeeds, so an interrupted
+    clone is never reused. A local git directory is used as it is (tests).
     """
     if os.path.isdir(url):
         return url
     path = os.path.join(cache, repo_slug(url) + ".git")
     if not os.path.isdir(path):
         os.makedirs(cache, exist_ok=True)
+        tmp = path + ".tmp"
+        if os.path.isdir(tmp):
+            shutil.rmtree(tmp)
+        argv = ["git", "clone", "--quiet", "--bare"]
+        if blobless:
+            argv.append("--filter=blob:none")
         out = subprocess.run(
-            ["git", "clone", "--quiet", "--bare", web_url(url) + ".git", path],
+            [*argv, web_url(url) + ".git", tmp],
             capture_output=True,
             text=True,
             check=False,
         )
         if out.returncode != 0:
+            shutil.rmtree(tmp, ignore_errors=True)
             raise PrepError(f"clone {url}: {out.stderr.strip()[:300]}")
+        os.replace(tmp, path)
     return path
 
 

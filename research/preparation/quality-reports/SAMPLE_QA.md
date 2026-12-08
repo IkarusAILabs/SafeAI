@@ -111,3 +111,19 @@ unread parts are listed in the C-1 dossier §6.
   names per github-mcp-server commit).
 - Not checked: whether labellers find the dossiers useful. That is what
   the effort log (`AUTOMATION_REPORT.md`, item 6) would measure.
+
+## 5. C-3 batch 1 (2026-12-08)
+
+- `c3_evidence.py` built ranks 1 to 20 in the seeded order. `qa_gate.py`
+  passed 20 of 20, re-checking 222 citations at `vulnerable_ref`.
+- Rank 1 against the hand-made sample: the builder finds the same
+  sibling candidate (`GHSA-w3fx-mc44-mf6j`, rank 121, same drafted
+  paths). It also finds the same two pull requests the advisory names in
+  its text (#1977 and #2292), with the same merge commits, both in the
+  history of `vulnerable_ref`. The hand sample's commentary on
+  configuration defaults is not reproduced. It leaned towards an answer.
+- Every drafted file at `vulnerable_ref` shows some code. A region longer
+  than the file's share shows its first lines, and the rest is linked.
+- Words that answer a sheet question appear only inside quoted target
+  code (a Flowise prompt string in rank 16).
+- Not checked: whether verifiers find the dossiers useful.
