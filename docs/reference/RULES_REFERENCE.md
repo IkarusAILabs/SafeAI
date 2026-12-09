@@ -1549,7 +1549,7 @@ MCP-related rules are generated dynamically by the MCP analyzer and are document
 | `MCP_AUTH_WEAK` | MCP authentication is weak/disabled | High |
 | `MCP_PERMISSIONS_MISSING` | MCP permissions not configured | High |
 | `MCP_ENDPOINT_EXPOSURE` | Potentially exposed MCP endpoint | High |
-| `MCP_HARDCODED_SECRET` | Hardcoded secret in MCP configuration | Critical |
+| `MCP_HARDCODED_SECRET` | Literal credential in an MCP configuration (a file with an `mcp`, `mcpServers` or `servers` key, or named `mcp.json` / `.mcp.json` / `mcp.yaml`): a value under a credential-named key (`*_TOKEN`, `*_API_KEY`, `client_secret`, `password`, …) at any depth such as `mcpServers.<name>.env`, an `Authorization` / `X-API-Key` header, a `--api-key=…`, `--token …` or `KEY=…` argument, or a URL with a password or credential query value. References (`${VAR}`, `${input:…}`, `$VAR`, `%VAR%`, `env:`), placeholders (`<…>`, `your-…`, `xxxx`, `changeme`), letters-only phrases (`fake-for-tests`), file paths and values under 8 characters are not reported; a letters-only real password is therefore missed. One finding per file; the evidence lists key paths, never the value. Before 2.19 the rule could not fire (#391) | Critical |
 | `MCP_DANGEROUS_TOOL` | MCP tool may allow unrestricted execution | High |
 | `MCP_TOOL_DESCRIPTION_INJECTION` | Hidden instructions in an MCP tool description (tool poisoning, LLM01) | High |
 | `MCP_TOOL_OVERLY_BROAD` | MCP tool parameter definition uses wildcards or unrestricted patterns (`*`, `all`, `any`, `unrestricted`, `no limit`, `bypass`) | High |

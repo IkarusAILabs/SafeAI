@@ -147,7 +147,13 @@ claims:
     tests:
     - tests/test_fingerprints.py::test_normalize_findings_redacts_evidence
     - tests/test_kya_integration.py::test_secret_redaction_end_to_end
-  note: Redaction is tested; how many secrets are found (recall) is not measured.
+    - tests/test_mcp_secret_rule.py::test_full_scan_report_never_contains_the_value
+  note: >-
+    Redaction is tested; how many secrets are found (recall) is not measured.
+    Until issue 391 the claim did not hold for the `--json` report, whose MCP
+    assets carried server env, header and argument values verbatim, and
+    MCP_HARDCODED_SECRET could not fire; both are fixed there, with an
+    end-to-end test over every output file.
 
 - id: readme-unknown-never-pass
   source: README.md
