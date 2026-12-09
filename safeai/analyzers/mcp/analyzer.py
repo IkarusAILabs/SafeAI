@@ -121,6 +121,17 @@ def _detect_schema_injection(schema):
 
 
 
+_MCP_CONFIG_KEYS = {"mcp", "mcpservers", "servers"}
+_MCP_CONFIG_NAMES = ("mcp.json", "mcp.yaml", "mcp.yml")
+
+
+def _is_mcp_config(path, data):
+    """Whether a parsed file is an MCP configuration by its structure or name."""
+    if str(path).replace("\\", "/").lower().endswith(_MCP_CONFIG_NAMES):
+        return True
+    return isinstance(data, dict) and bool({str(k).lower() for k in data} & _MCP_CONFIG_KEYS)
+
+
 def _base_finding(
     rule_id,
     severity,
@@ -457,7 +468,10 @@ class MCPAnalyzer:
                 # Walk the parsed file, not a serialisation of it: the old
                 # regex over json.dumps could never match a key/value pair
                 # (#391). Only key paths are kept; values never reach evidence.
-                secret_paths = find_hardcoded_secrets(data)
+                # Only in files that are MCP configurations by structure:
+                # _looks_like_mcp also accepts any JSON/YAML mentioning
+                # "mcp" (a CI workflow with an "mcp-compat" job, say).
+                secret_paths = find_hardcoded_secrets(data) if _is_mcp_config(path, data) else []
                 if secret_paths:
                     shown = ", ".join(secret_paths[:5])
                     more = f" (+{len(secret_paths) - 5} more)" if len(secret_paths) > 5 else ""

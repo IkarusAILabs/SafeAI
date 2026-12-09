@@ -12,12 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`
   regex over `json.dumps` of the configuration, where a closing quote
   always sits between a key and its `:`, so no real configuration ever
-  matched. The rule now walks the parsed file and reports literal values
-  under credential-named keys (for example `mcpServers.<name>.env`),
-  `Authorization` / `X-API-Key` headers, credential arguments
-  (`--api-key=…`, `--token …`, `KEY=…`) and URLs with a password or a
-  credential query value. References (`${VAR}`, `${input:…}`, `$VAR`,
-  `%VAR%`, `env:`), placeholders and file paths are not reported. Evidence
+  matched. The rule now walks the parsed file of an MCP configuration (an
+  `mcp`, `mcpServers` or `servers` key, or an `mcp.json` / `mcp.yaml`
+  name) and reports literal values under credential-named keys (for
+  example `mcpServers.<name>.env`), `Authorization` / `X-API-Key` headers,
+  credential arguments (`--api-key=…`, `--token …`, `KEY=…`) and URLs with
+  a password or a credential query value. References (`${VAR}`,
+  `${input:…}`, `$VAR`, `%VAR%`, `env:`), placeholders, letters-only
+  phrases and file paths are not reported. Evidence
   lists key paths only. Repositories with a literal credential in an MCP
   configuration now get this critical finding, which may fail a gate that
   passed before.

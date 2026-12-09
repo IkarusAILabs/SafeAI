@@ -86,6 +86,19 @@ def test_yaml_configuration_is_walked_too():
     assert len(_secret_findings("mcp.yaml", text)) == 1
 
 
+def test_a_file_that_only_mentions_mcp_is_not_walked():
+    """A CI workflow with an ``mcp-compat`` job is not an MCP configuration."""
+    text = ("name: tests\njobs:\n  mcp-compat:\n    runs-on: ubuntu-latest\n"
+            "    env:\n      OPENAI_API_KEY: " + FAKE + "\n")
+    assert _secret_findings(".github/workflows/tests.yml", text) == []
+
+
+@pytest.mark.parametrize("value", ["fake-for-tests", "not-a-real-key", "dummy_token_value"])
+def test_words_only_values_are_placeholders(value):
+    data = {"mcpServers": {"x": {"command": "npx", "env": {"OPENAI_API_KEY": value}}}}
+    assert _secret_findings(".mcp.json", json.dumps(data)) == []
+
+
 def test_evidence_names_key_paths_never_the_value():
     found = _secret_findings(".mcp.json", json.dumps(POSITIVE["env literal"]))
     assert "mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN" in found[0]["evidence"]

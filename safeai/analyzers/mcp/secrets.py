@@ -63,6 +63,10 @@ _PLACEHOLDER = re.compile(
 _FILE_PATH = re.compile(r"^(?:/|\./|\.\./|~[/\\]|[A-Za-z]:[/\\])|\.(?:json|pem|key|crt|p12|pfx|ya?ml|env)$",
                         re.IGNORECASE)
 _MIN_LENGTH = 8
+# Letters and separators only, no digit: a phrase, not key material. Real
+# credentials carry digits or random characters; a letters-only password
+# is a blind spot, documented in RULES_REFERENCE.md.
+_WORDS_ONLY = re.compile(r"^[A-Za-z]+(?:[-_ .][A-Za-z]+)*$")
 
 
 def _norm_key(key):
@@ -82,6 +86,8 @@ def is_literal_secret(value):
         return False
     if _FILE_PATH.search(value):
         return False  # a path to a credential file is not the credential
+    if _WORDS_ONLY.match(value):
+        return False  # "fake-for-tests", "not-a-real-key": words, no key material
     return len(set(value)) > 2  # "aaaaaaaa", "--------"
 
 
