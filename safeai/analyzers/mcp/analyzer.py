@@ -22,6 +22,7 @@ from safeai.analyzers.mcp.compatibility import (
     normalize_mcp_data,
     resolve_mcp_schema_version,
 )
+from safeai.analyzers.mcp.secrets import find_hardcoded_secrets, mask_hardcoded_secrets
 from safeai.analyzers.mcp.validators import validate_mcp_schema
 
 # --- Tool-description poisoning patterns (LLM01) ---------------------------
@@ -323,7 +324,10 @@ class MCPAnalyzer:
             }
 
             if isinstance(data, dict):
-                mcp_data = normalize_mcp_data(data)
+                # Assets go into the JSON report, so they are built from a
+                # copy with literal credentials masked (#391); the secret
+                # check below reads the unmasked file.
+                mcp_data = normalize_mcp_data(mask_hardcoded_secrets(data))
                 schema_version = resolve_mcp_schema_version(mcp_data)
                 asset["schema_version"] = schema_version
 
@@ -450,8 +454,13 @@ class MCPAnalyzer:
                         affected_object="endpoints",
                     ))
 
-                serialized = json.dumps(mcp_data, default=str)
-                if re.search(r"api[_-]?key\s*[:=]\s*['\"][^'\"]+['\"]|token\s*[:=]\s*['\"][^'\"]+['\"]", serialized, flags=re.IGNORECASE):
+                # Walk the parsed file, not a serialisation of it: the old
+                # regex over json.dumps could never match a key/value pair
+                # (#391). Only key paths are kept; values never reach evidence.
+                secret_paths = find_hardcoded_secrets(data)
+                if secret_paths:
+                    shown = ", ".join(secret_paths[:5])
+                    more = f" (+{len(secret_paths) - 5} more)" if len(secret_paths) > 5 else ""
                     findings.append(_base_finding(
                         "MCP_HARDCODED_SECRET",
                         "critical",
@@ -459,7 +468,7 @@ class MCPAnalyzer:
                         path,
                         1,
                         capability="Identity",
-                        evidence="hardcoded token or api_key pattern",
+                        evidence=f"literal credential value at {shown}{more}",
                         reason="Embedded credentials can be exfiltrated and reused.",
                         remediation="Move secrets to environment variables or secret manager.",
                         score_contribution=20,

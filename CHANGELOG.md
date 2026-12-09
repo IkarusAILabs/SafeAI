@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`
+  regex over `json.dumps` of the configuration, where a closing quote
+  always sits between a key and its `:`, so no real configuration ever
+  matched. The rule now walks the parsed file and reports literal values
+  under credential-named keys (for example `mcpServers.<name>.env`),
+  `Authorization` / `X-API-Key` headers, credential arguments
+  (`--api-key=…`, `--token …`, `KEY=…`) and URLs with a password or a
+  credential query value. References (`${VAR}`, `${input:…}`, `$VAR`,
+  `%VAR%`, `env:`), placeholders and file paths are not reported. Evidence
+  lists key paths only. Repositories with a literal credential in an MCP
+  configuration now get this critical finding, which may fail a gate that
+  passed before.
+- **MCP server secrets were written into the JSON report** (#391). The MCP
+  assets in `--json` output (`mcp_assets`, `project_graph.mcp_assets` and
+  the `MCP_ASSETS_DISCOVERED` finding) carried each server's `env`,
+  header and argument values verbatim. They are now built from a masked
+  copy: detected credentials and every literal `env` value read
+  `***MASKED***` (URLs keep scheme and host, headers their scheme,
+  `${VAR}` references are kept). SARIF, the KYA manifest and the HTML
+  report did not contain these values. If you have stored or uploaded
+  `--json` reports of repositories with literal MCP credentials, treat
+  those credentials as exposed and rotate them.
+
 ## [2.18.0] - 2026-12-07
 
 The agent-to-dependency attribution interface with OpenPulse (ROADMAP
