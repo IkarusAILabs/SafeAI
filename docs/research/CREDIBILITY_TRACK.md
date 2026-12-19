@@ -416,6 +416,18 @@ reported, not replaced.
 | `approval_missing` | `write_or_broader` and `GOV_APPROVAL_MISSING` reported | `write_or_broader` |
 | `static_credential` | `MCP_HARDCODED_SECRET`, `SKILL_HARDCODED_SECRET` or `DATA_LEAKAGE` reported | `surface` |
 
+**Known scanner defect at the pinned commit (recorded 2026-12-19).**
+At `e02b6dd`, the commit both census runs used, `MCP_HARDCODED_SECRET`
+could not fire: it matched a `key: "value"` pattern against the
+serialised JSON of the configuration, where a closing quote always sits
+between a key and its colon (#391, fixed in #392 after the runs). The
+`static_credential` share therefore counts literal credentials in MCP
+configurations only where `SKILL_HARDCODED_SECRET` or `DATA_LEAKAGE`
+also caught them, and is a lower bound. Under this protocol a defect
+found after the run is reported with the result, not re-run; the human
+check still fills in `static_credential` from the repository, so the
+agreement table will show the gap.
+
 The pooled unattributed-authority rate over `surface` repositories is
 also reported. It has no interval, because statements within one
 repository are not independent.
@@ -570,7 +582,7 @@ signal and change no measured number.
 | G-2 | **Incomplete analysis is visible and gateable.** A scan records whether every collected file was read and analysed, and an opt-in flag refuses a partial scan. | A pass over files that were not analysed is not a pass | `tests/test_analysis_completeness.py`: an unreadable file, a failing parser and an empty scan root each exit 2 under `--strict-analysis` | **DONE (2026-11-15)**; opt-in, see *Left open by G-2* |
 | G-3 | **Release verification that works for the current release.** `docs/reference/VERIFICATION.md` rewritten for the current release and address; `scripts/verify_release.sh` runs its steps and the `verify-release` workflow runs the script against the latest release. | Signatures, SBOM and provenance count only if a reader can verify them by following the document | The workflow passes, and the version on the page is a counted claim in the ledger (`verification-release`) | **DONE (2026-11-15)**; see *Left open by G-3* |
 | G-4 | **Benchmark reproducible from a clean clone.** One documented command recomputes the published digest; CI fails if the report and the recomputed value differ. | The published numbers can be re-derived, not only read | The command and the check exist; how much the `authority-benchmark` job already covers is not yet checked | PLANNED |
-| G-5 | **Wider claims ledger.** Extend `claims.yml` (C-8) to `SECURITY.md`, `docs/reference/LIMITATIONS.md`, the action's Marketplace text and the package metadata; point the README badges at the current repository address. | Claims outside the README and the website are unchecked today | Each added claim is `counted`, `tested`, `limitation`, or listed as `unmeasured` with its study | PLANNED |
+| G-5 | **Wider claims ledger.** Extend `claims.yml` (C-8) to `SECURITY.md`, `docs/reference/LIMITATIONS.md`, the action's Marketplace text and the package metadata; point the README badges at the current repository address. | Claims outside the README and the website are unchecked today | Each added claim is `counted`, `tested`, `limitation`, or listed as `unmeasured` with its study | PLANNED. The address part is done (#389, 2026-12-07); the ledger extension is open as #381 |
 | G-6 | **Owner decisions.** Close or refresh the "scan and share" issues (#129–#141) that C-6 replaces; decide P-1 (DCO as a required check) and P-3 (required review). At 2026-11-14 `main` requires `Lint` and `Tests (Python 3.11)` only. | The stated process and the enforced process should be the same | Decisions recorded here | **DONE (2026-11-29)**; see *G-6, decisions* |
 
 **G-6, decisions (owner, 2026-11-29).**
@@ -672,7 +684,8 @@ Cosign step was not run by hand; the workflow runs it.
 - Release tags are unsigned.
 - Only v2.16.0 was checked. Releases signed before the repository moved
   carry the earlier address in their certificate.
-- The earlier address remains in other files (G-5).
+- The earlier address remained in other files (G-5); #389 replaced it on
+  2026-12-07, except where history or a published identifier must keep it.
 
 ## Order of work
 

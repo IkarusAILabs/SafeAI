@@ -572,7 +572,7 @@ All v2.0.0 schema stability commitments remain in effect. See
 ### Links
 
 - [Source Code](https://github.com/ikaruscareer/SafeAI/tree/v2.0.1)
-- [Verification](./VERIFICATION.md)
+- [Verification](../reference/VERIFICATION.md)
 - [Issue Tracker](https://github.com/ikaruscareer/SafeAI/issues)
 
 ---

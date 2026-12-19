@@ -130,9 +130,9 @@
 
 ## Links
 
-- [README](./README.md)
-- [Release Notes](./RELEASE_NOTES.md)
-- [Upgrade Guide](./UPGRADE.md)
-- [Release Channels](./RELEASE_CHANNELS.md)
-- [Security Policy](./SECURITY.md)
+- [README](../../README.md)
+- [Release Notes](../release/RELEASE_NOTES.md)
+- [Upgrade Guide](../release/UPGRADE.md)
+- [Release Channels](../release/RELEASE_CHANNELS.md)
+- [Security Policy](../../SECURITY.md)
 - [Known Limitations](./LIMITATIONS.md)
