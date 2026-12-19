@@ -13,7 +13,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
-    { name = "IkarusCareer" },
+    { name = "IkarusCareer", email = "info@ikaruslabs.net" },
 ]
 keywords = ["ai-security", "static-analysis", "llm", "agents", "mcp", "sarif"]
 classifiers = [
