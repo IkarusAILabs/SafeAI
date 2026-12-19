@@ -442,7 +442,7 @@ Resolved in priority order: (1) `project_id` in `.safeai/config.yml`,
 persisted local UUID in `.safeai/config.yml`. Raw remote URLs are never
 stored or exported.
 
-See [REGISTRY.md](REGISTRY.md) for schema, stored/not-stored data, and
+See [REGISTRY.md](../reference/REGISTRY.md) for schema, stored/not-stored data, and
 backup guidance.
 
 ---

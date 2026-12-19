@@ -140,8 +140,8 @@ chore: update dependency versions
 ## Getting Help
 
 - Open a [Discussion](https://github.com/IkarusAILabs/SafeAI/discussions)
-- Check [GOOD_FIRST_ISSUES.md](./GOOD_FIRST_ISSUES.md) for starter tasks
-- Read [ARCHITECTURE_FOR_CONTRIBUTORS.md](./ARCHITECTURE_FOR_CONTRIBUTORS.md) to understand the codebase
+- Check [GOOD_FIRST_ISSUES.md](./docs/contributing/GOOD_FIRST_ISSUES.md) for starter tasks
+- Read [ARCHITECTURE_FOR_CONTRIBUTORS.md](./docs/architecture/ARCHITECTURE_FOR_CONTRIBUTORS.md) to understand the codebase
 ---
 
 ## Community Contributors

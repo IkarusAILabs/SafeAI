@@ -100,6 +100,9 @@ For privacy questions or concerns, open an issue at:
 
 https://github.com/IkarusAILabs/SafeAI/issues
 
+For anything you would rather not raise in public, email
+**info@ikaruslabs.net**.
+
 ---
 
 ## Data contract version

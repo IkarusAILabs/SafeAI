@@ -19,7 +19,7 @@ Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps
 |---|---|---|
 | **DISCOVER** | What can the agent access? | Builds an evidence-backed model of agent authority: tools, MCP servers, filesystem, shell, databases, APIs, destinations, memory, delegation, autonomy, approval controls |
 | **COMPARE** | What changed? | Diffs authority against the approved baseline: new tools, `read → write` widening, new destinations, removed approval gates |
-| **GOVERN** | Should that change be allowed? | Deterministic CI/CD decisions — `pass`, `review-required`, `block`, `accepted-exception` — with evidence, never an opaque score |
+| **GOVERN** | Should that change be allowed? | Deterministic CI/CD decisions — `pass`, `warn`, `review-required`, `block`, `accepted-exception` — with evidence, never an opaque score |
 
 > SafeAI is not a runtime guardrail and does not certify an agent as safe. It provides source-first, evidence-backed visibility into agent authority and meaningful changes *before deployment*.
 
@@ -47,7 +47,7 @@ Traditional application security tools (SAST, SCA, IaC scanning) are not designe
 - **MCP exposure** — Model Context Protocol endpoints and tools
 - **Governance gaps** — missing authentication, permissions, audit trails
 
-SafeAI fills this gap by analyzing frameworks, agents, tools, capabilities, and MCP integrations at rest—before deployment.
+SafeAI is built for this gap: it analyzes frameworks, agents, tools, capabilities, and MCP integrations at rest—before deployment.
 
 SafeAI analyzes AI applications without executing them, helping developers discover capabilities, identify potential risks, and improve governance early in the software lifecycle.
 
@@ -133,7 +133,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 | **Capability Discovery** | Maps 20 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
 | **AI Risk Analysis** | Categorizes findings into 7 risk categories with weighted trust scoring (0–100) |
-| **Prompt Risk Analysis** | Detects injection patterns, delimiter issues, system leak, role override |
+| **Prompt Risk Analysis** | Pattern checks for injection, delimiter issues, system leak and role override; how many real issues they catch is not measured |
 | **Governance Signal Detection** | Detects missing operational controls: timeout, retry, approval, audit, rate limiting, circuit breaker, backpressure, health check, iteration and recursion limits (10 `GOV_*` rules) |
 | **Component-Level Analysis** | Skills, prompt files, tool definitions, model configurations, workflow templates |
 | **Data-Flow Analysis** | Tracks untrusted input propagation into sensitive sinks (prompts, tool calls, shell, file writes, HTTP, database); placeholder-aware confidence |
@@ -199,6 +199,7 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 |-----------|-----------|-----------|-------------------|---------------|--------|
 | LangGraph | ✔ | Partial | Partial | Partial | Partial |
 | CrewAI | ✔ | Partial | Partial | Partial | Partial |
+| AutoGen | ✔ | Partial | Minimal | Minimal | Experimental |
 | LangChain | ✔ | Partial | Partial | Partial | Partial |
 | Semantic Kernel | ✔ | Partial | Partial | Partial | Partial |
 | OpenAI Agents SDK | ✔ | Partial | Partial | Partial | Partial |
@@ -253,9 +254,9 @@ common patterns; **Experimental** = detection and basic artifact discovery with
 limited framework-specific analysis. No framework is rated fully **Supported**
 yet — SafeAI is in early preview and deliberately does not overclaim coverage.
 
-### Framework Test Coverage (v1.8.0)
+### Framework Test Coverage
 
-Representative test fixtures and validation tests for framework detection:
+Representative test fixtures and validation tests for framework detection (fixture paths are under `tests/`):
 
 | Framework | Test | Fixture | Contributor |
 |-----------|------|---------|-------------|
@@ -398,6 +399,11 @@ python -m safeai scan <directory> [options]
 python -m safeai registry <subcommand> [options]
 ```
 
+Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
+`verify`, `approve`, `export`, `agent-routes`), `rules check`,
+`benchmark`, `telemetry` and `welcome`. Run `python -m safeai <command>
+--help` for their options.
+
 ### Options
 
 | Option | Default | Description |
@@ -414,14 +420,21 @@ python -m safeai registry <subcommand> [options]
 | `--fail-on-new` | off | With `--baseline`: fail only on new/regressed findings |
 | `--baseline-approval` | `<baseline>.approval.json` | Approval record for the baseline manifest, written by `safeai manifest approve M --by X`; reported as `baseline_approval.state`, and `--require-approval` fails unless it is `approved` |
 | `--policy` | `.safeai/policy.yml` | Policy-as-code YAML file. A path given here that does not exist is an error (exit 2) |
+| `--policy-profile` | — | Named policy profile that extends `--policy`: `developer`, `strict-ci`, `mcp`, `rag`, `production-agent` |
 | `--suppressions` | `.safeai/suppressions.yml` | Suppressions YAML file |
+| `--strict-suppressions` | off | Exit 1 when expired or moved suppressions are found |
+| `--exceptions` | `.safeai/exceptions.yml` | Policy exception records YAML file |
+| `--strict-exceptions` | off | Exit 1 when expired or stale exceptions are found (default: warn only) |
+| `--require-approval` | off | Exit 1 when an active exception or applied suppression has no approval by someone other than its owner, or the `--baseline` manifest is not approved |
 | `--registry` | shared (`SAFEAI_REGISTRY`/`~/.safeai/registry.db`) | Registry database path |
 | `--no-registry` | off | Skip registry persistence |
 | `--strict-registry` | off | Fail the scan if registry persistence fails |
 | `--strict-analysis` | off | Exit 2 when the analysis is incomplete: a file could not be read, a parser, extractor or analyser plugin failed, or no file was read. The same facts are always in `analysis_completeness` in the JSON report, manifest and SARIF |
 | `--pr-comment` | — | Write a reviewer-facing Markdown summary of capability escalations to this path (never posted anywhere) |
 | `--pr-comment-stdout` | off | Print the PR comment Markdown to stdout |
+| `--pr-comment-post` | off | Post or update the PR comment on GitHub (needs `GITHUB_TOKEN` and a pull-request CI context). The one option that makes a network request; it announces itself on stderr |
 | `--fail-on-escalation` | — | Fail if a capability escalation at or above `critical`, `high`, or `medium` is detected (requires `--baseline`) |
+| `--fail-on-authority-change` | — | With `--baseline`: fail on tool authority changes at or above `material` or `high-risk` (`material` includes `high-risk`). Inferred-only changes and UNKNOWN never fail this gate |
 | `--unknown-authority` | `pass` | Govern unattributable (UNKNOWN) tool authority when the policy sets no `authority.unknown`: `pass`, `review`, or `block` (`block` requires `--baseline`) |
 | `--allow-diff-blind-baseline` | off | Warn, not exit 2, when a requested authority gate cannot read the baseline (no `tool_surface` or `normalized_capabilities`) |
 | `--scorecard` / `--scorecard-md` | — | Write the SafeAI Security Scorecard as Markdown to this path |
@@ -430,6 +443,11 @@ python -m safeai registry <subcommand> [options]
 | `--scorecard-fail-under` | — | Fail the scan if the Security Scorecard score is below this value (`0`–`10`) |
 | `--rules` | built-in | Custom rules directory |
 | `--fail-on` | `critical` | Exit code threshold: `critical`, `high`, `medium` |
+| `--fail-on-rule` | — | Fail when any finding matches a rule ID pattern (glob, e.g. `GOV_* MCP_*`). Escalation rules (`ESC_*`) are not findings: use `--fail-on-escalation` |
+| `--fail-on-category` | — | Fail when any finding belongs to one of these categories (e.g. `security governance`) |
+| `--mcp-ide-scopes` | off | Also discover MCP configurations in IDE folders (`.cursor/`, `.windsurf/`, `.vscode/`) |
+| `--experimental-attestation` | — | EXPERIMENTAL, no schema-stability promise. With `--manifest`: also write an unsigned in-toto Agent Authority Attestation to this path |
+| `--no-architecture` / `--architecture-mermaid` | — | Omit the architecture diagram from the HTML report / add an interactive Mermaid diagram (loads a script from the internet when the report is opened) |
 | `--verbose` | — | Enable verbose output |
 
 ### Exit Codes
@@ -443,7 +461,7 @@ python -m safeai registry <subcommand> [options]
 Suppressed findings never trigger exit code 1. With `--fail-on-new`, only
 findings classified `new` or `regressed` against the baseline are gated.
 
-### Common 1.4 Workflows
+### Common Workflows
 
 ```bash
 # canonical manifest + baseline seed
@@ -455,6 +473,14 @@ python -m safeai scan . --baseline safeai-manifest.json --fail-on-new --fail-on 
 # CI/PR scan: fail on capability escalations and render a PR comment
 python -m safeai scan . --baseline safeai-manifest.json \
   --fail-on-escalation high --pr-comment comment.md
+
+# ChangeGuard: fail when a tool's authority changes materially
+# (material includes high-risk; inferred-only changes and UNKNOWN never fail)
+python -m safeai scan . --baseline safeai-manifest.json \
+  --fail-on-authority-change material
+
+# fail the scan if the analysis was incomplete (exit 2)
+python -m safeai scan . --strict-analysis
 
 # inspect the shared KYA registry
 python -m safeai registry list
@@ -506,7 +532,7 @@ Findings:
 
 ## CI/CD Integration
 
-SafeAI ships a [GitHub Actions Marketplace action](https://github.com/marketplace/actions/safeai-static-analysis) and supports all major CI platforms.
+SafeAI ships a [GitHub Actions Marketplace action](https://github.com/marketplace/actions/safeai-static-analysis). On other CI systems, install the package and run `python -m safeai scan` with the options above; the exit codes are the same.
 
 ```yaml
 # GitHub Actions — minimal workflow
@@ -514,46 +540,52 @@ name: safeai-scan
 on: [push, pull_request]
 permissions:
   contents: read
+  security-events: write   # needed to upload SARIF to code scanning
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
-      - uses: IkarusAILabs/SafeAI@v2
+      - id: safeai
+        uses: IkarusAILabs/SafeAI@v2.18.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with: { sarif_file: ${{ steps.safeai.outputs.sarif-path }} }
+        if: always() && steps.safeai.outputs.sarif-path != ''
+        with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-See [CI/CD Integration Guide](./docs/ci-integration.md) for GitHub Actions, GitLab CI, Azure DevOps, and escalation-gating examples.
+Pin a release tag (`v2.18.0`) or a full commit SHA. The floating `v2` tag
+is not moved on every release and may point at an older version. All
+inputs and outputs are documented in [`action.yml`](./action.yml); see
+the [CI integration guidance](./docs/ci-integration.md) for baseline and
+review practice, and [`docs/exports/agent-dependency-routes.md`](./docs/exports/agent-dependency-routes.md)
+for the experimental OpenPulse workflow.
 
 ---
 
 ## Roadmap
 
-See [ROADMAP.md](./ROADMAP.md) for the detailed roadmap.
+See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
+[CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Completed in 1.3**: KYA manifest, baseline/new-regressed gating,
-  suppressions, policy-as-code, local SQLite registry, registry CLI.
-- **Completed in 1.4** (beta): tool-centric capability model (tool identity
-  + access modes), 14 capability escalation rules, capability diff v2,
-  deep Claude Code analysis, PR comment + CI context, assurance boundary,
-  registry schema v2, shared org-wide registry default.
-- **Completed in 1.5**: environment/credential dependency inventory and
-  dependency-to-capability correlation, first **stable** release
-  (`1.5.0`, classifier `5 - Production/Stable`), and a GitHub Actions
-  **Marketplace action** (`action.yml` composite action plus a validated
-  `scripts/safeai-action.py` driver and `action-test.yml` CI workflow).
-- **Completed in 1.9.0**: component version/hash in registry, `safeai init`,
-  governance signal detection (8 `GOV_*` rules including circuit breaker,
-  backpressure, health check), control mappings (OWASP LLM/Agentic + NIST
-  AI RMF), AutoGen + LangGraph adapter completion, heuristic data-flow
-  analysis with placeholder-aware confidence, browser automation rule split.
-- **Next focus**: adapter depth improvements, richer dataflow/context
-  precision, and optional enterprise-scale workflows.
+- **Now (v2.17–v2.18): credibility before new signals.** SafeAI is
+  measuring its own evidence on code its authors did not write:
+  independent review of the benchmark, a real-world change study,
+  incident replay, a census of public MCP servers and a claims ledger
+  that checks the public claims in CI. Calls for reviewers and labellers
+  are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.18.0:** an experimental interface with OpenPulse that records
+  which agent could change which dependency in a pull request
+  (`safeai manifest agent-routes`, the Action's `agent-routes` input);
+  faster scans; reports written atomically.
+- **v2.17.0:** fail-closed gate inputs, an analysis-completeness signal
+  (`--strict-analysis`) and verifiable signed release provenance.
+- **2027 priorities:** finish and publish the credibility studies,
+  lower-friction PR delivery, the OpenPulse interface, and an
+  `insufficient-evidence` policy outcome
+  ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380)).
 
 <img width="1024" height="1024" alt="SafeAI_Roadmap" src="https://github.com/user-attachments/assets/de21b305-9e17-4390-a745-e00f9427f8e4" />
 
@@ -606,15 +638,23 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 
 | Document | Description |
 |----------|-------------|
-| [Roadmap](./ROADMAP.md) | Future plans and feature requests |
-| [Contributing](./CONTRIBUTING.md) | How to get involved |
-| [Security](./SECURITY.md) | Vulnerability reporting and response |
- | [Privacy](./PRIVACY.md) | Telemetry and data handling |
- | [Release Notes](./docs/release/RELEASE_NOTES.md) | Changelog for all versions |
- | [Governance & Editions](./docs/GOVERNANCE_AND_EDITIONS.md) | Community vs Corporate boundary and non-negotiables |
- | [DCO](./DCO.md) | Contribution sign-off (Developer Certificate of Origin) |
+| [User Guide](./docs/guides/USER_GUIDE.md) | Installation, scanning, baselines, policies and CI |
+| [Reporting Guide](./docs/guides/REPORTING_GUIDE.md) | How to read each report format and triage findings |
+| [Rules Reference](./docs/reference/RULES_REFERENCE.md) | Every rule, what it detects and its severity |
+| [Framework Support](./docs/reference/FRAMEWORK_SUPPORT.md) | What each framework adapter detects, and its maturity |
+| [KYA Manifest](./docs/reference/KYA_MANIFEST.md) | The manifest contract, digests and verification |
+| [Limitations](./docs/reference/LIMITATIONS.md) | What SafeAI does not and cannot tell you |
+| [Release Verification](./docs/reference/VERIFICATION.md) | Verifying signatures and provenance of a release |
+| [CI/CD Integration](./docs/ci-integration.md) | Baseline and review practice in CI |
+| [Roadmap](./ROADMAP.md) | Research layers, credibility track and 2027 priorities |
+| [Credibility Track](./docs/research/CREDIBILITY_TRACK.md) | Pre-registered studies of SafeAI on code its authors did not write |
+| [Release Notes](./docs/release/RELEASE_NOTES.md) | Per-release notes |
 | [Upgrade Guide](./docs/release/UPGRADE.md) | v1.x → v2.0.0 migration |
-| [CI/CD Integration](./docs/ci-integration.md) | GitHub Actions, GitLab CI, Azure DevOps examples |
+| [Contributing](./CONTRIBUTING.md) | How to get involved |
+| [DCO](./DCO.md) | Contribution sign-off (Developer Certificate of Origin) |
+| [Security](./SECURITY.md) | Vulnerability reporting and response |
+| [Privacy](./PRIVACY.md) | Telemetry and data handling |
+| [Governance & Editions](./docs/GOVERNANCE_AND_EDITIONS.md) | Community vs Corporate boundary and non-negotiables |
 
 ---
 

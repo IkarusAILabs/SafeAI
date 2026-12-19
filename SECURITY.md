@@ -7,7 +7,8 @@ responsibly. **Do not open a public GitHub issue for security vulnerabilities.**
 
 ### How to Report
 
-Email **security@ikaruscareer.com** with:
+Email **info@ikaruslabs.net** with the subject "SafeAI security", or use
+[GitHub Private Reporting](https://github.com/IkarusAILabs/SafeAI/security/advisories/new). Include:
 
 - Description of the vulnerability
 - Steps to reproduce

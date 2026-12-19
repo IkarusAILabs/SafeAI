@@ -89,18 +89,18 @@ Create a representative test fixture for a framework that doesn't have one yet:
 
 **Missing fixtures:** Azure Foundry, Bedrock Agent, Dify, Haystack, LangChain, Mastra, Microsoft Agent
 
-See [GOOD_FIRST_ISSUES.md](../../docs/contributing/GOOD_FIRST_ISSUES.md#test-fixtures--compatibility) for instructions.
+See [GOOD_FIRST_ISSUES.md](../docs/contributing/GOOD_FIRST_ISSUES.md#test-fixtures--compatibility) for instructions.
 
 ### Level 3: Improve framework detection (2-4 hours)
 
 Enhance a framework's parser to detect more patterns:
 
-- [ ] Add AutoGen detector
-- [ ] Improve LangGraph parser (conditional edges)
-- [ ] Add Microsoft Teams integration detection
-- [ ] Split browser automation into separate rules
+- [x] Add AutoGen detector (shipped)
+- [x] Improve LangGraph parser (conditional edges; shipped)
+- [x] Add Microsoft Teams integration detection (shipped, `CAP_ms_teams`)
+- [x] Split browser automation into separate rules (shipped)
 
-See [GOOD_FIRST_ISSUES.md](../../docs/contributing/GOOD_FIRST_ISSUES.md) for the full list.
+See [GOOD_FIRST_ISSUES.md](../docs/contributing/GOOD_FIRST_ISSUES.md) for the full list.
 
 ---
 

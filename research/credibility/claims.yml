@@ -71,11 +71,15 @@ claims:
 
 - id: readme-fills-gap
   source: README.md
-  quote: SafeAI fills this gap
+  quote: SafeAI is built for this gap
   kind: positioning
   status: positioning
   study: C-4 (comparative measurement)
-  action: Soften to "is built for this gap" until C-4 publishes.
+  action: Keep this wording until C-4 publishes.
+  replaced:
+  - quote: SafeAI fills this gap
+    until: '2026-12-19'
+    why: positioning claim with no comparative measurement yet; softened as this entry's action asked
 
 - id: readme-frameworks-count
   source: README.md
@@ -167,11 +171,15 @@ claims:
 
 - id: readme-prompt-risk
   source: README.md
-  quote: Detects injection patterns, delimiter issues, system leak, role override
+  quote: Pattern checks for injection, delimiter issues, system leak and role override
   kind: quality
   status: unmeasured
   study: none planned; C-3 covers prompt-injection advisories (CWE-1427) only
-  action: Say these are pattern checks, or plan a measurement.
+  note: The README now says these are pattern checks and that how many real issues they catch is not measured.
+  replaced:
+  - quote: Detects injection patterns, delimiter issues, system leak, role override
+    until: '2026-12-19'
+    why: read as a detection claim with no measurement; reworded as this entry's action asked
 
 # --- Package and repository metadata ------------------------------------------
 
