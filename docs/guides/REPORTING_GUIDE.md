@@ -157,6 +157,15 @@ The JSON report contains:
 
 ---
 
+### JSON report schema version
+
+JSON scan reports include a top-level `report_schema_version` field.
+
+The current version is `1.0.0`. Additive schema changes increment the
+minor version. Removing or renaming fields increments the major version.
+
+---
+
 ## SARIF 2.1.0
 
 **Best for:** GitHub Code Scanning, Azure DevOps, and SARIF-compatible security

@@ -10,6 +10,9 @@ import stat
 import tempfile
 import time
 
+REPORT_SCHEMA_VERSION = "1.0.0"
+
+
 #: Waits between attempts to move the finished file into place. On Windows
 #: the move fails while another process (an editor, a virus scanner, a
 #: parallel writer) has the target open.
