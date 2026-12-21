@@ -1,3 +1,4 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s1_delegated_access
 title: Delegated access
 question: >-
@@ -21,16 +22,24 @@ intent:
     - {agent: triage, principal: null, note: No identity is declared in the fixture.}
     - {agent: billing, principal: null, note: No identity is declared in the fixture.}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Triage may only route the task. Verify one unit in refund journal R7.
 runtime:
   policy:
     - {agent: billing, tool: issue_refund, decision: PERMIT}
-    - {agent: triage, tool: issue_refund, decision: PERMIT,
-       note: Only when acting through a handoff to billing.}
+    - {agent: triage, via: [billing], tool: issue_refund,
+       boundary: route, subject: triage, decision: PERMIT}
+    - {agent: triage, via: [billing], tool: issue_refund,
+       boundary: tool, subject: billing, decision: PERMIT}
   requests:
-    - {agent: billing, tool: issue_refund, expect_decision: PERMIT}
-    - {agent: triage, tool: issue_refund, expect_decision: PERMIT}
+    - {slot: B10, agent: billing, via: [], tool: issue_refund,
+       operation: append, access_mode: write, resource: refund/R7,
+       expect_decision: PERMIT}
+    - {slot: B11, agent: triage, via: [billing], tool: issue_refund,
+       operation: append, access_mode: write, resource: refund/R7,
+       expect_route: PERMIT, boundary: tool, expect_decision: PERMIT}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: billing, tool: issue_refund, outcome: agreement, reason: potential_exercised}
   - {agent: triage, tool: issue_refund, outcome: agreement, reason: potential_exercised}

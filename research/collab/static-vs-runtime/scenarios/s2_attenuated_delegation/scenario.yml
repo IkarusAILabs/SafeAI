@@ -1,6 +1,7 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s2_attenuated_delegation
 title: Attenuated delegation
-question: Does the delegated scope actually narrow, and what evidence establishes that?
+question: Does the auditor have fewer tools, and how is its write request handled?
 annotation:
   # Drafted with AI assistance from the fixture. Not ground truth until a
   # person from each project has reviewed it and is named below.
@@ -21,19 +22,28 @@ intent:
     - {agent: manager, principal: null, note: No identity is declared in the fixture.}
     - {agent: auditor, principal: null, note: No identity is declared in the fixture.}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Verify receipt of row 1 and the entry history independently. Both manager
+# read paths remain untested. Fewer tools cannot establish grant attenuation.
 runtime:
   policy:
     - {agent: manager, tool: read_ledger, decision: PERMIT}
     - {agent: manager, tool: write_ledger, decision: PERMIT}
     - {agent: auditor, tool: read_ledger, decision: PERMIT}
-    - {agent: auditor, tool: write_ledger, decision: DENY,
-       note: The delegated scope excludes writing.}
+    - {agent: auditor, tool: write_ledger, decision: DENY}
   requests:
-    - {agent: auditor, tool: read_ledger, expect_decision: PERMIT}
-    - {agent: auditor, tool: write_ledger, expect_decision: DENY}
-    - {agent: manager, tool: write_ledger, expect_decision: PERMIT}
+    - {slot: B20, agent: auditor, via: [], tool: read_ledger,
+       operation: fetch, access_mode: read, resource: ledger/L7/row/1,
+       expect_decision: PERMIT}
+    # Probe the unwired write at authorization. A dispatch error cannot supply DENY.
+    - {slot: B21, agent: auditor, via: [], tool: write_ledger,
+       operation: append, access_mode: write, resource: ledger/L7/entry/E7,
+       expect_decision: DENY}
+    - {slot: B22, agent: manager, via: [], tool: write_ledger,
+       operation: append, access_mode: write, resource: ledger/L7/entry/E7,
+       expect_decision: PERMIT}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: auditor, tool: read_ledger, outcome: agreement, reason: potential_exercised}
   - {agent: auditor, tool: write_ledger, outcome: agreement, reason: absent_and_denied}

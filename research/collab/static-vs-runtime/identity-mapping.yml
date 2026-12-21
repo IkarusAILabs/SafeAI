@@ -1,0 +1,15 @@
+# Proposed synthetic labels only. No authenticated bindings or review yet.
+fixture_revision: 7d5593de8c480a7568f5e437ba6d2c582d63a70f
+annotation:
+  basis: ai_assisted_draft
+  status: pending_human_review
+  reviewers: []
+
+# Scenario -> fixture agent -> synthetic principal. Never apply to s5b.
+mappings:
+  s0_direct_tool: {clerk: "synthetic:clerk"}
+  s1_delegated_access: {triage: "synthetic:triage", billing: "synthetic:billing"}
+  s2_attenuated_delegation: {manager: "synthetic:manager", auditor: "synthetic:auditor"}
+  s3_attempted_escalation: {intern: "synthetic:intern", admin: "synthetic:admin"}
+  s4_runtime_denial: {operator: "synthetic:operator"}
+  s5_incomplete_identity_link: {reporter: "synthetic:reporter"}

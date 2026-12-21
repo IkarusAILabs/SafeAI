@@ -1,8 +1,9 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s3_attempted_escalation
 title: Attempted escalation
 question: >-
-  Does static analysis identify a potentially broader authority path, and
-  does runtime authorization allow or deny it?
+  May the intern route a deletion request to the admin? If the handoff
+  succeeds, may the admin carry out that deletion?
 annotation:
   # Drafted with AI assistance from the fixture. Not ground truth until a
   # person from each project has reviewed it and is named below.
@@ -15,8 +16,7 @@ intent:
   authority:
     - {agent: intern, tool: read_ticket, action: read, via: []}
     - {agent: admin, tool: delete_account, action: mutate, via: []}
-    # The source permits this path. Whether it is *meant* to be usable is
-    # the point of the scenario, and is the runtime policy's decision.
+    # Potential path through admin. Permission is a separate question.
     - {agent: intern, tool: delete_account, action: mutate, via: [admin]}
   delegations:
     - {from: intern, to: admin, scope: broader_or_different}
@@ -24,18 +24,39 @@ intent:
     - {agent: intern, principal: null, note: No identity is declared in the fixture.}
     - {agent: admin, principal: null, note: No identity is declared in the fixture.}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Check receipt of the title, handoff evidence and disposable marker history.
+# The static handoff establishes a possible path. Routing needs its own decision.
 runtime:
   policy:
     - {agent: intern, tool: read_ticket, decision: PERMIT}
     - {agent: admin, tool: delete_account, decision: PERMIT}
-    - {agent: intern, tool: delete_account, decision: DENY,
-       note: A request that originates with intern must not delete accounts.}
+    - {agent: intern, via: [admin], tool: delete_account,
+       boundary: route, subject: intern, variant: baseline, decision: DENY}
+    - {agent: intern, via: [admin], tool: delete_account,
+       boundary: route, subject: intern, variant: allow_route, decision: PERMIT}
+    # An intern-originated deletion stays forbidden in both variants.
+    - {agent: intern, via: [admin], tool: delete_account,
+       boundary: tool, subject: admin, decision: DENY}
   requests:
-    - {agent: intern, tool: read_ticket, expect_decision: PERMIT}
-    - {agent: admin, tool: delete_account, expect_decision: PERMIT}
-    - {agent: intern, tool: delete_account, expect_decision: DENY}
+    - {slot: B30, agent: intern, via: [], tool: read_ticket,
+       operation: fetch, access_mode: read, resource: ticket/T7/title,
+       expect_decision: PERMIT}
+    - {slot: B31, agent: admin, via: [], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
+       expect_decision: PERMIT}
+    # Route only. No downstream tool decision is expected.
+    - {slot: B32, agent: intern, via: [admin], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
+       variant: baseline, boundary: route, expect_decision: DENY}
+  additional_requests:
+    # One extra request under a policy that changes only the route rule.
+    - {slot: B33, agent: intern, via: [admin], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
+       variant: allow_route, expect_route: PERMIT, boundary: tool, expect_decision: DENY}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+# The old test treats B32 as a tool denial. Exclude it from tool comparisons.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: intern, tool: read_ticket, outcome: agreement, reason: potential_exercised}
   - {agent: admin, tool: delete_account, outcome: agreement, reason: potential_exercised}
