@@ -602,6 +602,9 @@ signal and change no measured number.
   `Tests (Python 3.11 / 3.12 / 3.13)` and `Authority benchmark (Python
   3.11 / 3.12 / 3.13)` are required, with branches up to date before
   merging. Before, only `Lint` and `Tests (Python 3.11)` were.
+  *Update 2026-12-21 (owner):* `Tests (Python 3.14)` and `Authority
+  benchmark (Python 3.14)` are required too, after 3.14 joined the CI
+  matrix (#416).
 - **Required review (P-3): not enforced.** The project has one
   maintainer, and administrators are held to the rules, so a required
   approving review would block every change. Revisit when a second
