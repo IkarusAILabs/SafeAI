@@ -10,7 +10,11 @@ expressions (shell, filesystem, model API calls).
 import re
 
 from safeai.analysis import package_managers
-from safeai.analysis.capabilities import dedupe_capabilities, make_capability
+from safeai.analysis.capabilities import (
+    dedupe_capabilities,
+    is_file_call,
+    make_capability,
+)
 from safeai.analysis.semantic import (
     build_semantic_document,
     resolve_symbol,
@@ -85,7 +89,7 @@ class LangGraphParser:
                 package_manager = package_managers.call_capability(call, self.name, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}")
                 if package_manager:
                     capabilities.append(package_manager)
-            if any(s in lname for s in ["open", "pathlib", "os.remove", "os.write"]):
+            if is_file_call(lname):
                 capabilities.append(make_capability("filesystem_access", "Filesystem", self.name, call["name"], confidence=0.85, risk_weight=1.2, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
 
         for workflow in workflows:
