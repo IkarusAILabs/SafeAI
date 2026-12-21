@@ -6,7 +6,7 @@ No. SafeAI checks evidence in the code and configuration it can read. It cannot 
 
 ## Does a scan send my source code anywhere?
 
-The scanner is offline and source-private by default. It does not execute the scanned code or invoke LLMs. The explicitly enabled `--pr-comment-post` option sends a pull-request comment to GitHub and announces the request on standard error (stderr). See the [privacy policy](../../PRIVACY.md) and [CLI options](../../README.md#options).
+No. The scanner is offline by default and does not upload your source files. It does not execute the scanned code or invoke LLMs. Two options use the network, and only if you turn them on: `--pr-comment-post` posts a summary of the results, which can include tool names and file paths, to your GitHub pull request and announces the request on standard error (stderr), and usage telemetry sends an anonymous event that contains no source code, file paths or findings. See the [privacy policy](../../PRIVACY.md) and [CLI options](../../README.md#options).
 
 ## What does unknown authority mean in a report?
 
