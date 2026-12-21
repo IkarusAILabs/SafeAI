@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
 ### Fixed
 
 - **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`
@@ -33,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   report did not contain these values. If you have stored or uploaded
   `--json` reports of repositories with literal MCP credentials, treat
   those credentials as exposed and rotate them.
+
+### Changed
+- Python 3.14 is tested in CI and listed as supported (#397).
 
 ## [2.18.0] - 2026-12-07
 

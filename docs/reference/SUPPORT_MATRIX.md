@@ -7,6 +7,7 @@
 | 3.11 | Supported | Yes |
 | 3.12 | Supported | Yes |
 | 3.13 | Supported | Yes |
+| 3.14 | Supported | Yes |
 | 3.10 | Not supported | No (`requires-python >= 3.11`) |
 
 ## Platforms
