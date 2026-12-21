@@ -152,8 +152,6 @@ The JSON report contains:
 
 - JSON and SARIF are machine-readable contracts. Avoid depending on
   undocumented fields — they may change between versions.
-- The `schema_version` field at the top level indicates the report format
-  version.
 
 ### JSON report schema version
 
