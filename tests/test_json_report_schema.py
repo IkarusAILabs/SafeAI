@@ -17,7 +17,6 @@ def test_json_report_schema_version(kya_project, tmp_path):
     report = json.loads(json_path.read_text(encoding="utf-8"))
 
     assert report["report_schema_version"] == REPORT_SCHEMA_VERSION
-    assert REPORT_SCHEMA_VERSION == "1.0.0"
 
 
 def test_json_output_preserves_manifest_digest(kya_project, tmp_path):

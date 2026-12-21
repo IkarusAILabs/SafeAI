@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- Add `report_schema_version` to JSON scan reports.
+
+### Added
+
+- **`report_schema_version` in JSON scan reports** ([#395](https://github.com/IkarusAILabs/SafeAI/issues/395)).
+  A top-level field, starting at `1.0.0`, so consumers can identify
+  the report schema. Additive changes bump the minor version.
+  Removing or renaming a field bumps the major version.
+  The KYA manifest and its digest are unchanged.
 
 ### Fixed
 

@@ -155,8 +155,6 @@ The JSON report contains:
 - The `schema_version` field at the top level indicates the report format
   version.
 
----
-
 ### JSON report schema version
 
 JSON scan reports include a top-level `report_schema_version` field.
