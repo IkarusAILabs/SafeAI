@@ -47,7 +47,10 @@ python scripts/incident_verify.py packets --registry research/credibility/incide
 python scripts/incident_verify.py apply --registry research/credibility/incidents.yml \
     verify/sheet.ana.csv verify/sheet.ben.csv
 
-# C-5: census of the committed sample (aggregates only), then the human check
+# C-5: census of the committed sample (aggregates only), then the human check.
+# Sheet answers are yes, no or unknown; n/a only for approval_missing where
+# write_or_broader is not yes. Unknown and n/a are counted next to each score;
+# an empty or unrecognised cell stops the scoring.
 python scripts/census.py run --sample research/credibility/census_sample.json --out census/
 python scripts/census.py aggregate census/ --json census/aggregate.json
 python scripts/census.py packets census/ --seed 20261108 --count 30 --checkers ana,ben --out census/check/
