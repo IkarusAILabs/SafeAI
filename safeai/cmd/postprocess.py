@@ -708,7 +708,9 @@ class ScanPostProcessor:
             write_sarif(mapped_report, self.args.sarif)
 
         if self.args.json_path:
-            from safeai.report.json_report import write_json
+            from safeai.report.json_report import REPORT_SCHEMA_VERSION, write_json
+            mapped_report = dict(mapped_report)
+            mapped_report["report_schema_version"] = REPORT_SCHEMA_VERSION
             write_json(mapped_report, self.args.json_path)
 
         if self.args.html_path:

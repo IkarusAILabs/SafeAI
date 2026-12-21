@@ -152,8 +152,13 @@ The JSON report contains:
 
 - JSON and SARIF are machine-readable contracts. Avoid depending on
   undocumented fields — they may change between versions.
-- The `schema_version` field at the top level indicates the report format
-  version.
+
+### JSON report schema version
+
+JSON scan reports include a top-level `report_schema_version` field.
+
+The current version is `1.0.0`. Additive schema changes increment the
+minor version. Removing or renaming fields increments the major version.
 
 ---
 
