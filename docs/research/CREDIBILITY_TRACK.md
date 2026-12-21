@@ -32,7 +32,18 @@ badly.
 2. **Humans label.** SafeAI never labels its own output, and no LLM
    produces a label. Each unit is labelled by two people independently;
    disagreements are adjudicated by a third, or by discussion recorded
-   in the adjudication file.
+   in the adjudication file. Two people are enough. Without a third:
+   - each hands in a complete sheet before seeing the other's; the
+     originals are kept unchanged, and agreement (Cohen's kappa) is
+     computed from them before any discussion;
+   - they discuss each disagreement from the evidence and the study's
+     written guide only, before either sees SafeAI's answer where the
+     study hides it, and record both answers, the agreed one and a
+     one-line reason;
+   - a unit they cannot agree on is *unresolved*: counted and reported,
+     never decided by one person;
+   - if one of the two is SafeAI's author, the report says so and also
+     gives each result from the other person's original answers alone.
 3. **Blind where it matters.** The materiality question is asked without
    showing SafeAI's change class, so the label does not anchor on it.
    The "is this real?" question necessarily shows what SafeAI claims.
@@ -436,7 +447,7 @@ repository are not independent.
 `sha256("C5:check:20261108:<repository>")`. Two people each fill in
 every attribute from the repository at the pinned commit. Their sheets
 never show SafeAI's answers. Disagreements are adjudicated by a third
-person or by discussion, and the adjudicated sheet gives SafeAI's
+person or by discussion (Rule 2), and the adjudicated sheet gives SafeAI's
 precision, recall and agreement per attribute. Below 10 in a
 denominator, the result is *insufficient*.
 
@@ -515,8 +526,8 @@ Each tool is scored only on cases in a format it documents support for
 at its pinned version; that list is fixed before the run. A measure the
 tool does not attempt is reported as *not provided*, not 0. Matching a
 tool's output to expected entities is scripted by name first; two
-people then check every case's matching, and a third adjudicates (Rule
-2; no LLM matches). The 44 pending cases are scored only after C-1
+people then check every case's matching, and settle disagreements under
+Rule 2 (no LLM matches). The 44 pending cases are scored only after C-1
 promotes them, and apart.
 
 *Limitation, stated with the result:* the corpus and its truth were
@@ -724,21 +735,23 @@ steps need nobody; every labelling step needs two people, by Rule 2.
 | 1 | Confirm C-2 targets | Owner | Done 2026-11-14 |
 | 2 | C-2 history run on the five targets | Machine | Done 2026-12-07: 1,299 commits, 8 reported change units (counts in *Protocol changes*) |
 | 3 | C-2 labelling packets | Machine | Done 2026-12-07: 137 items in 136 blind packets, a sheet per labeller (seed 20261107, 10% of silent commits) |
-| 4 | C-2 labelling, agreement, adjudication, scoring | Two labellers + adjudicator | Precision per change type, materiality table, miss-rate estimate |
-| 5 | C-5 human check of 30 repositories | Two checkers + adjudicator | Agreement; then the census aggregate is published next to it |
-| 6 | C-3 incident verification, then replay | Two verifiers + adjudicator | Recall on verified incidents |
+| 4 | C-2 labelling, agreement, adjudication, scoring | Two labellers | Precision per change type, materiality table, miss-rate estimate |
+| 5 | C-5 human check of 30 repositories | Two checkers | Agreement; then the census aggregate is published next to it |
+| 6 | C-3 incident verification, then replay | Two verifiers | Recall on verified incidents |
 | 7 | C-1 review of the 44 pending cases | Two reviewers, one from outside | Kappa; adjudicated cases promoted |
 | 8 | C-4 protocol: tools, pinned versions, rubric | Machine to draft, owner to approve | Done 2026-12-07: approved by the owner with D1 to D4 as proposed |
 | 9 | Technical report with every number, miss and correction | Machine to draft, owner to review | Phase 3 exit |
 | 10 | C-8: README and site wording follow the numbers | Owner for the site | Phase 4 exit |
 
 The same two people can do steps 4 to 7. The owner can be one of them,
-except as the outside reviewer in step 7.
+except as the outside reviewer in step 7. No third person is needed: they
+settle disagreements by recorded discussion (Rule 2).
 
 ## Protocol changes
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | Adjudication without a third person, fixed before any label, check or verification exists. Rule 2 already allowed discussion instead of a third adjudicator; it now says how: complete independent sheets first, kappa from the originals, recorded discussion, *unresolved* units reported, and results also given from the non-author's original answers when SafeAI's author is one of the two. C-4 matching follows the same rule instead of a third adjudicator. For C-5 the owner is expected to be one of the two checkers. The owner does not open the census output before both sheets are in and the disagreements are settled; that two aggregate readings of the first run had been seen internally (entry of 2026-12-06) is stated with the result. No sample, seed, attribute or scoring step changes | No third person is available, and the studies wait on people. An author taking part in the discussion can pull answers towards the tool, so the pre-discussion agreement and the independent person's own answers are published next to the agreed ones |
 | 2026-12-07 | C-4 protocol approved by the owner, D1 to D4 as proposed: Snyk Agent Scan and Cisco MCP Scanner not run (reported with reasons), LLM-backed modes not run, SafeAI at `c9589ee`, up to 30 supplementary labels per tool. `c4_tools.yml` set to `confirmed`. Nothing run yet | Approval before any comparator touches a target fixes the tools, versions and modes independently of their results |
 | 2026-12-07 | C-4 protocol drafted: four tools pinned by file hash in `c4_tools.yml` (`proposed`), eligibility rules for modes, Part A on the 58 reviewed corpus cases, Part B on the 1,299 C-2 commits, decisions D1 to D4 left to the owner. Nothing run | Pre-registration before any comparator touches a target; the eligibility rules come from Rules 2 and 8 rather than from any tool's results |
 | 2026-12-07 | C-2: correction to the `awslabs-mcp` exclusion of 2026-12-06. Its scan time was measured while two other targets were running; one scan of its first commit with the pinned scanner `c9589ee` on an idle machine took 210 s, so the range would take about 18 to 20 hours, not days. The report of that scan was deleted unread. The owner kept the exclusion after the new measurement; the study stays at five targets and 1,299 commits, and the published counts and packets are unchanged | The recorded reason should match what was measured. Keeping the exclusion avoids changing the study after its counts were published |
