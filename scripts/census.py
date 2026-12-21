@@ -25,7 +25,8 @@ Subcommands, in the order the protocol runs them:
 ``packets`` / ``agreement``
     The human check: a seeded subsample gets a blank sheet (SafeAI's
     answers are never shown); ``agreement`` scores SafeAI's attributes
-    against the adjudicated sheet.
+    against the adjudicated sheet. ``unknown`` and ``n/a`` answers are
+    counted, not scored; an empty or unrecognised cell is an error.
 
 Network use is in this study tool only (``curl`` for the registry, ``gh``
 and ``git`` for GitHub); target code is never installed or executed and
@@ -330,33 +331,71 @@ def write_packets(units: list[dict[str, Any]], seed: str, count: int, out: str,
     return paths
 
 
-def _yes(value: str) -> bool | None:
+def _answer(value: str | None) -> str | None:
+    """``yes``, ``no``, ``unknown`` or ``n/a``; None for anything else, a blank included."""
     value = str(value or "").strip().lower()
     if value in ("y", "yes", "1", "true"):
-        return True
+        return "yes"
     if value in ("n", "no", "0", "false"):
-        return False
-    return None
+        return "no"
+    return value if value in ("unknown", "n/a") else None
+
+
+def _sheet_answers(sheet: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Every row's answers, or a StudyError that lists each cell to correct."""
+    rows, problems = [], []
+    for number, row in enumerate(sheet, start=1):
+        answers = {}
+        for name in CHECK_FIELDS:
+            answer = _answer(row.get(name))
+            if answer is None:
+                problems.append(f"row {number}, {name}: {row.get(name) or 'empty'!r}")
+            else:
+                answers[name] = answer
+        for name, answer in answers.items():
+            # n/a means the question did not arise: only approval, and only
+            # where there is no write-or-broader authority to approve.
+            if answer == "n/a" and (name != "approval_missing"
+                                    or answers.get("write_or_broader") == "yes"):
+                problems.append(f"row {number}, {name}: 'n/a' does not apply here")
+        rows.append(answers)
+    if problems:
+        raise StudyError("the sheet has cells that cannot be scored (use yes, no or "
+                         "unknown; n/a only for approval_missing without "
+                         "write_or_broader): " + "; ".join(problems))
+    return rows
 
 
 def agreement(units: list[dict[str, Any]], sheet: list[dict[str, str]]) -> dict[str, Any]:
-    """SafeAI against the adjudicated human sheet, per attribute."""
+    """SafeAI against the adjudicated human sheet, per attribute.
+
+    Only yes/no answers are scored. ``unknown`` and ``n/a`` are counted next
+    to the scores, so a smaller denominator is always explained.
+    """
     by_repo = {u["repository"]: u for u in units}
+    answers = _sheet_answers(sheet)
     result = {}
     for name in CHECK_FIELDS:
-        tp = fp = fn = tn = 0
-        for row in sheet:
-            human = _yes(row.get(name, ""))
+        tp = fp = fn = tn = unknown = not_applicable = 0
+        for row, answered in zip(sheet, answers, strict=True):
             unit = by_repo.get(row.get("repository", ""))
-            if human is None or unit is None:
+            if unit is None:
                 continue
+            if answered[name] == "unknown":
+                unknown += 1
+                continue
+            if answered[name] == "n/a":
+                not_applicable += 1
+                continue
+            human = answered[name] == "yes"
             said = bool(unit.get(name))
             tp += said and human
             fp += said and not human
             fn += human and not said
             tn += not said and not human
         result[name] = {"precision": wilson(tp, tp + fp), "recall": wilson(tp, tp + fn),
-                        "agreement": wilson(tp + tn, tp + fp + fn + tn)}
+                        "agreement": wilson(tp + tn, tp + fp + fn + tn),
+                        "unknown": unknown, "not_applicable": not_applicable}
     return result
 
 
