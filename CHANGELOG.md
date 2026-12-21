@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`census.py agreement` dropped answers silently** (research tooling,
+  C-5). An `unknown`, empty or misspelt cell left the denominator without
+  a trace. `unknown` and `n/a` are now counted next to each attribute's
+  scores, and a cell that cannot be read stops the scoring and is listed.
 - **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`
   regex over `json.dumps` of the configuration, where a closing quote
   always sits between a key and its `:`, so no real configuration ever

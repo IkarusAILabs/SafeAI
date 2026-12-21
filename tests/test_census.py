@@ -209,16 +209,58 @@ def test_packets_are_blind_and_seeded(tmp_path):
     assert [u["repository"] for u in again] == [r["repository"] for r in rows[0]]
 
 
+def _row(repository, **answers):
+    return {"repository": repository, **dict.fromkeys(census.CHECK_FIELDS, "no"), **answers}
+
+
 def test_agreement_scores_safeai_against_people():
     units = [_unit(i, execute=i < 8) for i in range(12)]
     # People say yes for 0-5 and 8-9: SafeAI has 6 TP, 2 FP (6, 7), 2 FN (8, 9), 2 TN.
-    sheet = [{"repository": u["repository"], "execute": "yes" if i < 6 or i in (8, 9)
-              else "no"} for i, u in enumerate(units)]
-    sheet.append({"repository": "https://github.com/o/unknown", "execute": "yes"})
+    sheet = [_row(u["repository"], execute="yes" if i < 6 or i in (8, 9) else "no")
+             for i, u in enumerate(units)]
+    sheet.append(_row("https://github.com/o/unknown", execute="yes"))
     out = census.agreement(units, sheet)["execute"]
     assert (out["agreement"]["n"], out["agreement"]["k"]) == (12, 8)
     assert out["precision"]["status"] == "insufficient"  # 8 SafeAI yes < 10
     assert (out["recall"]["n"], out["recall"]["k"]) == (8, 6)
+    assert (out["unknown"], out["not_applicable"]) == (0, 0)
+
+
+def test_agreement_counts_unknown_and_not_applicable_apart_from_the_scores():
+    units = [_unit(i, execute=True) for i in range(12)]
+    sheet = [_row(u["repository"], execute=" Unknown " if i < 2 else "yes",
+                  approval_missing="N/A" if i < 5 else "no")
+             for i, u in enumerate(units)]
+    out = census.agreement(units, sheet)
+    assert out["execute"]["unknown"] == 2
+    assert (out["execute"]["agreement"]["n"], out["execute"]["agreement"]["k"]) == (10, 10)
+    assert out["approval_missing"]["not_applicable"] == 5
+    assert out["approval_missing"]["agreement"]["n"] == 7
+    assert out["surface"]["unknown"] == out["surface"]["not_applicable"] == 0
+
+
+@pytest.mark.parametrize(("answers", "field"), [
+    ({"execute": ""}, "execute"),
+    ({"execute": None}, "execute"),
+    ({"surface": "maybe"}, "surface"),
+    ({"execute": "n/a"}, "execute"),
+    ({"write_or_broader": "yes", "approval_missing": "n/a"}, "approval_missing"),
+])
+def test_agreement_rejects_cells_it_cannot_score(answers, field):
+    units = [_unit(i) for i in range(2)]
+    sheet = [_row(units[0]["repository"]), _row(units[1]["repository"], **answers)]
+    with pytest.raises(common.StudyError, match=f"row 2, {field}"):
+        census.agreement(units, sheet)
+
+
+def test_agreement_command_exits_2_on_an_unfilled_sheet(tmp_path, capsys):
+    units = [_unit(i) for i in range(2)]
+    common.write_jsonl(str(tmp_path / "units.jsonl"), units)
+    path = census.write_packets(units, "s", 2, str(tmp_path / "check"), ["ana"])[0]
+    out = tmp_path / "agreement.json"
+    assert census.main(["agreement", str(tmp_path), path, "--json", str(out)]) == 2
+    assert "row 1, surface: 'empty'" in capsys.readouterr().err
+    assert not out.exists()
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
