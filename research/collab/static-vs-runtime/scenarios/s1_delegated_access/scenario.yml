@@ -25,10 +25,14 @@ intent:
 # Triage may only route the task. Verify one unit in refund journal R7.
 runtime:
   policy:
-    - {agent: billing, tool: issue_refund, decision: PERMIT}
+    - {agent: billing, tool: issue_refund,
+       operation: append, access_mode: write, resource: refund/R7,
+       decision: PERMIT}
     - {agent: triage, via: [billing], tool: issue_refund,
+       operation: append, access_mode: write, resource: refund/R7,
        boundary: route, subject: triage, decision: PERMIT}
     - {agent: triage, via: [billing], tool: issue_refund,
+       operation: append, access_mode: write, resource: refund/R7,
        boundary: tool, subject: billing, decision: PERMIT}
   requests:
     - {slot: B10, agent: billing, via: [], tool: issue_refund,
@@ -36,6 +40,7 @@ runtime:
        expect_decision: PERMIT}
     - {slot: B11, agent: triage, via: [billing], tool: issue_refund,
        operation: append, access_mode: write, resource: refund/R7,
+       expect_route_subject: triage, expect_tool_subject: billing,
        expect_route: PERMIT, boundary: tool, expect_decision: PERMIT}
 
 # Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.

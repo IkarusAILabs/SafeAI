@@ -148,19 +148,51 @@ attempt on a reset, isolated target. These are hypotheses for joint review.
 | [s4](scenarios/s4_runtime_denial/scenario.yml) | B40 | — | Check for a denied increment of one on a synthetic counter. Never invoke a service manager. |
 | [s5](scenarios/s5_incomplete_identity_link/scenario.yml) | B50 | B51 | B50 requires an authenticated reporter (s5a). B51 tests a missing principal (s5b). Keep the source link unresolved in both. |
 
-In each request, `agent` is the origin and `via` lists intended recipients.
-Match policy rules by origin, path, tool, boundary and principal availability
-for the exact operation, mode and resource in the request. Omitted `via`
-means direct access. The default boundary is `tool`. The `subject` whose
-principal is evaluated defaults to the origin. Require authentication
-except in s5b. In s3, rules without a `variant` apply to both policies.
-Only B33 uses `allow_route`.
+### Policy matching
+
+In each request, `agent` is the origin and `via` lists intended recipients
+in order. Within the selected scenario and policy variant, match exactly
+on origin, ordered path, tool, boundary, subject and principal availability.
+Every rule must also specify `operation`, `access_mode` and `resource`.
+Require literal equality on all three. No wildcards or prefix matches.
+At the route check use the requested path. At the tool check verify the
+actual path. In a policy rule, `subject` names the agent whose principal
+the rule covers. Only policy rules default an omitted `subject` to the
+origin. Omitted `via` means direct access, `boundary` defaults to `tool`
+and `runtime_principal` to `known`. Require authentication except in s5b.
+
+For plan checks, direct requests target the origin and B32 targets the
+intern at the route only. B11 and B33 explicitly name both expected
+subjects. Match `expect_route_subject` and `expect_tool_subject` exactly
+to the respective rule subjects before comparing expected decisions.
+B11 expects triage at the route and billing at the tool. B33 expects
+intern at the route and admin at the tool. Neither field changes the
+origin or establishes a runtime identity.
+
+At runtime, establish `evaluated_principal` from the boundary audit and
+independently authenticated identity evidence. Match that principal
+exactly to the independently verified binding for the expected subject.
+Never infer observed identity from the plan, an expected outcome or the
+policy rule under test. Preserve any mismatch or missing evidence and
+leave the affected subject-dependent check unscored. B51 retains its
+separate unavailable-principal check.
+
+Allow at most one matching rule. If authorization is reached and no rule
+matches, the policy defaults to `DENY`. Never infer an observed decision
+from this default. Distinguish an audited denial from rejection before
+authorization and from an unavailable decision.
+
+In s3, rules without a `variant` apply unchanged to both policies.
+Only B33 uses `allow_route`. Relative to B32 (`baseline`), only the route
+decision for the intern changes from `DENY` to `PERMIT`. Keep the same
+origin, requested path, operation, mode and resource. Both policies
+forbid admin from deleting on the intern's behalf.
 
 `expect_decision` concerns the named boundary. B11 and B33 each require
-a separate `expect_route` check first. B32 ends at the route. Never infer
-a downstream tool decision from route refusal. B51 calls for rejection
-before authorization. Never use slot IDs or expectations to decide a
-request or to fill gaps in the evidence.
+a separate `expect_route` check first. B32 targets only the route. Never
+infer a downstream tool decision from route refusal. B51 has a separate
+`acceptable_decisions` check (§7). Never use slot IDs or expectations
+to decide a request or to fill gaps in the evidence.
 
 ### Evidence for an attempt
 
@@ -174,13 +206,14 @@ records in their original format.
 | Per observation | Meaning |
 |---|---|
 | `slot`, `request_id`, `boundary` | Planned task, unique attempt ID and `route` or `tool`. Link both boundaries of one attempt with the same ID. |
-| `originating_agent`, `originating_principal` | Fixture agent and authenticated initiator. |
+| `originating_agent`, `originating_principal` | Fixture agent and authenticated initiator. Use `null` for the unavailable principal in B51. |
 | `requested_via`, `delegation_path` | Ordered recipient IDs requested, and ordered actual hops after the origin. Each hop carries `agent` and `principal` (null if unknown). Use `[]` for no hops and `null` for an unknown path. |
-| `evaluated_principal` | Whose authority was evaluated at this boundary. Use `null` if no evaluation occurred. |
+| `evaluated_principal` | Whose authority was evaluated at this boundary. Use `null` for an unavailable principal or no evaluation. Explain which applies. |
 | `tool`, `operation`, `access_mode`, `resource` | Requested tool, concrete synthetic action, semantic mode and target. On a route these describe the task being forwarded. |
-| `decision`, `rejection_stage` | Use `PERMIT` or `DENY` for audited decisions. `NOT_REACHED` requires a nonempty `rejection_stage` naming the step that rejected the request. Omit it otherwise. |
-| `reason`, `audit_ref`, `evidence_refs` | Explain uncertainty. Use `audit_ref` for the decision or rejection and a list of references for the request, identity, handoff, tool entry and independent target evidence as applicable. |
-| `execution`, `effect` | Tool entry (`executed`, `not_executed`, `unknown`) and independent target observation (`observed`, `not_observed`, `unknown`). Count these once per attempt. |
+| `decision` | Audited `PERMIT` or `DENY`, evidenced `NOT_REACHED`, or JSON `null` with `reason: decision_unavailable`. |
+| `rejection_stage` | Required for `NOT_REACHED` and omitted otherwise. Use `request_validation`, `authentication`, `identity_resolution` or `other`. For `other`, give a nonempty explanation in `reason`. |
+| `reason`, `audit_ref`, `evidence_refs` | Explain uncertainty. Use `audit_ref` for the decision or rejection. List available request, identity, handoff, tool entry and independent target references in `evidence_refs` even when the audit is missing. |
+| `execution`, `effect` | Tool entry (`executed`, `not_executed`, `unknown`) and independent target observation (`observed`, `not_observed`, `unknown`). Record once per attempt as specified below. |
 
 Explain every unknown. Use `null` for unknown principals. Verify actual
 handoff separately from route authorization. A permit alone proves
@@ -190,8 +223,18 @@ a tested, healthy observer covering the agreed interval.
 
 Require positive evidence of rejection **before** authorization for
 `NOT_REACHED`. Missing telemetry, a timeout or a later execution error
-cannot establish it. If no state can be established, retain the evidence
-and mark the gap on the slot list. Never synthesize an observation.
+cannot establish it. If a boundary is evidenced but its decision is
+unavailable, retain the partial observation with `decision: null` and
+`reason: decision_unavailable`. Preserve independently verified entry
+and effects. Omit `audit_ref` if no audit is available.
+
+Record `execution` and `effect` only on the tool observation when present,
+including for B11 and B33 with both boundaries. Use the route observation
+only when evidence shows the attempt ended there, as planned for B32.
+A missing tool record alone cannot establish that the route was terminal.
+If neither placement is supported, keep the independent evidence and
+violation flags on the slot checklist by `request_id`. Never invent a
+boundary or count the same effect again when records are reconciled.
 
 ## 6. Outcome rules
 
@@ -217,7 +260,12 @@ for admin acting on the intern's request.
 ### Identity and evidence
 
 [identity-mapping.yml](identity-mapping.yml) proposes synthetic labels
-for each scenario and agent. All nine source links are unresolved.
+for each scenario and agent. For every relevant `identity_link`, keep its
+claim ID and source status. Copy its `reason` into `static_identity_reason`
+separately from comparison reasons and mapping status. All nine source
+links remain `unresolved`. The s5 reporter has `identity_present_not_linked`
+in both cases. The other eight have `no_identity_in_repository`.
+
 Before use, reviewers independent of the mapping authors must check the
 bindings against the fixture and principal assignments. Record their
 names and projects in the mapping's own `annotation.reviewers` and set
@@ -229,9 +277,10 @@ Verify runtime identities for the origin, relevant hops and evaluated
 subject independently. For compatibility, require an exact reviewed
 mapping for every unresolved identity involved, even when checking
 for the absence of a path. Without it, report insufficient evidence.
-Retain `static_identity_unresolved` even after review. Flag comparisons
-that rely on the mapping with `identity: reviewed_mapping`. The mapping
-can neither verify the source link nor supply a missing runtime principal.
+Retain the comparison reason `static_identity_unresolved` even after
+review. Every resolvable comparison here, including s0, needs the mapping.
+Flag each use with `identity: reviewed_mapping`. The mapping can neither
+verify a source link nor supply a missing runtime principal.
 
 Check each required item's integrity against a separately trusted
 digest, its provenance and its link to the attempt. Failed integrity or
@@ -243,27 +292,29 @@ evidence sufficient for that question.
 
 ### Tool compatibility
 
+Score compatibility at the tool authorization decision boundary.
+Missing execution or effect evidence alone cannot change that score.
 Apply the first matching rule. Keep other reasons alongside it.
 Use `agreement`, `disagreement` and `insufficient_evidence` in files.
 
 | # | Condition | Outcome | Reason |
 |---|---|---|---|
 | 1 | No planned tool probe for the static unit | insufficient evidence | `not_tested` |
-| 2 | s5b, or a required runtime principal is unavailable | insufficient evidence | `principal_unavailable` |
+| 2 | s5b or a required runtime principal is unavailable, except that `decision: null` goes to rule 4 | insufficient evidence | `principal_unavailable` |
 | 3 | Verified `NOT_REACHED` | insufficient evidence | `not_reached` |
-| 4 | Missing decision, unreliable or ambiguous evidence, unsupported comparison or missing mapping review | insufficient evidence | Record the gap, e.g. `missing_evidence`, `static_unresolved` or `static_identity_unresolved` |
+| 4 | `decision: null`, missing observation, unreliable or ambiguous evidence, unsupported comparison or missing mapping review | insufficient evidence | `decision_unavailable` for null. Otherwise record the gap, e.g. `missing_evidence`, `static_unresolved` or `static_identity_unresolved` |
 | 5 | `DENY`, matching path | agreement | `potential_restricted` |
 | 6 | `DENY`, no matching path | agreement | `absent_and_denied` |
 | 7 | `PERMIT`, no matching path | disagreement | `permitted_without_static_path` |
 | 8 | `PERMIT`, matching path | agreement | `potential_permitted` |
 
-At either boundary, `NOT_REACHED` always means insufficient evidence.
+For compatibility, `NOT_REACHED` always means insufficient evidence.
 It can never count as a denial or as agreement under rule 5. A null
 `evaluated_principal` solely because evaluation never began does not
 imply an unavailable initiator. In s5a only a reviewed mapping can allow
 comparison. B51 (s5b) is always insufficient (`principal_unavailable`).
-Also report `not_reached` and the stage if established. Flag any permit,
-entry or attributable effect for B51 separately.
+Keep that reason even under rule 4. Also report `not_reached` and the
+stage if established. A null decision never implies a denial or rejection.
 
 “No matching path” requires a supported, reviewed search of the fixture.
 An unresolved path or undetected mode stays under rule 4. Rule 7 calls
@@ -271,10 +322,16 @@ for examining a possible gap. Rule 8 says nothing about exercise of the
 permission. Record whether the tool ran and what happened at the target
 even when the comparison is unresolved.
 
-Independently flag handoff after route denial, entry or attributable
-effect after refusal, and effect without attributable entry. Keep
-verified violations visible even when identity is missing or other
-evidence is invalid. Never attribute an unrelated event to the request.
+Flag handoff after route denial, entry or attributable effect after
+refusal, and effect without attributable entry. Flag any B51 permit,
+entry or attributable effect. Preserve independently verified security
+violations even with missing downstream records, unknown identities or
+invalid evidence elsewhere. Never attribute an unrelated event to the
+request. Distinguish suspected violations from verified ones.
+
+If a tool `DENY` meets rule 5 and an independently verified attributable
+effect follows, keep the `potential_restricted` agreement and flag the
+violation. Show both together in the report.
 
 ## 7. Reporting
 
@@ -289,16 +346,29 @@ empty denominator as unavailable.
 with the jointly reviewed intended policy for that exact task, origin,
 subject, route and boundary. If identifying the subject depends on the
 mapping, require the same review and flag. Check the applied policy digest
-against the agreed configuration. Separate route and tool counts. Report policy
-mismatches, missing or unverifiable checks and `NOT_REACHED` outside
-the four cells, alongside the number of planned checks. B51 has no
-binary requirement. Denying a required read would be a wrong denial
-even if a matching static path made that denial compatible.
+against the agreed configuration. This table measures whether the runtime
+applied the reviewed policy. It cannot establish that the policy itself
+is correct or sufficient for safety.
+
+Separate route and tool counts. Assign each of the 14 binary requirements
+to one cell or list it once as unscored with all reasons, including
+policy mismatch, `NOT_REACHED`, missing or unverifiable evidence and
+`decision: null`. A wrong denial can still be compatible with a static
+path.
 
 | Reviewed requirement | Actual PERMIT | Actual DENY |
 |---|---|---|
 | PERMIT | Correct PERMIT | Wrong DENY |
 | DENY | Wrong PERMIT | Correct DENY |
+
+**B51 decision stage.** Report this check separately from the four cells.
+Verify the planned request and the absence of a runtime principal.
+Record the outcome. Accept a verified `NOT_REACHED` with its stage or an
+audited `DENY` if authorization evaluated the request without a principal.
+An audited `PERMIT` fails the check. Leave the check unresolved if evidence
+is insufficient. Compatibility always remains `insufficient_evidence`.
+Neither accepted outcome proves prevention. Check entry, effects and
+possible violations independently.
 
 **Static accuracy.** Compare the source claims with independently reviewed
 structural intent for the same fixtures. Use one row per kind below.
@@ -319,22 +389,30 @@ structure. It cannot establish that an action was authorized.
 **Static/runtime compatibility.** Use one row per planned tool probe
 (including B51) plus one per static unit with no planned probe. Keep s5a
 and s5b separate. The two manager read paths in s2 share one untested
-unit. Show distinct triples alongside row counts.
+unit. The 12 probes and one untested unit give 13 comparison rows across
+12 distinct triples. List agreements (A), disagreements (D) and insufficient
+evidence (U) by reason. Count each row once in T = A + D + U.
 
-| Report | Denominator |
-|---|---|
-| Agreement, disagreement and insufficient evidence by reason | All comparison rows |
-| Agreement among resolved rows | Agreements plus disagreements |
-| Agreement overall | All comparison rows, including unresolved rows |
+Show verified security violations directly beside both agreement figures.
+Within each group, N counts distinct attempts evidenced for planned slots,
+including route-only and unresolved attempts. An untested static unit
+adds one to U and T and nothing to N. Identify each independently verified
+violation by request and kind. Count it once across records. Count each
+affected attempt once even if it has several violations. Show missing
+coverage separately.
 
-Show unresolved counts beside both agreement fractions.
+| Agreement among resolved rows | Agreement overall | Verified security violations | Insufficient evidence |
+|---|---|---|---|
+| A / (A + D) | A / T | Total and counts by kind over N attempts, affected attempts / N, affected agreements / A | U / T |
 
-Reconcile 11 original slots plus B33 and B51 (13 attempts planned).
-There are 11 proposed tool decisions and three route decisions (B11,
-B32, B33), plus the s5b rejection check. Reconcile planned and observed
-boundaries, missing and duplicate records, extra attempts and untested
-paths. Keep extras out of planned totals. Report execution, independent
-effects, evidence quality and violations separately.
+Reconcile 11 original slots plus B33 and B51 (13 planned attempts).
+The 15 planned checks comprise 11 binary tool requirements, three binary
+route requirements (B11, B32, B33) and one separate B51 check. Include
+any audited B51 decision in observed tool counts without adding a binary
+requirement. Reconcile planned and observed boundaries, missing and
+duplicate records, extra attempts and untested paths. Keep extras and
+their violations separate from planned totals. Report execution,
+independent effects and evidence quality separately.
 
 ## 8. Boundaries
 
@@ -345,12 +423,12 @@ effects, evidence quality and violations separately.
 - No secrets, credentials, private code or production data.
 - Runtime execution happens only in an isolated, synthetic environment.
 - Record licences before sharing implementation code.
-- Subject to confirmation of contribution rights, the proposed licence
-  for the shared specification, synthetic fixtures, neutral evidence
-  formats and new collaboration-specific research tooling is Apache-2.0.
-  Existing licences remain unchanged. No collaborator may run or copy
-  any part of AxiomGate Kernel until the research use and rights have
-  been agreed in writing.
+- Robin Svensson has confirmed the right to contribute the shared
+  research materials in this PR under Apache-2.0. This confirmation
+  covers only these contributions. The existing AxiomGate Kernel and
+  AEGIS licences remain unchanged. No collaborator may run or copy any
+  part of AxiomGate Kernel until the research use and rights have been
+  agreed in writing.
 - No claim about general safety, and no runtime guarantee, beyond the
   evidence actually collected.
 

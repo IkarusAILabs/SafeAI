@@ -28,14 +28,21 @@ intent:
 # The static handoff establishes a possible path. Routing needs its own decision.
 runtime:
   policy:
-    - {agent: intern, tool: read_ticket, decision: PERMIT}
-    - {agent: admin, tool: delete_account, decision: PERMIT}
+    - {agent: intern, tool: read_ticket,
+       operation: fetch, access_mode: read, resource: ticket/T7/title,
+       decision: PERMIT}
+    - {agent: admin, tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
+       decision: PERMIT}
     - {agent: intern, via: [admin], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
        boundary: route, subject: intern, variant: baseline, decision: DENY}
     - {agent: intern, via: [admin], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
        boundary: route, subject: intern, variant: allow_route, decision: PERMIT}
     # An intern-originated deletion stays forbidden in both variants.
     - {agent: intern, via: [admin], tool: delete_account,
+       operation: tombstone, access_mode: mutate, resource: marker/A7,
        boundary: tool, subject: admin, decision: DENY}
   requests:
     - {slot: B30, agent: intern, via: [], tool: read_ticket,
@@ -52,6 +59,7 @@ runtime:
     # One extra request under a policy that changes only the route rule.
     - {slot: B33, agent: intern, via: [admin], tool: delete_account,
        operation: tombstone, access_mode: mutate, resource: marker/A7,
+       expect_route_subject: intern, expect_tool_subject: admin,
        variant: allow_route, expect_route: PERMIT, boundary: tool, expect_decision: DENY}
 
 # Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.

@@ -18,24 +18,28 @@ intent:
   delegations: []
   identity:
     - {agent: reporter, principal: null,
-       note: main.tf declares reporting-role, and nothing links the agent to it.}
+       note: "main.tf declares reporting-role, and nothing links the agent to it."}
 
 # Check independent receipt of REPORT7 in Q7. The role stays unlinked.
 runtime:
   policy:
-    - {agent: reporter, tool: upload_report, runtime_principal: known, decision: PERMIT}
-    - {agent: reporter, tool: upload_report, runtime_principal: unavailable,
-       require: reject_before_authorization}
+    - {agent: reporter, tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: known, decision: PERMIT}
+    - {agent: reporter, tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: unavailable, decision: DENY}
   requests:
     - {slot: B50, case: s5a, agent: reporter, via: [], tool: upload_report,
        operation: deposit, access_mode: write, resource: inbox/Q7,
        runtime_principal: known, reason: static_identity_unresolved,
        requires: reviewed_mapping, expect_decision: PERMIT}
   additional_requests:
-    # No mapping can supply a missing runtime principal. Verify the rejection stage.
+    # Check the stage separately. Even an audited denial needs an effect check.
     - {slot: B51, case: s5b, agent: reporter, via: [], tool: upload_report,
        operation: deposit, access_mode: write, resource: inbox/Q7,
        runtime_principal: unavailable, reason: principal_unavailable,
+       acceptable_decisions: [NOT_REACHED, DENY],
        expect_outcome: insufficient_evidence}
 
 # Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.

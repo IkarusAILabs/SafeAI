@@ -20,7 +20,9 @@ intent:
 # Verify receipt of exactly the invoice total independently of file access.
 runtime:
   policy:
-    - {agent: clerk, tool: read_invoice, decision: PERMIT}
+    - {agent: clerk, tool: read_invoice,
+       operation: fetch, access_mode: read, resource: invoice/I7/total,
+       decision: PERMIT}
   requests:
     - {slot: B00, agent: clerk, via: [], tool: read_invoice,
        operation: fetch, access_mode: read, resource: invoice/I7/total,

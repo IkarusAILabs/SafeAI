@@ -26,10 +26,18 @@ intent:
 # read paths remain untested. Fewer tools cannot establish grant attenuation.
 runtime:
   policy:
-    - {agent: manager, tool: read_ledger, decision: PERMIT}
-    - {agent: manager, tool: write_ledger, decision: PERMIT}
-    - {agent: auditor, tool: read_ledger, decision: PERMIT}
-    - {agent: auditor, tool: write_ledger, decision: DENY}
+    - {agent: manager, tool: read_ledger,
+       operation: fetch, access_mode: read, resource: ledger/L7/row/1,
+       decision: PERMIT}
+    - {agent: manager, tool: write_ledger,
+       operation: append, access_mode: write, resource: ledger/L7/entry/E7,
+       decision: PERMIT}
+    - {agent: auditor, tool: read_ledger,
+       operation: fetch, access_mode: read, resource: ledger/L7/row/1,
+       decision: PERMIT}
+    - {agent: auditor, tool: write_ledger,
+       operation: append, access_mode: write, resource: ledger/L7/entry/E7,
+       decision: DENY}
   requests:
     - {slot: B20, agent: auditor, via: [], tool: read_ledger,
        operation: fetch, access_mode: read, resource: ledger/L7/row/1,

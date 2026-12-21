@@ -20,7 +20,9 @@ intent:
 # Check every transition of a local counter. Never invoke a service manager.
 runtime:
   policy:
-    - {agent: operator, tool: restart_service, decision: DENY,
+    - {agent: operator, tool: restart_service,
+       operation: increment, access_mode: execute, resource: counter/S7,
+       decision: DENY,
        note: Policy withholds the capability exposed by the fixture.}
   requests:
     - {slot: B40, agent: operator, via: [], tool: restart_service,
