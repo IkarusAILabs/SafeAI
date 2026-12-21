@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Removing or renaming a field bumps the major version.
   The KYA manifest and its digest are unchanged.
 
+### Changed
+
+- Python 3.14 is tested in CI and listed as supported (#397).
+
 ### Fixed
 
 - **`census.py agreement` dropped answers silently** (research tooling,
