@@ -42,7 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `safeai.analysis.capabilities`, so `ChatOpenAI`, `AzureChatOpenAI`,
   `openai` calls, and `urllib.request.urlopen` are no longer reported as
   `filesystem_access`, while `open(...)`, `io.open(...)`, `pathlib`,
-  `os.remove`, and `os.write` still are.
+  `os.remove`, and `os.write` still are. Two authority-benchmark cases
+  expected the false positive and were revised with the owner's
+  acceptance; see `docs/benchmarks/authority/VALIDATION_REPORT.md`.
 
 ## [2.18.0] - 2026-12-07
 

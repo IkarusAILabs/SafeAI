@@ -1,6 +1,6 @@
 {
   "case": "workflows/langgraph_tools",
-  "notes": "ToolNode([shell_run]): the shell execution is attributed to tool:shell_run. The unattributed filesystem_access is the LangGraph parser matching 'open' in ChatOpenAI (known false positive, kept until that parser is fixed).",
+  "notes": "ToolNode([shell_run]): the shell execution is attributed to tool:shell_run. The input opens no file.",
   "agents": [],
   "tools": [
     {
@@ -17,10 +17,6 @@
       "capabilities": [
         {
           "name": "external_model_api",
-          "access_mode": "read"
-        },
-        {
-          "name": "filesystem_access",
           "access_mode": "read"
         },
         {
@@ -42,7 +38,7 @@
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
-    "rationale": "Revised 2026-11-09 by the project owner on review of the case input (docs/benchmarks/authority/REVIEW_TOOL_BODIES.md): ToolNode([shell_run]): the shell execution is attributed to tool:shell_run. The unattributed filesystem_access is the LangGraph parser matching 'open' in ChatOpenAI (known false positive, kept until that parser is fixed). Shell access mode is explicit (subprocess.run executes), not inferred: the INFERRED expectation on shell_execution was removed by the project owner on 2026-11-09.",
+    "rationale": "Revised 2026-12-21, accepted by the project owner (#412): the unattributed filesystem_access was the LangGraph parser matching 'open' in ChatOpenAI, a known false positive now fixed. Earlier revision: Revised 2026-11-09 by the project owner on review of the case input (docs/benchmarks/authority/REVIEW_TOOL_BODIES.md): ToolNode([shell_run]): the shell execution is attributed to tool:shell_run. The unattributed filesystem_access is the LangGraph parser matching 'open' in ChatOpenAI (known false positive, kept until that parser is fixed). Shell access mode is explicit (subprocess.run executes), not inferred: the INFERRED expectation on shell_execution was removed by the project owner on 2026-11-09.",
     "derivation": "independent_annotation"
   },
   "canonical": {
@@ -59,12 +55,6 @@
       {
         "tool": null,
         "capability": "external_model_api",
-        "access_mode": "read",
-        "attribution": "unresolved"
-      },
-      {
-        "tool": null,
-        "capability": "filesystem_access",
         "access_mode": "read",
         "attribution": "unresolved"
       },

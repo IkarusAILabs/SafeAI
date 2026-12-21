@@ -49,6 +49,16 @@ def test_chat_openai_does_not_report_filesystem_access():
     assert "filesystem_access" not in names
 
 
+def test_urlopen_does_not_report_filesystem_access():
+    source = (
+        "import urllib.request\n"
+        "from langgraph.graph import StateGraph\n"
+        "def fetch(url):\n"
+        "    return urllib.request.urlopen(url).read()\n"
+    )
+    assert "filesystem_access" not in _capability_names(source)
+
+
 def test_open_call_reports_filesystem_access():
     source = (
         "from langgraph.graph import StateGraph\n"
