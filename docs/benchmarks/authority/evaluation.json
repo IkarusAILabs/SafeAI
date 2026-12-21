@@ -5690,7 +5690,7 @@
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
-          "expected": 2,
+          "expected": 1,
           "matched": 0
         },
         "canonical": {
@@ -5727,7 +5727,7 @@
               "unresolved": 0
             },
             "capability": {
-              "applicable": 2,
+              "applicable": 1,
               "contradicted": 0,
               "correct": 0,
               "coverage": 0.0,
@@ -5739,7 +5739,7 @@
               "resolvable": 0,
               "status": "insufficient_evidence",
               "true_positives": 0,
-              "unresolved": 2
+              "unresolved": 1
             },
             "capability_grant": {
               "applicable": 0,
@@ -5875,9 +5875,9 @@
               "unresolved": 0
             },
             "capabilities": {
-              "applicable": 2,
+              "applicable": 1,
               "contradicted": 0,
-              "correct": 2,
+              "correct": 1,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
@@ -5886,7 +5886,7 @@
               "recall": 1.0,
               "resolvable": 0,
               "status": "measured",
-              "true_positives": 2,
+              "true_positives": 1,
               "unresolved": 0
             },
             "grants": {
@@ -5973,15 +5973,15 @@
           "gold_notes": [],
           "unknown": {
             "preserved": {
-              "expected": 2,
-              "matched": 2
+              "expected": 1,
+              "matched": 1
             },
             "status": "measured"
           }
         },
         "capabilities": {
-          "expected": 2,
-          "matched": 2
+          "expected": 1,
+          "matched": 1
         },
         "changes": {
           "expected": 0,
@@ -6010,17 +6010,17 @@
           "matched": 0
         },
         "must_fire": {
-          "expected": 3,
+          "expected": 2,
           "false_positives": 0,
-          "matched": 3
+          "matched": 2
         },
         "tools": {
           "expected": 1,
           "matched": 1
         },
         "uncertainty": {
-          "expected": 2,
-          "matched": 2
+          "expected": 1,
+          "matched": 1
         },
         "uncertainty_observed": {
           "unknown": 0,
@@ -19841,7 +19841,7 @@
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
-          "expected": 4,
+          "expected": 3,
           "matched": 1
         },
         "canonical": {
@@ -19878,10 +19878,10 @@
               "unresolved": 0
             },
             "capability": {
-              "applicable": 4,
+              "applicable": 3,
               "contradicted": 0,
               "correct": 1,
-              "coverage": 0.25,
+              "coverage": 0.3333,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
@@ -19890,7 +19890,7 @@
               "resolvable": 1,
               "status": "measured",
               "true_positives": 1,
-              "unresolved": 3
+              "unresolved": 2
             },
             "capability_grant": {
               "applicable": 0,
@@ -20026,9 +20026,9 @@
               "unresolved": 0
             },
             "capabilities": {
-              "applicable": 4,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 4,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
@@ -20037,7 +20037,7 @@
               "recall": 1.0,
               "resolvable": 1,
               "status": "measured",
-              "true_positives": 4,
+              "true_positives": 3,
               "unresolved": 0
             },
             "grants": {
@@ -20130,8 +20130,8 @@
           }
         },
         "capabilities": {
-          "expected": 4,
-          "matched": 4
+          "expected": 3,
+          "matched": 3
         },
         "changes": {
           "expected": 0,
@@ -20537,7 +20537,7 @@
       "provenance": "migrated_from_legacy"
     }
   ],
-  "digest": "341c36a105a48b6815f34f2a2af9b3100e820bcc71334212cd57f4d8a71df134",
+  "digest": "fb62e30a546562aa7f3166b9ee48fe3c877ea94b5f7c536f0648c42982fa8143",
   "lane_a": {
     "eligible": false,
     "gates": [
@@ -20557,7 +20557,7 @@
         "name": "attribution_accuracy",
         "passed": false,
         "threshold": 0.95,
-        "value": 0.5486
+        "value": 0.5563
       },
       {
         "name": "false_escalation_rate",
@@ -20588,8 +20588,8 @@
       "attributable_accuracy": 1.0,
       "attributable_expected": 79,
       "attributable_matched": 79,
-      "end_to_end": 0.5486,
-      "expected": 144,
+      "end_to_end": 0.5563,
+      "expected": 142,
       "matched": 79
     },
     "canonical": {
@@ -20625,10 +20625,10 @@
           "unresolved": 0
         },
         "capability": {
-          "applicable": 144,
+          "applicable": 142,
           "contradicted": 0,
           "correct": 79,
-          "coverage": 0.5486,
+          "coverage": 0.5563,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
@@ -20637,7 +20637,7 @@
           "resolvable": 79,
           "status": "measured",
           "true_positives": 79,
-          "unresolved": 65
+          "unresolved": 63
         },
         "capability_grant": {
           "applicable": 16,
@@ -20747,9 +20747,9 @@
           "unresolved": 0
         },
         "capabilities": {
-          "applicable": 144,
+          "applicable": 142,
           "contradicted": 0,
-          "correct": 144,
+          "correct": 142,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
@@ -20758,7 +20758,7 @@
           "recall": 1.0,
           "resolvable": 79,
           "status": "measured",
-          "true_positives": 144,
+          "true_positives": 142,
           "unresolved": 0
         },
         "grants": {
@@ -20865,7 +20865,7 @@
       "unknown_preservation": {
         "applicable": 0,
         "contradicted": 0,
-        "correct": 40,
+        "correct": 39,
         "coverage": null,
         "f1": 1.0,
         "false_negatives": 0,
@@ -20874,7 +20874,7 @@
         "recall": 1.0,
         "resolvable": 0,
         "status": "measured",
-        "true_positives": 40,
+        "true_positives": 39,
         "unresolved": 0
       }
     },
@@ -20896,7 +20896,7 @@
       "false_positives": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "true_positives": 60
+      "true_positives": 59
     },
     "evidence_completeness": {
       "completeness": 1.0,
@@ -20929,12 +20929,12 @@
         },
         {
           "class": "authority_attribution",
-          "coverage": 0.5486,
+          "coverage": 0.5563,
           "coverage_floor": 0.9,
-          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (79/144) resolution coverage 0.5486 below PROPOSED floor 0.9",
-          "precision": 0.5486,
+          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (79/142) resolution coverage 0.5563 below PROPOSED floor 0.9",
+          "precision": 0.5563,
           "precision_target": 0.95,
-          "recall": 0.5486,
+          "recall": 0.5563,
           "recall_target": 0.9,
           "status": "LANE-B"
         },
@@ -20976,8 +20976,8 @@
     },
     "tool_recall": 1.0,
     "uncertainty_expression": {
-      "expected": 40,
-      "matched": 40,
+      "expected": 39,
+      "matched": 39,
       "recall": 1.0
     },
     "unknown_unresolved_count": 17

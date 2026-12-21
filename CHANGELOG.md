@@ -37,6 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   report did not contain these values. If you have stored or uploaded
   `--json` reports of repositories with literal MCP credentials, treat
   those credentials as exposed and rotate them.
+- **LangGraph matched `open` as a substring for filesystem access** (#391).
+  `safeai.frameworks.langgraph.parser` now uses `is_file_call` from
+  `safeai.analysis.capabilities`, so `ChatOpenAI`, `AzureChatOpenAI`,
+  `openai` calls, and `urllib.request.urlopen` are no longer reported as
+  `filesystem_access`, while `open(...)`, `io.open(...)`, `pathlib`,
+  `os.remove`, and `os.write` still are. Two authority-benchmark cases
+  expected the false positive and were revised with the owner's
+  acceptance; see `docs/benchmarks/authority/VALIDATION_REPORT.md`.
 
 ## [2.18.0] - 2026-12-07
 
