@@ -96,6 +96,11 @@ pull request change in what an agent may do, and who approved it?*
 4. **EE1 organisation inventory and baselines** may start as a beta
    with design partners alongside C (see the amended P8 below). Lane-A
    graduation still requires published measurements (ADR-0008).
+   *Amended 2026-12-20:* the inventory reports agents that are detected
+   but not declared in `agent_governance` as their own count, apart from
+   declared agents. Finding unsanctioned agents is the first step
+   governance guidance now asks for, and auditors need it as a
+   completeness control (see *External governance signals* below).
 
 **New work items.**
 
@@ -104,7 +109,8 @@ pull request change in what an agent may do, and who approved it?*
 | D-1 | **One-click PR delivery.** A GitHub App that posts the existing authority-change PR comment and uploads SARIF, as an alternative to the Action YAML. Same scanner, same offline scan path; the App only transports results. | 6 | PLANNED |
 | D-2 | **`insufficient-evidence` policy outcome.** An explicit outcome when a required input or check could not be established, alongside `pass \| warn \| review-required \| block \| accepted-exception` (`safeai/kya/contract.py: POLICY_OUTCOMES`). Additive manifest change; makes the fail-closed gates (G-1) visible as a decision rather than an error. | 3, 6 | PLANNED (#380). OpenPulse's counterpart shipped in OpenPulse v0.23.0 (`PASS` / `VIOLATION` / `INSUFFICIENT_EVIDENCE`, `docs/INSUFFICIENT_EVIDENCE.md` there); SafeAI's outcome stays its own, under the same name |
 | D-3 | **Agent-to-dependency attribution interface.** Export, per pull request, the dependency routes an agent holds (`dependency` dimension, shipped in v2.9) and the manifests and lockfiles it changed, in a form OpenPulse can consume for its trust and upstream-change evidence. SafeAI states *that* an agent could and did change dependencies; judging the package stays OpenPulse's plane. Interface approved 2026-12-07 (OpenPulse decision 22): two versioned JSON documents per pull request, `safeai.agent-dependency-routes` and `openpulse.dependency-change-evidence`, v0.1, exchanged as files. Step 1 done: the schemas are adopted as a pinned copy of OpenPulse's (`schemas/agent-interface/v0.1/`), with a cross-check test against `safeai/analysis/package_managers.py` (`tests/test_agent_interface_schemas.py`). Step 2 done: `safeai manifest agent-routes` writes the routes document from a verified manifest and the pull request's `git` diff (`safeai/kya/agent_routes.py`, `docs/exports/agent-dependency-routes.md`). Step 3: the Action's `agent-routes` input and `agent-routes-path` output. | 5, 7 | IN PROGRESS. SafeAI: schemas, the `manifest agent-routes` exporter and the Action wiring, released in v2.18.0 (2026-12-07). OpenPulse: its consumer is released (OpenPulse v0.24.0, 2026-12-07: the strict reader for this document, the change-evidence document, `attest --agent-routes` / `--change-evidence` and the Action inputs), experimental 0.1. First end-to-end run 2026-12-07: this exporter's real output for a real dependency change (`actions/checkout` pull request 2462; the agent configuration was added for the run) was accepted by OpenPulse's strict reader. The lockfile came out as `match` with the agent attributed, and a document whose files no longer matched the checkout was refused. OpenPulse keeps the recorded documents (its `data/fixtures/agent-interface-e2e/`). That run was local. Wiring the Action exposed a CI pitfall: `actions/checkout` defaults to the merge commit, and OpenPulse refuses that head; the Action now stops with an explanation. Released in v2.18.0. In real CI, 2026-12-07: both Actions ran together on a real pull request (a private test repository with the same npm change, the workflow from `docs/exports/agent-dependency-routes.md`). The routes document was accepted, both documents name the same head commit, the lockfile is `match`, and the agent is attributed. Not yet done: a pull request made by a real coding agent rather than an added configuration. The combined decision stays RESEARCH ITEM |
-| D-4 | **Agent Change Manifest.** A shared evidence record per agent-made change that references the SafeAI manifest and the OpenPulse evidence contract by digest: agent identity and baseline, tools and MCP integrations, repository/commit/PR, authority changes, dependency changes with trust evidence, infrastructure permission changes, policy decision and approval. Unknown fields stay `unknown`. | 4, 7 | RESEARCH ITEM |
+| D-4 | **Agent Change Manifest.** A shared evidence record per agent-made change that references the SafeAI manifest and the OpenPulse evidence contract by digest: agent identity and baseline, tools and MCP integrations, repository/commit/PR, authority changes, dependency changes with trust evidence, infrastructure permission changes, policy decision and approval. Unknown fields stay `unknown`. *Amended 2026-12-20:* cross-check the fields against the agent-catalogue metadata governance platforms and runtime agent supervisors ingest (identity, capabilities, APIs, authentication), so the record can feed them; fields static evidence cannot fill stay `unknown`. | 4, 7 | RESEARCH ITEM |
+| D-5 | **Declared action level and level mismatch.** An optional, declared-only action level per agent in `agent_governance` (never inferred), and a *detected minimum level* computed from evidence SafeAI already holds: read-only capabilities only (observe or advise; static analysis cannot tell them apart); `write`, `mutate` or `execute` with a detected approval control (act with approval); the same without one (act autonomously). Reports a *level mismatch* when an agent holds authority above its declared level, and a *level increase* in ChangeGuard when a pull request raises an agent's detected level. Lets policy apply stricter gates to higher levels (governance alignment report, C3). Named `action_level` to keep it apart from the existing `autonomy` dimension and `ESC_AUTONOMY_INCREASED`, which mean unbounded agent loops. | 2, 3, 6 | PLANNED. Lane B (review-only) until C-5 publishes the human-check agreement for `approval_missing`, because the split between the two acting levels rests on approval detection, which matches keywords today; benchmark cases precede any gating |
 
 **Deferred until a design partner asks** (not removed): new collectors
 and exports beyond those shipped (further IaC formats, further standards
@@ -328,6 +334,12 @@ verification, signatures.*
   extensible; unknown stays unknown; never fabricate. See
   `docs/research/RESEARCH_ALIGNMENT.md`.
 
+- **PLANNED (2026-12-20):** an integration guide showing how the KYA
+  manifest and the OCSF, SSF and SARIF exports carry inventory,
+  authority-change and approval evidence into an AI governance platform
+  or SIEM. SafeAI supplies evidence to those systems; it does not become
+  one (see *External governance signals*).
+
 ## Layer 5 — Authority Context
 
 *Dependency inventory, IaC, repository grants, component relationships.*
@@ -431,6 +443,43 @@ accountable human decisions.*
 
 ---
 
+## External governance signals (reviewed 2026-12-20)
+
+Analyst guidance published in 2026 was reviewed for what it implies for
+SafeAI's scope. Only public sources are relied on; paywalled reports are
+described as categories, never quoted. Nothing here is a conformance or
+endorsement claim.
+
+- **Governance proportional to how far an agent can act.** Gartner, *Applying Uniform Governance Across AI Agents Will Lead to Enterprise AI Agent Failure*, press release, 26 May 2026 (https://www.gartner.com/en/newsroom/press-releases/2026-05-26-gartner-says-applying-uniform-governance-across-ai-agents-will-lead-to-enterprise-ai-agent-failure) names the
+  root cause of agent failure as not distinguishing an agent's ability
+  to act from the scope of access it is granted, and recommends four
+  autonomy levels (observe, advise, act with approval, act
+  autonomously). SafeAI's access modes and approval signals already
+  separate most of these; D-5 makes the comparison explicit.
+- **Access control as the attack path.** Gartner, *Gartner Forecasts the
+  Market for Securing AI Will Reach $4.8 Billion in 2027*, press release,
+  26 August 2026, expects more than half of successful attacks on AI
+  agents to exploit access-control weaknesses and prompt injection by
+  2029. This supports the authority focus; it is context, not a SafeAI
+  measurement.
+- **Finding unsanctioned agents first.** Gartner, *Gartner Identifies the
+  Top Cybersecurity Trends for 2026*, press release, 5 February 2026
+  (trends 1 and 4: sanctioned and unsanctioned agents; identity and
+  policy-driven authorization for machine actors). Reflected in the EE1
+  amendment; identity is already covered by S1 to S3.
+- **Platforms and runtime supervision are separate layers.** Gartner's
+  2026 Magic Quadrant for AI Governance Platforms and Market Guide for
+  Guardian Agents describe central policy platforms and runtime agent
+  supervision. SafeAI stays design-time and offline: it is the authority
+  evidence those layers consume, through its exports and the planned
+  integration guide (Layer 4), not a competitor to them.
+
+**Not adopted:** runtime enforcement or guardian features; governance
+platform features (risk workflows, AI value tracking, policy-authoring
+UI); analyst market figures in README or site wording. A *proportional
+review* claim (only authority-changing pull requests need review) waits
+for the C-2 labels and an entry in `claims.yml`.
+
 ## External framework alignment — Blueprint Alliance reference architecture
 
 The [Blueprint Alliance](https://blueprintalliance.ai/) (announced
@@ -465,7 +514,7 @@ never imply membership, endorsement or certification.
 | P4 · Access Recovery — re-attestation "against a known-good baseline", audit trail closure | `manifest verify` + baseline diff + evidence chain | SHIPPED AND VERIFIED (static evidence only) |
 | P4 · Response / kill switch | — | OUT OF SCOPE |
 | §3.5 Execution context & risk signals (SSF/CAEP) · telemetry (OCSF) | SARIF / JSON / manifest exports; file-only OCSF 1.9.0 and SSF SET payload exports (v2.13) | IMPLEMENTED — validated against the published OCSF schemas; SSF event type is SafeAI's own (no CAEP type fits) |
-| §4.2 Risk tiering inputs — read-only vs transactional, autonomy, blast radius | Access modes, `autonomy` / `destinations` / `data_scope` authority dimensions | SHIPPED AND VERIFIED as *inputs*; SafeAI emits no tier or score |
+| §4.2 Risk tiering inputs — read-only vs transactional, autonomy, blast radius | Access modes, `autonomy` / `destinations` / `data_scope` authority dimensions | SHIPPED AND VERIFIED as *inputs*; SafeAI emits no tier or score. PLANNED: D-5 compares a declared action level with the detected minimum level |
 | §4.4 Audit-ready evidence packages, tamper-evident provenance | Evidence chain, signed release, deterministic manifest digests | SHIPPED AND VERIFIED |
 
 Dependency CVEs and execution-environment drift in the Blueprint's
@@ -846,8 +895,8 @@ review on `main`) in `docs/releases/IMPLEMENTATION_PLAN_V2_8_TO_V2_13.md`.
   partner that needs it. EE2 and EE4 sequencing is unchanged.
 - **D — 2027 delivery and attribution (added 2026-12-06):** one-click
   PR delivery, `insufficient-evidence` outcome, agent-to-dependency
-  attribution interface, Agent Change Manifest (D-1 to D-4 in
-  *2027 direction*).
+  attribution interface, Agent Change Manifest, declared action level
+  (D-1 to D-5 in *2027 direction*; D-5 added 2026-12-20).
 
 ---
 
