@@ -38,9 +38,9 @@ A policy is a set of rules that your team defines, for example when a tool shoul
 
 ## `accepted-exception`
 
-**What it means:** This outcome in the report contract represents an explicitly accepted risk. An exception documents who accepts a risk, which target it covers and under what scope and time limits.
+**What it means:** This outcome is reserved in the report contract for an explicitly accepted risk. The current policy evaluator does not produce it, so you should not expect to see it as a policy decision today. An exception documents who accepts a risk, which target it covers and under what scope and time limits.
 
-**Why you might see it:** A team may accept a particular policy concern temporarily while it works on a longer-term fix. The current policy evaluator maps its four actions to `pass`, `warn`, `review-required` and `block`. The scan separately reports exception evaluations such as `active`, `expired` and `stale`; an active exception does not automatically turn a `block` into `accepted-exception`.
+**What you will see instead:** A team may accept a particular policy concern temporarily while it works on a longer-term fix. The current policy evaluator maps its four actions to `pass`, `warn`, `review-required` and `block`. The scan separately reports exception evaluations such as `active`, `expired` and `stale`; an active exception does not automatically turn a `block` into `accepted-exception`.
 
 **What to do next:** Check the risk owner, target, scope, approval and expiry in the exception record. Follow your team's review process, and remember that independent checks can still fail.
 
@@ -52,7 +52,7 @@ A policy is a set of rules that your team defines, for example when a tool shoul
 | `warn` | No, from this decision alone | Developer or policy owner |
 | `review-required` | No, from this decision alone | Designated reviewer |
 | `block` | Yes, the scan exits with code 1 unless an operational error takes precedence | Developer and policy owner |
-| `accepted-exception` | No automatic failure from the outcome alone; other checks still apply | Risk owner and reviewer |
+| `accepted-exception` | Not currently produced; an exception record does not change the decision | Risk owner and reviewer |
 
 A CI workflow usually relies on the scan's exit code. Findings above the severity threshold or other enabled gates can fail a scan independently of the policy decision. An operational error or an unevaluable required gate can exit with code 2, which takes precedence over code 1. See the [exit codes](../../README.md#exit-codes) for details.
 
