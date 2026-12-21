@@ -354,7 +354,7 @@ to a shared path, or use `--no-registry` for ephemeral scans.
 
 ### Requirements
 
-- Python 3.11, 3.12, or 3.13
+- Python 3.11, 3.12,3.13 or 3.14
 - PyYAML (for YAML configuration parsing)
 
 ### Install from PyPI (recommended)
