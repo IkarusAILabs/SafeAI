@@ -576,6 +576,8 @@ suppressions:
 
 `.safeai/policy.yml` maps static evidence to actions. Deliberately minimal —
 not OPA/Rego. Actions by precedence: `allow < warn < require_review < deny`.
+For what each resulting decision means and what to do next, see
+[Understanding SafeAI's decisions](UNDERSTANDING_DECISIONS.md).
 
 ```yaml
 version: "1"
