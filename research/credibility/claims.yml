@@ -15,7 +15,8 @@
 #   unmeasured    a quality claim no measurement backs yet (`study` names the one that will)
 #   overclaim     no planned measurement can back it; reword or remove
 #   stale         factually out of date
-#   positioning   a comparison or framing; needs C-4 to back it
+#   positioning   a comparison or framing, which needs C-4 to back it; or a stated
+#                 target that claims no measured result (say so in `note`)
 #   limitation    states what SafeAI does not do (kept so it is not dropped)
 # action: what should change, when something should.
 # replaced: earlier wording of the same claim (quote, until, why), kept so
@@ -181,6 +182,15 @@ claims:
     until: '2026-12-19'
     why: read as a detection claim with no measurement; reworded as this entry's action asked
 
+- id: readme-release-badge
+  source: README.md
+  quote: latest-v2.18.0
+  kind: count
+  count: release
+  claimed: 2.18.0
+  status: counted
+  note: Badge link also points to IkarusAILabs/SafeAI (updated in #389).
+
 # --- Package and repository metadata ------------------------------------------
 
 - id: pyproject-description
@@ -188,6 +198,277 @@ claims:
   quote: The lightweight, open-source Static AI Capability & Risk Analyzer for CI/CD pipelines.
   kind: positioning
   status: positioning
+
+- id: pyproject-development-status
+  source: pyproject.toml
+  quote: 'Development Status :: 4 - Beta'
+  kind: limitation
+  status: limitation
+  note: Aligned with README and FRAMEWORK_SUPPORT early-preview status; no framework is rated Supported yet.
+  replaced:
+  - quote: 'Development Status :: 5 - Production/Stable'
+    until: '2026-12-21'
+    why: overclaim; README, FRAMEWORK_SUPPORT.md, and website describe SafeAI as early preview and VALIDATION_REPORT.md rates it NOT LANE-A READY
+
+- id: pyproject-requires-python
+  source: pyproject.toml
+  quote: requires-python = ">=3.11"
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_github_action.py::test_pyproject_requires_python_3_11
+
+- id: pyproject-classifiers-python
+  source: pyproject.toml
+  quote: 'Programming Language :: Python :: 3.11'
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_github_action.py::test_pyproject_python_classifiers_match_ci
+  note: Python 3.11, 3.12, 3.13, and 3.14 are listed in classifiers and matched against the CI matrix.
+
+- id: pyproject-topic-security
+  source: pyproject.toml
+  quote: 'Topic :: Security'
+  kind: positioning
+  status: positioning
+
+# --- action.yml (GitHub Actions Marketplace text) -----------------------------
+
+- id: action-description
+  source: action.yml
+  quote: Scan AI-agent code for capabilities, risks, and policy violations.
+  kind: quality
+  status: unmeasured
+  study: C-2 (miss rate in silent commits), C-3 (recall on incidents)
+  note: GitHub Actions Marketplace displays this description alongside README.md.
+
+- id: action-sarif-output
+  source: action.yml
+  quote: SARIF 2.1.0 output file path, relative to the repository root.
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_github_action.py::test_clean_fixture_success
+    - tests/test_github_action.py::test_risky_fixture_failure_and_sarif_preserved
+
+- id: action-extra-args-no-shell
+  source: action.yml
+  quote: Each value is passed to SafeAI as a literal argv element - never evaluated by a shell.
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_github_action.py::test_action_no_shell_expansion_of_inputs
+    - tests/test_github_action.py::test_driver_build_scan_argv_no_shell
+    - tests/test_github_action.py::test_no_unsafe_shell_in_driver
+
+- id: action-pr-comment-network
+  source: action.yml
+  quote: 'NETWORK: the one explicitly enabled integration that makes a GitHub API request (announced on stderr).'
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_pr_comment.py::test_post_pr_comment_announces_integration_mode
+    - tests/test_scan_offline_runtime.py
+
+- id: action-requires-python
+  source: action.yml
+  quote: SafeAI requires Python 3.11+
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_github_action.py::test_pyproject_requires_python_3_11
+
+# --- SECURITY.md --------------------------------------------------------------
+
+- id: security-response-targets
+  source: SECURITY.md
+  quote: >-
+    | Phase | Target |
+    |-------|--------|
+    | Acknowledgment | 48 hours |
+    | Triage & severity assessment | 5 business days |
+    | Fix development (critical) | 10 business days |
+    | Fix development (high) | 30 business days |
+    | Fix development (medium/low) | Next scheduled release |
+    | Public disclosure | After fix is released |
+  kind: positioning
+  status: positioning
+  note: Response targets and disclosure policy rather than claims about achieved turnaround; no turnaround figures are published.
+
+- id: security-ownership-targets
+  source: SECURITY.md
+  quote: >-
+    | Area | Owner | Response Target |
+    |------|-------|-----------------|
+    | Core scanner | @ikaruscareer | 5 business days |
+    | Framework adapters | @ikaruscareer | 10 business days |
+    | GitHub Action | @ikaruscareer | 5 business days |
+    | Rule content | Community | Best effort |
+    | Documentation | Community | Best effort |
+  kind: positioning
+  status: positioning
+  note: Ownership and response targets rather than claims about achieved turnaround; no turnaround figures are published.
+
+- id: security-heuristic-fp
+  source: SECURITY.md
+  quote: Heuristic false positives (by design — see LIMITATIONS.md)
+  kind: limitation
+  status: limitation
+
+- id: security-adapter-gaps
+  source: SECURITY.md
+  quote: Framework adapter coverage gaps (use GitHub Issues)
+  kind: limitation
+  status: limitation
+
+- id: security-fp-triage-target
+  source: SECURITY.md
+  quote: 'Target response: 10 business days for triage, fix in next patch release.'
+  kind: positioning
+  status: positioning
+  note: False-positive triage response target; no turnaround figures are published.
+
+- id: security-regression-triage-target
+  source: SECURITY.md
+  quote: 'Target response: 5 business days for triage, fix in next patch release.'
+  kind: positioning
+  status: positioning
+  note: Regression triage response target; no turnaround figures are published.
+
+# --- docs/reference/LIMITATIONS.md --------------------------------------------
+
+- id: limitations-runtime-permissions
+  source: docs/reference/LIMITATIONS.md
+  quote: code that can call a shell is not proof a deployed agent did or will be allowed to.
+  kind: limitation
+  status: limitation
+
+- id: limitations-live-identity
+  source: docs/reference/LIMITATIONS.md
+  quote: SafeAI does not verify which identity an agent assumes in production, nor effective IAM/RBAC permissions.
+  kind: limitation
+  status: limitation
+
+- id: limitations-no-execution
+  source: docs/reference/LIMITATIONS.md
+  quote: no tool calls are executed, no models are invoked, no MCP servers are probed.
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_scan_offline_runtime.py
+    - tests/test_benchmarks.py::test_runner_never_uses_network_or_execution
+
+- id: limitations-data-classification
+  source: docs/reference/LIMITATIONS.md
+  quote: detected flows are pattern-based; SafeAI does not inspect actual data at rest or in transit.
+  kind: limitation
+  status: limitation
+
+- id: limitations-model-behavior
+  source: docs/reference/LIMITATIONS.md
+  quote: hallucination, jailbreak resistance, and output safety are out of scope
+  kind: limitation
+  status: limitation
+
+- id: limitations-deployment-config
+  source: docs/reference/LIMITATIONS.md
+  quote: containers, gateways, and environment overrides are only visible where expressed in scanned source/config.
+  kind: limitation
+  status: limitation
+
+- id: limitations-not-compliance
+  source: docs/reference/LIMITATIONS.md
+  quote: It is not a compliance claim and never means "this application is safe".
+  kind: limitation
+  status: limitation
+
+- id: limitations-dynamic-patterns
+  source: docs/reference/LIMITATIONS.md
+  quote: agents constructed via factories, dynamic imports, decorators, metaprogramming, or custom wrappers may reduce discovery coverage.
+  kind: limitation
+  status: limitation
+
+- id: limitations-framework-maturity
+  source: docs/reference/LIMITATIONS.md
+  quote: Experimental adapters have limited framework-specific analysis compared with Partial adapters such as LangGraph, CrewAI, and LangChain.
+  kind: limitation
+  status: limitation
+  note: Matches the Partial vs Experimental definitions in docs/reference/FRAMEWORK_SUPPORT.md.
+  replaced:
+  - quote: Early-preview adapters have lower detection confidence than LangGraph/CrewAI/LangChain.
+    until: '2026-12-21'
+    why: compared detection confidence with no comparative measurement; reworded to match the Partial vs Experimental scale in FRAMEWORK_SUPPORT.md
+
+- id: limitations-regex-fallback
+  source: docs/reference/LIMITATIONS.md
+  quote: capability findings produced by regex fallback are heuristic and may include false positives
+  kind: limitation
+  status: limitation
+
+- id: limitations-assurance-boundary
+  source: docs/reference/LIMITATIONS.md
+  quote: Every manifest carries an `assurance_boundary` object
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_assurance.py::test_boundary_in_the_manifest
+
+- id: limitations-inferred-cap
+  source: docs/reference/LIMITATIONS.md
+  quote: the rule's severity is capped at `medium` when it fired on an inferred value
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_escalation.py::test_inferred_access_mode_caps_severity_at_medium
+
+- id: limitations-inferred-count
+  source: docs/reference/LIMITATIONS.md
+  quote: '`assurance_boundary.inferred_value_count` reports exactly how many capabilities in that scan were inferred rather than declared'
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_assurance.py::test_inferred_access_modes_are_counted
+
+- id: limitations-pre-14-baseline
+  source: docs/reference/LIMITATIONS.md
+  quote: A baseline predating v1.4 yields combination-only escalations.
+  kind: property
+  status: tested
+  backing:
+    tests:
+    - tests/test_capability_diff_v2.py::test_pre_14_baseline_disables_tool_attribution
+    - tests/test_assurance.py::test_pre_attribution_baseline_is_disclosed
+
+- id: limitations-combo-rule-count
+  source: docs/reference/LIMITATIONS.md
+  quote: the three `ESC_COMBO_*` combination rules
+  kind: count
+  count: combo_escalation_rules
+  claimed: 3
+  status: counted
+
+- id: limitations-confidence-meaning
+  source: docs/reference/LIMITATIONS.md
+  quote: Confidence reflects evidence quality for the detection, not the probability that a risk is real.
+  kind: limitation
+  status: limitation
+
+- id: limitations-not-production-runtime
+  source: docs/reference/LIMITATIONS.md
+  quote: 'It does not answer: "What is this agent doing in production right now?"'
+  kind: limitation
+  status: limitation
 
 - id: github-description
   source: https://github.com/IkarusAILabs/SafeAI

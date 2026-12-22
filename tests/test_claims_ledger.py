@@ -119,3 +119,17 @@ def test_every_fixture_finding_has_a_location_and_remediation():
 def test_the_unattributed_bucket_is_never_an_orphan_tool():
     orphans = [f for _, f in _fixture_findings() if f["rule_id"] == "TOOL_ORPHAN_IMPLEMENTED"]
     assert all("unattributed" not in f["message"] for f in orphans)
+
+
+def test_coverage_check_reports_missing_required_sources():
+    problems = claims.check_coverage({"claims": [{"source": "README.md"}]})
+    assert "SECURITY.md: no claims recorded in ledger" in problems
+    assert "docs/reference/LIMITATIONS.md: no claims recorded in ledger" in problems
+    assert "action.yml: no claims recorded in ledger" in problems
+    assert "pyproject.toml: no claims recorded in ledger" in problems
+    assert all("README.md" not in p for p in problems)
+
+
+def test_combo_escalation_rules_count_matches_code():
+    counts = claims.actual_counts()
+    assert counts["combo_escalation_rules"] == 3

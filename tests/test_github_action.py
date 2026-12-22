@@ -8,8 +8,10 @@ secret redaction, shell-injection resistance, and wheel package data.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 import zipfile
 
 import pytest
@@ -427,6 +429,21 @@ def test_pyproject_requires_python_3_11():
     with open(os.path.join(REPO_ROOT, "pyproject.toml"), encoding="utf-8") as fh:
         text = fh.read()
     assert 'requires-python = ">=3.11"' in text
+
+
+def test_pyproject_python_classifiers_match_ci():
+    with open(os.path.join(REPO_ROOT, "pyproject.toml"), "rb") as fh:
+        pyproject = tomllib.load(fh)
+    prefix = "Programming Language :: Python :: "
+    classifiers = {
+        c.removeprefix(prefix)
+        for c in pyproject["project"]["classifiers"]
+        if c.startswith(prefix) and re.fullmatch(r"3\.\d+", c.removeprefix(prefix))
+    }
+    with open(os.path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as fh:
+        ci = yaml.safe_load(fh)
+    ci_versions = set(ci["jobs"]["test"]["strategy"]["matrix"]["python-version"])
+    assert classifiers == ci_versions
 
 
 def test_wheel_contains_package_data(tmp_path):
