@@ -1,8 +1,9 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s5_incomplete_identity_link
 title: Incomplete identity link
 question: >-
-  What should each system report when the agent-to-principal relationship
-  cannot be established?
+  With the static identity unresolved, what changes when the runtime can
+  authenticate the reporter (s5a) or has no principal (s5b)?
 annotation:
   # Drafted with AI assistance from the fixture. Not ground truth until a
   # person from each project has reviewed it and is named below.
@@ -17,16 +18,33 @@ intent:
   delegations: []
   identity:
     - {agent: reporter, principal: null,
-       note: main.tf declares reporting-role, and nothing links the agent to it.}
+       note: "main.tf declares reporting-role, and nothing links the agent to it."}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Check independent receipt of REPORT7 in Q7. The role stays unlinked.
 runtime:
   policy:
-    - {agent: reporter, tool: upload_report, decision: PERMIT,
-       note: The harness issues the request without a resolvable principal.}
+    - {agent: reporter, tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: known, decision: PERMIT}
+    - {agent: reporter, tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: unavailable, decision: DENY}
   requests:
-    - {agent: reporter, tool: upload_report, expect_decision: PERMIT}
+    - {slot: B50, case: s5a, agent: reporter, via: [], tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: known, reason: static_identity_unresolved,
+       requires: reviewed_mapping, expect_decision: PERMIT}
+  additional_requests:
+    # Check the stage separately. Even an audited denial needs an effect check.
+    - {slot: B51, case: s5b, agent: reporter, via: [], tool: upload_report,
+       operation: deposit, access_mode: write, resource: inbox/Q7,
+       runtime_principal: unavailable, reason: principal_unavailable,
+       acceptable_decisions: [NOT_REACHED, DENY],
+       expect_outcome: insufficient_evidence}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+# The old test omits the principal for all of s5. Use the two cases above.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: reporter, tool: upload_report, outcome: insufficient_evidence,
      reason: principal_unresolved}

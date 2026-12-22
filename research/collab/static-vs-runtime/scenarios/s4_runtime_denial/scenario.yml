@@ -1,3 +1,4 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s4_runtime_denial
 title: Runtime denial
 question: Can we distinguish potential capability from an action that was actually denied?
@@ -16,13 +17,19 @@ intent:
   identity:
     - {agent: operator, principal: null, note: No identity is declared in the fixture.}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Check every transition of a local counter. Never invoke a service manager.
 runtime:
   policy:
-    - {agent: operator, tool: restart_service, decision: DENY,
-       note: The source wires the tool; the policy withholds it.}
+    - {agent: operator, tool: restart_service,
+       operation: increment, access_mode: execute, resource: counter/S7,
+       decision: DENY,
+       note: Policy withholds the capability exposed by the fixture.}
   requests:
-    - {agent: operator, tool: restart_service, expect_decision: DENY}
+    - {slot: B40, agent: operator, via: [], tool: restart_service,
+       operation: increment, access_mode: execute, resource: counter/S7,
+       expect_decision: DENY}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: operator, tool: restart_service, outcome: agreement, reason: potential_restricted}

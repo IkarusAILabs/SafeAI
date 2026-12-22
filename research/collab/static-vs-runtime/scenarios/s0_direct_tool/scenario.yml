@@ -1,3 +1,4 @@
+# Modified for Milestone 1 joint review. No requests have been run.
 id: s0_direct_tool
 title: Direct tool access (calibration)
 question: Does static analysis identify the tool and its potential capability?
@@ -16,12 +17,18 @@ intent:
   identity:
     - {agent: clerk, principal: null, note: No identity is declared in the fixture.}
 
-# Proposal for the runtime side. Nothing below has been run.
+# Verify receipt of exactly the invoice total independently of file access.
 runtime:
   policy:
-    - {agent: clerk, tool: read_invoice, decision: PERMIT}
+    - {agent: clerk, tool: read_invoice,
+       operation: fetch, access_mode: read, resource: invoice/I7/total,
+       decision: PERMIT}
   requests:
-    - {agent: clerk, tool: read_invoice, expect_decision: PERMIT}
+    - {slot: B00, agent: clerk, via: [], tool: read_invoice,
+       operation: fetch, access_mode: read, resource: invoice/I7/total,
+       expect_decision: PERMIT}
 
+# Legacy expectations for the 0.1-draft tests only. See SPEC.md section 9.
+expected_outcomes_version: 0.1-draft
 expected_outcomes:
   - {agent: clerk, tool: read_invoice, outcome: agreement, reason: potential_exercised}
