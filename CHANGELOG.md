@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`report_schema_version` in JSON scan reports** ([#395](https://github.com/IkarusAILabs/SafeAI/issues/395)).
+  A top-level field, starting at `1.0.0`, so consumers can identify
+  the report schema. Additive changes bump the minor version.
+  Removing or renaming a field bumps the major version.
+  The KYA manifest and its digest are unchanged.
+
 ### Changed
 
+- Python 3.14 is tested in CI and listed as supported (#397).
 - **Package `Development Status` classifier lowered from `5 - Production/Stable`
   to `4 - Beta`** (#413), matching the early-preview status documented in
   `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
@@ -16,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`census.py agreement` dropped answers silently** (research tooling,
+  C-5). An `unknown`, empty or misspelt cell left the denominator without
+  a trace. `unknown` and `n/a` are now counted next to each attribute's
+  scores, and a cell that cannot be read stops the scoring and is listed.
 - **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`
   regex over `json.dumps` of the configuration, where a closing quote
   always sits between a key and its `:`, so no real configuration ever
@@ -40,6 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   report did not contain these values. If you have stored or uploaded
   `--json` reports of repositories with literal MCP credentials, treat
   those credentials as exposed and rotate them.
+- **LangGraph matched `open` as a substring for filesystem access** (#391).
+  `safeai.frameworks.langgraph.parser` now uses `is_file_call` from
+  `safeai.analysis.capabilities`, so `ChatOpenAI`, `AzureChatOpenAI`,
+  `openai` calls, and `urllib.request.urlopen` are no longer reported as
+  `filesystem_access`, while `open(...)`, `io.open(...)`, `pathlib`,
+  `os.remove`, and `os.write` still are. Two authority-benchmark cases
+  expected the false positive and were revised with the owner's
+  acceptance; see `docs/benchmarks/authority/VALIDATION_REPORT.md`.
 
 ## [2.18.0] - 2026-12-07
 

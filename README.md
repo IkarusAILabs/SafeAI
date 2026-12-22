@@ -354,7 +354,7 @@ to a shared path, or use `--no-registry` for ephemeral scans.
 
 ### Requirements
 
-- Python 3.11, 3.12, or 3.13
+- Python 3.11, 3.12, 3.13, or 3.14
 - PyYAML (for YAML configuration parsing)
 
 ### Install from PyPI (recommended)
@@ -639,6 +639,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 | Document | Description |
 |----------|-------------|
 | [User Guide](./docs/guides/USER_GUIDE.md) | Installation, scanning, baselines, policies and CI |
+| [Understanding Decisions](./docs/guides/UNDERSTANDING_DECISIONS.md) | What each policy decision means and what to do next |
+| [FAQ](./docs/guides/FAQ.md) | Common questions about scan results, CI and troubleshooting |
 | [Reporting Guide](./docs/guides/REPORTING_GUIDE.md) | How to read each report format and triage findings |
 | [Rules Reference](./docs/reference/RULES_REFERENCE.md) | Every rule, what it detects and its severity |
 | [Framework Support](./docs/reference/FRAMEWORK_SUPPORT.md) | What each framework adapter detects, and its maturity |

@@ -102,7 +102,7 @@ escalation detection LANE-A CANDIDATE; authority attribution, change
 detection LANE-B. Major strengths: rule-level detection
 P/R/F1 1.0, resolvable attribution exact, determinism 1.0, evidence
 1.0, zero contradicted expectations corpus-wide. Major limitations:
-end-to-end exercised authority attribution coverage 0.5486 (79/144),
+end-to-end exercised authority attribution coverage 0.5563 (79/142),
 1 surface-blind material change, agent→tool edges beyond the model.
 
 ## Methodology (what the numbers prove)
@@ -142,39 +142,41 @@ end-to-end exercised authority attribution coverage 0.5486 (79/144),
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`341c36a105a48b6815f34f2a2af9b3100e820bcc71334212cd57f4d8a71df134`
+`fb62e30a546562aa7f3166b9ee48fe3c877ea94b5f7c536f0648c42982fa8143`
 
 Digest (default path with determinism checks, as run in CI):
-`d8e3c02f4cfbac3e442fc27f9a8163d52d3f174c92f07c10be5bbf558f115580`
+`5bae705ab1f5c35339fb058d7298c268a4e2cffd2d6905fbc252516d07a1d13d`
 
 The two differ only because each case's `determinism.checked` flag is
 part of the digested evaluation; the measurements are identical. Both
-were produced after the tool-body attribution change (see the change
-history below) on Windows (Python 3.14); the CI job reruns the second on
+were produced after the LangGraph file-access fix (see the change
+history below) on Linux (Python 3.13); the CI job reruns the second on
 Linux (Python 3.11, 3.12, 3.13).
 
 Discovery (harness-calibration rows; they move only when scanner or
-truth changes): agents 32/32, tools 33/33, capabilities 144/144,
+truth changes): agents 32/32, tools 33/33, capabilities 142/142,
 identities 25/25, grants 18/18, relationships 100/100 resolvable
 (5 explicitly unresolvable agent→tool edges counted separately,
 coverage 0.9524), statements 16/16 (all P/R/F1 1.0, contradicted 0).
 Rule-level detection (rule firing only, not authority discovery):
-P/R/F1 1.0 (60 TP, 0 FP, 0 FN).
+P/R/F1 1.0 (59 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
-tool 33, capability 79 (applicable 144, resolvable 79, unresolved 65,
-resolution coverage 0.5486), agent 32, identity 25, grant 18,
+tool 33, capability 79 (applicable 142, resolvable 79, unresolved 63,
+resolution coverage 0.5563), agent 32, identity 25, grant 18,
 agent→identity 5, capability→grant 16, complete-chain end-to-end 5/5,
 contradicted 0 everywhere. End-to-end exercised authority
-attribution coverage: **0.5486 (79/144)**; attributable-only
-accuracy 1.0 (79/79). 65 capabilities sit in `unknown:unattributed`
+attribution coverage: **0.5563 (79/142)**; attributable-only
+accuracy 1.0 (79/79). 63 capabilities sit in `unknown:unattributed`
 (code-defined tools). The rate moved 0.4222 → 0.464 → 0.4851 purely
 from corpus mix (targeted cases added attributable MCP capabilities
 and unresolved code capabilities). The move to 0.5486 is the first
 from a scanner change (tool-body attribution) and came with thirteen
-human-reviewed truth revisions; see the change history. Per §10:
-resolvable attribution 100%, resolution coverage 54.9%, unresolved
-45.1%, contradicted 0%.
+human-reviewed truth revisions; see the change history. The move to
+0.5563 is not better attribution: the same 79 capabilities are
+attributed, and two false ones left the denominator. Per §10:
+resolvable attribution 100%, resolution coverage 55.6%, unresolved
+44.4%, contradicted 0%.
 
 ChangeGuard (9 baseline pairs, 7 tool-surface entries + identity/grant
 domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
@@ -183,7 +185,7 @@ domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
 missed-material rate 0.0, surface-blind entries 1 (explicit).
 
 Evidence: completeness 1.0 (76/76 refs), unknown preservation recall
-1.0 (40/40: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
+1.0 (39/39: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
 all stay expressed; PARTIAL matches only partially-resolved
 evidence, never a downgrade), determinism 1.0.
 
@@ -196,7 +198,7 @@ fails a case; canonical-vs-legacy contradictions fail loudly.
 Capability detection, identity attribution and escalation detection
 read LANE-A CANDIDATE (coverage 1.0) on corpus evidence; escalation
 detection rests on 5 escalations in SafeAI's own fixtures. Authority
-attribution reads LANE-B (0.5486 < 0.95), change detection LANE-B
+attribution reads LANE-B (0.5563 < 0.95), change detection LANE-B
 (model coverage 0.875 = 7/8), and 17 observed unknown/unresolved items veto overall
 readiness regardless. Lane A stays closed with quantified reasons:
 accuracy without coverage does not graduate.
@@ -205,7 +207,7 @@ accuracy without coverage does not graduate.
 
 1. Code-defined tools are named when the call is in the body of a
    registered tool function. Helpers a tool calls, and calls outside
-   tools, still land in `unknown:unattributed` (65/144 caps).
+   tools, still land in `unknown:unattributed` (63/142 caps).
    Findings still fire.
 2. `agent_uses_tool` edges are beyond the current model (5 gold edges
    `resolvable: false`, relationship coverage 0.9451; excluded from
@@ -298,3 +300,15 @@ accuracy without coverage does not graduate.
   matched. Both digests changed (above). The pending corpus still holds
   44/44; its digest moved from `cc49a1a4…` to `bb58e818…` because of the
   harness change alone.
+- Unreleased (LangGraph file access, #391, #412): the LangGraph parser
+  matched `open` as a substring, so `ChatOpenAI` and
+  `urllib.request.urlopen` counted as file access. Two cases expected
+  that false positive: `workflows/langgraph_tools` (its notes already
+  called it one) and `attribution/workflow_chain`. Neither input opens a
+  file. Both truths were revised, accepted by the project owner on
+  2026-12-21: the unattributed `filesystem_access` is removed, with
+  `CAP_filesystem` and its unlinked uncertainty in `workflow_chain`.
+  Before the revision these two cases, and no others, were mismatched.
+  Coverage moves from 79/144 to 79/142 because of the smaller denominator
+  alone. Digests moved from `341c36a1…` and `d8e3c02f…` to `fb62e30a…`
+  and `5bae705a…`.
