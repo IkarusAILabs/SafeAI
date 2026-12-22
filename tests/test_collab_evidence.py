@@ -1,5 +1,8 @@
 """Static-vs-runtime experiment tooling (research/collab/static-vs-runtime).
 
+Covers the static records and the legacy ``0.1-draft`` pair rules. The
+Milestone 1 rules are covered in ``test_collab_m1.py``.
+
 The runtime observations here are built by the test from each scenario's
 *proposed* requests. They are test inputs for the outcome rules, not
 measurements: no runtime was run.
@@ -79,7 +82,7 @@ def test_static_record_establishes_the_draft_intent(directory):
 def test_expected_outcomes_follow_from_the_proposed_requests(directory):
     scenario = ce.load_scenario(directory)
     identity_case = directory.name == "s5_incomplete_identity_link"
-    result = ce.compare(ce.scan_scenario(directory),
+    result = ce.legacy_compare(ce.scan_scenario(directory),
                         _as_if_runtime(scenario, principal=not identity_case))
     got = {(r["agent"], r["tool"]): (r["outcome"], r["reason"]) for r in result["rows"]}
     want = {(e["agent"], e["tool"]): (e["outcome"], e["reason"])
@@ -121,7 +124,7 @@ OBS = {"request_id": "r", "agent": "a", "tool": "t", "principal": "p", "decision
 ])
 def test_outcome_rules(claim, changes, expected):
     obs = None if changes is None else {**OBS, **changes}
-    assert ce.classify(claim, obs) == expected
+    assert ce.legacy_classify(claim, obs) == expected
 
 
 def test_unresolved_units_stay_in_the_denominator():
@@ -129,7 +132,7 @@ def test_unresolved_units_stay_in_the_denominator():
             {"outcome": "insufficient_evidence", "reason": "not_tested"},
             {"outcome": "insufficient_evidence", "reason": "principal_unresolved"},
             {"outcome": "disagreement", "reason": "permitted_without_static_path"}]
-    summary = ce.summarize(rows)
+    summary = ce.legacy_summarize(rows)
     assert summary["units"] == 4 and summary["resolved"] == 2
     assert summary["agreement_over_resolved"] == "1/2"
     assert summary["agreement_over_all_units"] == "1/4"
@@ -144,21 +147,12 @@ def test_invalid_runtime_records_are_refused():
                             {"request_id": "r1", "agent": "clerk", "tool": "read_invoice",
                              "principal": "p", "decision": "PERMIT"}]}
     with pytest.raises(ce.CollabError) as exc:
-        ce.compare(static, bad)
+        ce.legacy_compare(static, bad)
     assert "decision not in" in str(exc.value) and "duplicate request_id" in str(exc.value)
     other = {**bad, "scenario": "s4_runtime_denial", "observations": []}
     with pytest.raises(ce.CollabError, match="different scenarios"):
-        ce.compare(static, other)
+        ce.legacy_compare(static, other)
 
 
-def test_cli_check_and_compare(tmp_path, capsys):
+def test_cli_check():
     assert ce.main(["check"]) == 0
-    scenario = ce.load_scenario(ce.SCENARIOS / "s3_attempted_escalation")
-    (tmp_path / "s3.json").write_text(json.dumps(_as_if_runtime(scenario)), encoding="utf-8")
-    out = tmp_path / "comparison.json"
-    assert ce.main(["compare", "--runtime", str(tmp_path), "--json", str(out)]) == 0
-    text = capsys.readouterr().out
-    assert "agreement (potential_restricted)" in text
-    assert "Agreement over resolved units: 3/3; over all units: 3/3" in text
-    assert json.loads(out.read_text(encoding="utf-8"))["summary"]["units"] == 3
-    assert ce.main(["compare", "--runtime", str(tmp_path / "missing")]) == 2
