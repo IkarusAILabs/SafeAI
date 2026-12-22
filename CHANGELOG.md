@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Package `Development Status` classifier lowered from `5 - Production/Stable`
+  to `4 - Beta`** (#413), matching the early-preview status documented in
+  `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
+  visible on PyPI.
+
 ### Fixed
 
 - **`MCP_HARDCODED_SECRET` never fired** (#391). It ran a `key: "value"`

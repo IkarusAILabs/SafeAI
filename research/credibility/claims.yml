@@ -225,8 +225,8 @@ claims:
   status: tested
   backing:
     tests:
-    - tests/test_github_action.py::test_pyproject_requires_python_3_11
-  note: Python 3.11, 3.12, and 3.13 are listed in classifiers and tested in CI.
+    - tests/test_github_action.py::test_pyproject_python_classifiers_match_ci
+  note: Python 3.11, 3.12, and 3.13 are listed in classifiers and matched against the CI matrix.
 
 - id: pyproject-topic-security
   source: pyproject.toml
@@ -286,33 +286,34 @@ claims:
 
 # --- SECURITY.md --------------------------------------------------------------
 
-- id: security-response-ack
+- id: security-response-targets
   source: SECURITY.md
-  quote: '| Acknowledgment | 48 hours |'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
+  quote: >-
+    | Phase | Target |
+    |-------|--------|
+    | Acknowledgment | 48 hours |
+    | Triage & severity assessment | 5 business days |
+    | Fix development (critical) | 10 business days |
+    | Fix development (high) | 30 business days |
+    | Fix development (medium/low) | Next scheduled release |
+    | Public disclosure | After fix is released |
+  kind: positioning
+  status: positioning
+  note: Response targets and disclosure policy rather than claims about achieved turnaround; no turnaround figures are published.
 
-- id: security-response-triage
+- id: security-ownership-targets
   source: SECURITY.md
-  quote: '| Triage & severity assessment | 5 business days |'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
-
-- id: security-response-fix-critical
-  source: SECURITY.md
-  quote: '| Fix development (critical) | 10 business days |'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
-
-- id: security-response-fix-high
-  source: SECURITY.md
-  quote: '| Fix development (high) | 30 business days |'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
+  quote: >-
+    | Area | Owner | Response Target |
+    |------|-------|-----------------|
+    | Core scanner | @ikaruscareer | 5 business days |
+    | Framework adapters | @ikaruscareer | 10 business days |
+    | GitHub Action | @ikaruscareer | 5 business days |
+    | Rule content | Community | Best effort |
+    | Documentation | Community | Best effort |
+  kind: positioning
+  status: positioning
+  note: Ownership and response targets rather than claims about achieved turnaround; no turnaround figures are published.
 
 - id: security-heuristic-fp
   source: SECURITY.md
@@ -329,16 +330,16 @@ claims:
 - id: security-fp-triage-target
   source: SECURITY.md
   quote: 'Target response: 10 business days for triage, fix in next patch release.'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
+  kind: positioning
+  status: positioning
+  note: False-positive triage response target; no turnaround figures are published.
 
 - id: security-regression-triage-target
   source: SECURITY.md
   quote: 'Target response: 5 business days for triage, fix in next patch release.'
-  kind: quality
-  status: unmeasured
-  study: none planned (aspirational response target; no turnaround measurement published)
+  kind: positioning
+  status: positioning
+  note: Regression triage response target; no turnaround figures are published.
 
 # --- docs/reference/LIMITATIONS.md --------------------------------------------
 
