@@ -51,7 +51,7 @@ def test_approved_baseline_passes_and_validates(tmp_path, baseline, capsys):
     assert section["state"] == "approved"
     assert section["approval"]["approved_by"] == "lead@example.org"
     assert section["approved_payload_sha256"] == section["baseline_payload_sha256"]
-    schema = json.loads((ROOT / "schemas/safeai-manifest/v1.3.0.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "schemas/safeai-manifest/v1.4.0.json").read_text(encoding="utf-8"))
     assert list(jsonschema.Draft202012Validator(schema).iter_errors(manifest)) == []
 
 

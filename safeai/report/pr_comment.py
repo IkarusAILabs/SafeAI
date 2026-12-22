@@ -475,6 +475,23 @@ def render_pr_comment(report, ci_context=None):
     diff = report.get("capability_diff") or {}
     lines = [MARKER, ""]
 
+    policy = report.get("policy_decision") or {}
+    if policy.get("outcome") == "insufficient-evidence":
+        lines.append("### SafeAI — insufficient evidence to pass gate")
+        lines.append("")
+        code = sanitize_pr_text(policy.get("reason_code") or "")
+        msg = sanitize_pr_text(
+            policy.get("message")
+            or (policy.get("reasons") or ["A required gate input could not be established."])[0]
+        )
+        if code:
+            lines.append(f"**Decision:** `insufficient-evidence` (`{code}`)")
+        else:
+            lines.append("**Decision:** `insufficient-evidence`")
+        lines.append(msg)
+        lines.extend(["", _footer(report)])
+        return "\n".join(lines) + "\n"
+
     if not diff or not diff.get("baseline_available", False):
         lines.extend(_first_scan_summary(report))
         lines.extend(["", _footer(report)])

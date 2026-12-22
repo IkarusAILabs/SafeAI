@@ -92,8 +92,19 @@ def write_sarif(report, path):
 
     # G-2: whether every collected file was read and analysed. A consumer
     # that sees no results can tell "clean" from "not analysed".
+    # D-2: record insufficient-evidence policy decisions on the SARIF run.
+    run_props = {}
     completeness = report.get("analysis_completeness")
     if completeness:
-        sarif["runs"][0]["properties"] = {"analysisCompleteness": completeness}
+        run_props["analysisCompleteness"] = completeness
+    policy = report.get("policy_decision") or {}
+    if policy.get("outcome") == "insufficient-evidence":
+        entry = {"outcome": policy["outcome"]}
+        for key in ("reason_code", "message", "reasons"):
+            if policy.get(key):
+                entry[key] = policy[key]
+        run_props["policyDecision"] = entry
+    if run_props:
+        sarif["runs"][0]["properties"] = run_props
 
     dump_json_atomic(sarif, path)
