@@ -15,7 +15,8 @@
 #   unmeasured    a quality claim no measurement backs yet (`study` names the one that will)
 #   overclaim     no planned measurement can back it; reword or remove
 #   stale         factually out of date
-#   positioning   a comparison or framing; needs C-4 to back it
+#   positioning   a comparison or framing, which needs C-4 to back it; or a stated
+#                 target that claims no measured result (say so in `note`)
 #   limitation    states what SafeAI does not do (kept so it is not dropped)
 # action: what should change, when something should.
 # replaced: earlier wording of the same claim (quote, until, why), kept so
@@ -226,7 +227,7 @@ claims:
   backing:
     tests:
     - tests/test_github_action.py::test_pyproject_python_classifiers_match_ci
-  note: Python 3.11, 3.12, and 3.13 are listed in classifiers and matched against the CI matrix.
+  note: Python 3.11, 3.12, 3.13, and 3.14 are listed in classifiers and matched against the CI matrix.
 
 - id: pyproject-topic-security
   source: pyproject.toml
