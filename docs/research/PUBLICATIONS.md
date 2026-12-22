@@ -54,7 +54,7 @@ that must wait for labelled numbers.
 
 | # | Working title | Form | Rests on | Status |
 |---|---|---|---|---|
-| S-1 | **We put our public claims under CI** | Blog; short experience report | C-8: `claims.yml` (30 claims), `scripts/claims_check.py`, inventory of 2026-11-08 | READY |
+| S-1 | **We put our public claims under CI** | Blog; short experience report | C-8: `claims.yml` (63 claims at 2026-12-22), `scripts/claims_check.py`, inventory of 2026-11-08 | READY |
 | S-2 | **Exit 0 must mean "checked"** | Blog (practitioner) | G-1, G-2, G-3; `tests/test_gate_inputs_fail_closed.py`, `tests/test_analysis_completeness.py`, `verify-release` workflow | READY |
 | S-3 | **Govern authority changes, not findings** | Position paper (workshop) | Agent Authority Model, evidence classes, ChangeGuard; `VALIDATION_REPORT.md` at v2.17.0 | READY, with the current numbers (blind spot 5 corrected 2026-11-30) |
 | S-4 | **From advisories to agent incidents: a screening funnel** | Dataset note | C-3 search of 2026-11-07, `incident_screening.json` | READY for part A; part B BLOCKED: people |
