@@ -540,8 +540,8 @@ def render_scorecard_md(scorecard: dict) -> str:
         f"| Blocking findings | {summary['blocking_findings']} |",
         f"| Generated | {scan['generated_at']} |",
         "",
-        *([f"**A requested gate could not be evaluated.** {_escape_md(refusal['message'])} "
-           "The score covers only what was analysed.", ""] if refusal else []),
+        *([(f"**A requested gate could not be evaluated.** {_escape_md(refusal['message'])} "
+            "The score covers only what was analysed."), ""] if refusal else []),
         "## Category scores",
         "",
         "| Category | Score | Status | Findings |",
