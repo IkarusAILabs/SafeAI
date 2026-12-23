@@ -137,6 +137,78 @@ class TestUnknownPolicy:
         assert policy["authority"] == {"unknown": "require_review"}
 
 
+def _unattributed(change_class, **overrides):
+    report = _report()
+    report["capability_diff"]["unattributed"] = {
+        "tool_key": "unknown:unattributed", "change_class": change_class,
+        "inferred_only": False, "review_only": False, "escalations": [], **overrides}
+    return report
+
+
+class TestUnattributedAuthority:
+    """Authority no tool can be named for is the plainest case of unknown."""
+
+    @pytest.mark.parametrize("change_class", ["MATERIAL_CHANGE", "HIGH_RISK_CHANGE", "UNKNOWN"])
+    def test_deny_blocks_growth(self, change_class):
+        decision = evaluate_policy(_policy_doc("deny"), _unattributed(change_class))
+        assert decision["outcome"] == "block"
+        assert [m["matched"] for m in decision["matches"]] == [
+            [{"tool_key": "unknown:unattributed"}]]
+        assert "outside any named tool" in decision["reasons"][0]
+
+    @pytest.mark.parametrize("change_class", ["NO_CHANGE", "LOW_CHANGE"])
+    def test_existing_or_shrinking_authority_does_not_match(self, change_class):
+        decision = evaluate_policy(_policy_doc("deny"), _unattributed(change_class))
+        assert decision["outcome"] == "warn"
+        assert decision["matches"] == []
+
+    @pytest.mark.parametrize("flag", ["inferred_only", "review_only"])
+    def test_inferred_or_lane_b_change_does_not_match(self, flag):
+        decision = evaluate_policy(
+            _policy_doc("deny"), _unattributed("MATERIAL_CHANGE", **{flag: True}))
+        assert decision["matches"] == []
+
+    def test_review_and_default(self):
+        report = _unattributed("HIGH_RISK_CHANGE")
+        assert evaluate_policy(
+            _policy_doc("require_review"), report)["outcome"] == "review-required"
+        assert evaluate_policy(_policy_doc(), report)["matches"] == []
+
+    def test_named_and_unattributed_share_one_match(self):
+        report = _unattributed("MATERIAL_CHANGE")
+        report["capability_diff"]["tools"] = [{"tool_key": "tool:x", "change_class": "UNKNOWN"}]
+        decision = evaluate_policy(_policy_doc("deny"), report)
+        assert len(decision["matches"]) == 1
+        assert decision["matches"][0]["matched"] == [
+            {"tool_key": "tool:x"}, {"tool_key": "unknown:unattributed"}]
+        assert len(decision["reasons"]) == 2
+        assert "on 1 tool(s)" in decision["reasons"][0]
+
+    def test_shell_added_in_a_helper_is_blocked_end_to_end(self, tmp_path):
+        project = tmp_path / "p"
+        project.mkdir()
+
+        def write(body):
+            (project / "agent.py").write_text(
+                "import subprocess\nfrom langchain.agents import AgentExecutor\n"
+                f"from langchain.tools import tool\n\n\ndef _helper():\n    {body}\n\n\n"
+                "@tool\ndef act(q: str) -> str:\n    \"\"\"Act.\"\"\"\n    _helper()\n"
+                "    return q\n\n\nex = AgentExecutor(agent=None, tools=[act])\n",
+                encoding="utf-8")
+
+        base = tmp_path / "base.json"
+        argv = ["scan", str(project), "--no-registry", "--sarif", str(tmp_path / "r.sarif")]
+        block = ["--baseline", str(base), "--unknown-authority", "block"]
+        write("pass")
+        assert main([*argv, "--json", str(base)]) == 0
+        assert main([*argv, *block]) == 0
+        write("subprocess.run(['ls'])")
+        assert main([*argv, "--baseline", str(base)]) == 0  # the default is unchanged
+        assert main([*argv, *block]) == 1
+        assert main([*argv, "--json", str(base)]) == 0
+        assert main([*argv, *block]) == 0  # already in the baseline
+
+
 class TestUnknownIsDiffDependent:
     """The authority:unknown match needs a capability diff to act on.
 

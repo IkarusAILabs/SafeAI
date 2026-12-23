@@ -435,7 +435,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `--pr-comment-post` | off | Post or update the PR comment on GitHub (needs `GITHUB_TOKEN` and a pull-request CI context). The one option that makes a network request; it announces itself on stderr |
 | `--fail-on-escalation` | — | Fail if a capability escalation at or above `critical`, `high`, or `medium` is detected (requires `--baseline`) |
 | `--fail-on-authority-change` | — | With `--baseline`: fail on tool authority changes at or above `material` or `high-risk` (`material` includes `high-risk`). Inferred-only changes and UNKNOWN never fail this gate |
-| `--unknown-authority` | `pass` | Govern unattributable (UNKNOWN) tool authority when the policy sets no `authority.unknown`: `pass`, `review`, or `block` (`block` requires `--baseline`) |
+| `--unknown-authority` | `pass` | Govern unattributable (UNKNOWN) tool authority, and new or wider authority that belongs to no named tool, when the policy sets no `authority.unknown`: `pass`, `review`, or `block` (`block` requires `--baseline`) |
 | `--allow-diff-blind-baseline` | off | Warn, not exit 2, when a requested authority gate cannot read the baseline (no `tool_surface` or `normalized_capabilities`) |
 | `--scorecard` / `--scorecard-md` | — | Write the SafeAI Security Scorecard as Markdown to this path |
 | `--scorecard-json` | — | Write the SafeAI Security Scorecard as JSON (conforms to `safeai/scorecard-schema.json`) |
