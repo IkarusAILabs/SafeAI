@@ -294,11 +294,12 @@ def test_incident_replay_end_to_end(tmp_path):
     by = {"verified_by": ["ana", "ben"], "verified_on": "2026-11-08"}
     registry.write_text(json.dumps({"search": {"query": "q", "date": "2026-11-07"}, "incidents": [
         {"id": "VIS-1", "advisory": "https://example.org/a", "repository": "https://example.org/r",
-         "vulnerable_ref": head, "introduced_ref": head, "static_visibility": "visible",
+         "vulnerable_ref": head, "introduced_ref": head, "fixed_ref": "f" * 40,
+         "static_visibility": "visible",
          "status": "verified", "expected": {"paths": [".mcp.json"]}, **by},
         {"id": "VIS-2", "advisory": "https://example.org/b", "repository": "https://example.org/r",
-         "vulnerable_ref": head, "static_visibility": "visible", "status": "verified",
-         "expected": {"rules": ["NO_SUCH_RULE"]}, **by},
+         "vulnerable_ref": head, "fixed_ref": "f" * 40, "static_visibility": "visible",
+         "status": "verified", "expected": {"rules": ["NO_SUCH_RULE"]}, **by},
         {"id": "RT-1", "advisory": "https://example.org/c", "repository": "https://example.org/r",
          "vulnerable_ref": head, "static_visibility": "runtime-only", "status": "verified",
          "expected": {"rules": ["NO_SUCH_RULE"]}, **by},
@@ -317,7 +318,45 @@ def test_incident_replay_end_to_end(tmp_path):
     assert data["incidents"][0]["change_hits"][0]["subject"] == "mcp_server:docs"
     assert data["summary"]["recall"] == {"n": 2, "k": 1, "status": "insufficient"}
     assert data["registry"] == {"candidate": 1, "verified": 3, "rejected": 0}
-    assert "insufficient" in (out / "replay.md").read_text(encoding="utf-8")
+    # Both visible incidents cite one fix: one hit and one miss is a missed fix.
+    assert data["summary"]["recall_per_fix"] == {"n": 1, "k": 0, "status": "insufficient"}
+    assert data["summary"]["fixes_partly_detected"] == 1
+    rendered = (out / "replay.md").read_text(encoding="utf-8")
+    assert "insufficient" in rendered
+    assert "Recall per fix commit" in rendered
+
+
+def _scored(incident, fix, outcome="detected", repository="https://github.com/o/r.git"):
+    return {"id": incident, "repository": repository, "fixed_ref": fix, "outcome": outcome}
+
+
+def test_one_fix_cannot_carry_the_per_fix_recall():
+    # 20 advisories detected on one fix, 10 missed on ten others.
+    results = [_scored(f"A{i}", "big") for i in range(20)]
+    results += [_scored(f"B{i}", f"fix{i}", "missed") for i in range(10)]
+    summary = replay.summarise(results)
+    assert (summary["recall"]["k"], summary["recall"]["n"]) == (20, 30)
+    assert (summary["recall_per_fix"]["k"], summary["recall_per_fix"]["n"]) == (1, 11)
+    assert summary["largest_fix"] == 20
+    assert summary["fixes_partly_detected"] == 0
+
+
+def test_fixes_are_grouped_by_repository_and_commit():
+    results = [
+        _scored("A", "abc"),
+        _scored("B", "ABC", repository="https://github.com/O/R"),  # the same fix
+        _scored("C", "abc", repository="https://github.com/o/fork.git"),
+        _scored("D", None), _scored("E", None),  # no fix recorded: each stands alone
+    ]
+    assert replay.summarise(results)["recall_per_fix"]["n"] == 4
+
+
+def test_only_scored_incidents_enter_the_per_fix_recall():
+    results = [_scored("A", "abc"), _scored("B", "abc", "expected-unknown"),
+               _scored("C", "abc", "unscored-flagged"), _scored("D", "def", "error")]
+    per_fix = replay.summarise(results)["recall_per_fix"]
+    assert (per_fix["k"], per_fix["n"]) == (1, 1)
+    assert replay.summarise([])["recall_per_fix"]["n"] == 0
 
 
 # --- C-3 incident search screens (offline) -----------------------------------------------

@@ -281,6 +281,18 @@ interval; `runtime-only` incidents reported apart as expected
 `unknown` (a static scanner flagging them would be a coincidence, not a
 hit); every miss listed with a one-line reason.
 
+Several advisories can cite one fix commit: the 183 candidates cite 139,
+and one fix is cited by 20. Recall is therefore reported twice, side by
+side, each with its own interval and denominator:
+
+- **per advisory**, as above;
+- **per fix commit**: a fix counts as detected only when every verified,
+  `visible` advisory citing it is detected. A fix with some detected and
+  some missed counts as missed, and the number of such fixes is reported.
+
+Neither is published without the other. If the per-fix number has fewer
+than 10 fixes, it is reported as *insufficient*.
+
 **Selection.** Every advisory the recorded search returns, not a
 hand-picked subset. `python scripts/incident_search.py` runs it and
 applies four written screens in order: (1) reviewed `pip` / `npm`
@@ -754,6 +766,7 @@ settle disagreements by recorded discussion (Rule 2).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-23 | C-3 recall is also reported per fix commit, next to the per-advisory recall, decided by the owner before any incident is verified or scored. A fix counts as detected only when every verified, `visible` advisory citing it is detected. The seeded order, the screens, the verification steps, the per-advisory recall and the exit condition (10 verified `visible` incidents) are unchanged. Not changed here: verifiers still have to split `expected.paths` by flaw when one fix covers several, otherwise a reported change for one flaw can credit another (`research/preparation/quality-reports/SAMPLE_QA.md`, Q-3) | 60 of the 183 candidates share a fix commit with another (16 commits; one covers 20). They are not independent, so one piece of code could supply up to 20 hits, and the per-advisory Wilson interval would be too narrow. Requiring every advisory of a fix keeps the added number from flattering the tool |
 | 2026-12-21 | Adjudication without a third person, fixed before any label, check or verification exists. Rule 2 already allowed discussion instead of a third adjudicator; it now says how: complete independent sheets first, kappa from the originals, recorded discussion, *unresolved* units reported, and results also given from the non-author's original answers when SafeAI's author is one of the two. C-4 matching follows the same rule instead of a third adjudicator. For C-5 the owner is expected to be one of the two checkers. The owner does not open the census output before both sheets are in and the disagreements are settled; that two aggregate readings of the first run had been seen internally (entry of 2026-12-06) is stated with the result. No sample, seed, attribute or scoring step changes | No third person is available, and the studies wait on people. An author taking part in the discussion can pull answers towards the tool, so the pre-discussion agreement and the independent person's own answers are published next to the agreed ones |
 | 2026-12-07 | C-4 protocol approved by the owner, D1 to D4 as proposed: Snyk Agent Scan and Cisco MCP Scanner not run (reported with reasons), LLM-backed modes not run, SafeAI at `c9589ee`, up to 30 supplementary labels per tool. `c4_tools.yml` set to `confirmed`. Nothing run yet | Approval before any comparator touches a target fixes the tools, versions and modes independently of their results |
 | 2026-12-07 | C-4 protocol drafted: four tools pinned by file hash in `c4_tools.yml` (`proposed`), eligibility rules for modes, Part A on the 58 reviewed corpus cases, Part B on the 1,299 C-2 commits, decisions D1 to D4 left to the owner. Nothing run | Pre-registration before any comparator touches a target; the eligibility rules come from Rules 2 and 8 rather than from any tool's results |

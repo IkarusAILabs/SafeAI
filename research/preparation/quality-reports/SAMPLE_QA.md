@@ -55,6 +55,10 @@ Consequences for the owner:
 The first point is preparation. The second and third are about scoring
 method and are yours to decide.
 
+*Update 2026-12-23:* the third point is decided. Recall is also reported
+per fix commit (`docs/research/CREDIBILITY_TRACK.md`, *Protocol
+changes*). The second point is still open.
+
 **Q-4. C-3: the packet is mostly catalogue; the code is cut.** The rank-1
 packet has 2,160 lines, about 2,000 of them the rule catalogue, which is
 repeated in every packet. Each file's fix diff is cut at 120 lines
