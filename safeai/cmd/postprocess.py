@@ -214,8 +214,8 @@ class ScanPostProcessor:
         while surfacing the machine-readable ``reason_code`` (and all
         accumulated ``reason_codes`` when multiple gates fail) and one-line
         ``message`` in the manifest and all report formats. The policy-DSL
-        ``action`` field is omitted because ``insufficient-evidence`` is not
-        a policy-file action.
+        ``action`` and its ``lane`` are omitted because they describe the
+        replaced outcome; each entry in ``matches`` keeps its own.
         """
         prior = dict(self.policy_decision or {})
         reason_codes = list(prior.get("reason_codes") or [])
@@ -249,6 +249,7 @@ class ScanPostProcessor:
 
         decision = dict(prior)
         decision.pop("action", None)
+        decision.pop("lane", None)
         decision.update({
             "outcome": "insufficient-evidence",
             "reason_code": primary_code,

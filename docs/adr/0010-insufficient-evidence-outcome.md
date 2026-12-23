@@ -1,6 +1,6 @@
 # ADR-0010 — `insufficient-evidence` policy outcome for fail-closed gates
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 - Context: SafeAI's policy outcomes were `pass | warn | review-required |
   block | accepted-exception` (`safeai/kya/contract.py: POLICY_OUTCOMES`).
@@ -22,8 +22,10 @@
     `safeai manifest validate` fails with `"must be one of pass, warn,
     review-required, block, accepted-exception"`). Per
     `docs/manifest/COMPATIBILITY.md`, changed value domains are
-    classified as a major-version change. This PR provisionally uses
-    `1.4.0` pending maintainer confirmation of the right version number.
+    classified as a major-version change. The project owner
+    confirmed `1.4.0` on 2026-12-23 as a deliberate exception: only a
+    refused scan emits the new value, whereas `2.0.0` would make every
+    1.x reader reject every manifest.
   - Record `insufficient-evidence` in `summary.policy_decision` with
     optional fields: `reason_code` (the primary machine-readable reason,
     such as `baseline-diff-unavailable` or `incomplete-analysis`),
@@ -38,8 +40,9 @@
     Any prior policy `matches` and `reasons` are preserved so an
     already-detected violation (such as a `deny` rule) remains auditable.
     The policy-DSL `action` field (`allow | warn | require_review |
-    deny`) is omitted from `report["policy_decision"]` when the outcome
-    is `insufficient-evidence` so it never contradicts the outcome.
+    deny`) and its `lane` are omitted from `report["policy_decision"]`
+    when the outcome is `insufficient-evidence`, because they describe
+    the replaced outcome. Each entry in `matches` keeps its own.
   - **Multiple failing gates:** when both a diff-blind baseline gate and
     `--strict-analysis` fail in the same scan, `reason_code` keeps the
     first failing gate (`baseline-diff-unavailable`, matching exit-code
@@ -60,10 +63,8 @@
     the decision in stored manifests, SARIF, JSON, and PR comments).
   - Introduce a new exit code (rejected: `2` already means "requested
     control cannot be satisfied" across SafeAI's CLI).
-- Consequences: manifest contract moves provisionally to **`1.4.0`**
-  (`schemas/safeai-manifest/v1.4.0.json`), pending maintainer
-  confirmation because adding a value to the `outcome` enum changes an
-  existing value domain. Older readers (such as SafeAI 2.18) reject
+- Consequences: manifest contract moves to **`1.4.0`**
+  (`schemas/safeai-manifest/v1.4.0.json`). Older readers (such as SafeAI 2.18) reject
   manifests carrying `insufficient-evidence`, though they still see exit
   code `2` in CI. Older manifests (1.0.0–1.3.0) continue to validate
   against the new reader. No existing gate becomes more permissive, and

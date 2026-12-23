@@ -263,6 +263,7 @@ def test_block_precedence_and_action_omitted(tmp_path):
     decision = report["policy_decision"]
     assert decision["outcome"] == "insufficient-evidence"
     assert "action" not in decision
+    assert "lane" not in decision
     assert decision["reason_code"] == "incomplete-analysis"
     assert decision["reason_codes"] == ["incomplete-analysis"]
     assert any("default action 'deny'" in r for r in decision["reasons"])

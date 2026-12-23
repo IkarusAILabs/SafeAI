@@ -11,11 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`insufficient-evidence` policy outcome for fail-closed gates**
   ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380), roadmap D-2).
-  Added `insufficient-evidence` to `POLICY_OUTCOMES` and provisionally
-  bumped the manifest contract to `1.4.0`
-  (`schemas/safeai-manifest/v1.4.0.json`, pending maintainer confirmation
-  because adding an enum value changes an existing value domain and older
-  readers reject manifests carrying it), with optional `reason_code`,
+  Added `insufficient-evidence` to `POLICY_OUTCOMES` and bumped the
+  manifest contract to `1.4.0`
+  (`schemas/safeai-manifest/v1.4.0.json`). **Older readers reject a
+  manifest that carries the new outcome**; only a refused scan produces
+  it, so this is a recorded exception to the version policy
+  (`docs/manifest/COMPATIBILITY.md`). The bump comes with optional `reason_code`,
   `reason_codes`, and `message` fields on `summary.policy_decision`.
   Older manifests continue to validate. Fail-closed gate refusals
   (diff-blind baselines from #333 and `--strict-analysis` incomplete
