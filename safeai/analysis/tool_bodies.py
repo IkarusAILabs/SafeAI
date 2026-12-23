@@ -20,9 +20,13 @@ detected (the forms are framework-neutral, so a parser only opts in):
 The tool is named by a literal ``name=`` (or a decorator's first string
 argument) when there is one, otherwise by the function or class name.
 
-Only direct calls in the tool's own body count. A helper the tool calls
-is not followed, so its authority stays where the parser put it
-(usually unattributed). Nothing is executed or imported.
+Only direct calls in the tool's own body are the tool's. A helper the
+tool calls is not followed, so whose authority it is stays unknown: the
+same kinds of call in any other function, method or lambda of the file
+are reported as unattributed, with their line. They are never dropped,
+because a silent drop would read as "no change" in a comparison. Calls
+at module level run when the program starts, not when the agent acts,
+and stay as the parser reports them. Nothing is executed or imported.
 """
 
 import ast
@@ -181,15 +185,31 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def tool_body_capabilities(doc, units, framework, path):
-    """Capabilities of the shell, file and HTTP calls in tool bodies."""
+def _lambda_calls(content):
+    """``(name, line)`` of the calls inside lambdas; the document gives them no owner."""
+    return {(_call_name(call), call.lineno)
+            for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Lambda)
+            for call in ast.walk(node.body) if isinstance(call, ast.Call)}
+
+
+def _in_function(call, lambdas):
+    return bool(call.get("function")) or (call["name"], call.get("line")) in lambdas
+
+
+def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
+    """Capabilities of the shell, file and HTTP calls in function bodies.
+
+    A call in a tool's body carries that tool's identity. A call in any
+    other function or lambda carries none, so it is unattributed.
+    """
     caps = []
     for call in doc.calls:
         tool = owning_tool(call, units)
-        if tool is None:
+        if tool is None and not _in_function(call, lambdas):
             continue
         name = (resolve_symbol(doc, call["name"]) or call["name"]).lower()
-        identity = make_tool_identity("tool", tool, framework, source_path=path)
+        identity = (make_tool_identity("tool", tool, framework, source_path=path)
+                    if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
         if any(s in name for s in _SHELL):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
@@ -215,25 +235,26 @@ def tool_records(units, doc):
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
-#: Capabilities this module reports for tool bodies; a parser's own
+#: Capabilities this module reports for function bodies; a parser's own
 #: unattributed copy of one is dropped when every call behind it is in a
-#: tool body (it is now reported, attributed, from here).
+#: function body (it is now reported, with its line, from here).
 BODY_CAPABILITIES = frozenset({"shell_execution", "filesystem_access", "package_manager",
                                "external_apis"})
 
 
 def attach_tool_bodies(parsed, path, content, framework, as_names=False):
-    """Add tool-body capabilities and tool entries to one parser result, in place."""
+    """Add function-body capabilities and tool entries to one parser result, in place."""
     units = tool_units(content)
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    unowned = {c["name"] for c in doc.calls if owning_tool(c, units) is None}
+    lambdas = _lambda_calls(content)
+    module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
-            or c.get("evidence") in unowned]
+            or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + tool_body_capabilities(doc, units, framework, path))
+        kept + body_capabilities(doc, units, framework, path, lambdas))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}

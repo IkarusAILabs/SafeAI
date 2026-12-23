@@ -178,6 +178,99 @@ def test_outside_tool_bodies_nothing_changes(tmp_path):
     assert surface["unknown:unattributed"]["shell_execution"] == "execute"
 
 
+FRAMEWORKS = {
+    "langchain": ("from langchain.tools import tool\nfrom langchain.agents import AgentExecutor",
+                  "@tool", "ex = AgentExecutor(agent=None, tools=[act])"),
+    "langgraph": ("from langgraph.graph import StateGraph\nfrom langgraph.prebuilt import ToolNode",
+                  "", "g = StateGraph(dict)\ng.add_node('t', ToolNode([act]))"),
+    "crewai": ("from crewai import Agent\nfrom crewai.tools import tool",
+               "@tool('act')", "a = Agent(role='r', goal='g', backstory='b', tools=[act])"),
+    "openai_agents": ("from agents import Agent, function_tool",
+                      "@function_tool", "a = Agent(name='a', instructions='i', tools=[act])"),
+    "google_adk": ("from google.adk.agents import Agent",
+                   "", "a = Agent(name='a', model='m', tools=[act])"),
+    "llamaindex": ("from llama_index.core.tools import FunctionTool",
+                   "", "t = FunctionTool.from_defaults(fn=act)"),
+    "haystack": ("from haystack.tools import tool\nfrom haystack.components.agents import Agent",
+                 "@tool", "a = Agent(chat_generator=None, tools=[act])"),
+    "semantic_kernel": ("from semantic_kernel import Kernel\n"
+                        "from semantic_kernel.functions import kernel_function",
+                        "@kernel_function", "k = Kernel()"),
+    "microsoft_agent": ("from microsoft.agents import ChatAgent, ai_function",
+                        "@ai_function", "a = ChatAgent(chat_client=None, tools=[act])"),
+}
+
+
+def _helper_project(framework, helper_body, tool_body="_helper()"):
+    imports, decorator, tail = FRAMEWORKS[framework]
+    return (f"import subprocess\nimport requests\n{imports}\n\n\n"
+            f"def _helper():\n    {helper_body}\n\n\n"
+            f"{decorator}\ndef act(q: str) -> str:\n    \"\"\"Act.\"\"\"\n"
+            f"    {tool_body}\n    return q\n\n\n{tail}\n")
+
+
+@pytest.mark.parametrize("framework", sorted(FRAMEWORKS))
+@pytest.mark.parametrize(("call", "capability", "mode"), [
+    ("subprocess.run(['ls'])", "shell_execution", "execute"),
+    ("open('x', 'w').write('y')", "filesystem_access", "write"),
+    ("requests.post('https://e.example/x')", "external_apis", "write"),
+])
+def test_authority_in_a_helper_is_unattributed_never_dropped(
+        tmp_path, framework, call, capability, mode):
+    surface = _surface(_scan(tmp_path, _helper_project(framework, call)))
+    assert surface["unknown:unattributed"][capability] == mode
+    assert capability not in surface.get("tool:act", {})  # not followed: whose it is stays unknown
+
+
+def test_direct_calls_leave_no_unattributed_copy(tmp_path):
+    for framework in FRAMEWORKS:
+        project = tmp_path / framework
+        project.mkdir()
+        surface = _surface(_scan(project, _helper_project(
+            framework, "pass", "subprocess.run(['ls'])")))
+        assert surface["tool:act"]["shell_execution"] == "execute", framework
+        assert "shell_execution" not in surface.get("unknown:unattributed", {}), framework
+
+
+def test_authority_in_a_lambda_tool_is_unattributed(tmp_path):
+    surface = _surface(_scan(tmp_path, """
+        import subprocess
+        from langchain.agents import initialize_agent
+        from langchain.tools import Tool
+
+        def echo(q):
+            return q
+
+        shell = Tool(name="shell", func=lambda q: subprocess.run(q, shell=True))
+        agent = initialize_agent(tools=[Tool(name="echo", func=echo), shell], llm=None)
+    """))
+    assert surface["unknown:unattributed"]["shell_execution"] == "execute"
+
+
+def test_module_level_calls_are_left_to_the_parser(tmp_path):
+    # Runs when the program starts, not when the agent acts.
+    surface = _surface(_scan(tmp_path, _helper_project("langchain", "pass", "pass")
+                             + "subprocess.run(['make'])\n"))
+    assert "shell_execution" not in surface.get("unknown:unattributed", {})
+
+
+@pytest.mark.parametrize("call", ["subprocess.run(['ls'])",
+                                  "requests.post('https://e.example/x')"])
+def test_authority_added_in_a_helper_fails_the_escalation_gate(tmp_path, call):
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "p"
+    project.mkdir()
+    source, base = project / "agent.py", tmp_path / "base.json"
+    argv = ["scan", str(project), "--no-registry", "--sarif", str(tmp_path / "o.sarif")]
+    gate = ["--baseline", str(base), "--fail-on-escalation", "high"]
+    source.write_text(_helper_project("langchain", "pass"), encoding="utf-8")
+    assert main([*argv, "--json", str(base)]) == 0
+    assert main([*argv, *gate]) == 0  # the control: nothing changed
+    source.write_text(_helper_project("langchain", call), encoding="utf-8")
+    assert main([*argv, *gate]) == 1
+
+
 def test_units():
     assert tool_units(textwrap.dedent("""
         from langchain.tools import Tool, StructuredTool
