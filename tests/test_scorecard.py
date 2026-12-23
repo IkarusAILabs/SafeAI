@@ -342,6 +342,29 @@ def test_build_scorecard_status_fail_policy():
     assert scorecard["safeai_security_scorecard"]["summary"]["status"] == "fail"
 
 
+@pytest.mark.parametrize("findings", [[], [_base_finding(severity="low")]])
+def test_scorecard_shows_a_refused_gate(findings):
+    """A gate that could not be evaluated must not read as pass or warn."""
+    decision = _base_policy("insufficient-evidence")
+    decision.update(reason_codes=["incomplete-analysis"], message="Analysis is partial.")
+    scorecard = build_scorecard(
+        _base_report(findings), _base_scan_meta(), decision, scan_args=_base_args())
+    summary = scorecard["safeai_security_scorecard"]["summary"]
+    assert summary["status"] == "fail"
+    assert summary["insufficient_evidence"] == {
+        "reason_codes": ["incomplete-analysis"], "message": "Analysis is partial."}
+    text = render_scorecard_md(scorecard)
+    assert "| Status | FAIL (insufficient evidence) |" in text
+    assert "could not be evaluated.** Analysis is partial." in text
+
+
+def test_scorecard_without_a_refusal_has_no_refusal_field():
+    scorecard = build_scorecard(
+        _base_report([]), _base_scan_meta(), _base_policy(), scan_args=_base_args())
+    assert "insufficient_evidence" not in scorecard["safeai_security_scorecard"]["summary"]
+    assert "insufficient evidence" not in render_scorecard_md(scorecard)
+
+
 def test_build_scorecard_status_fail_blocking():
     """Blocking findings at or above the threshold yield status fail."""
     findings = [_base_finding(severity="critical")]

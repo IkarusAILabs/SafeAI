@@ -349,9 +349,14 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
         f for f in active
         if _severity_index(f.get("severity", "medium")) >= threshold_index
     ]
+    refused = policy_outcome == "insufficient-evidence"
     if policy_outcome == "block":
         status = "fail"
         blocking = active
+    elif refused:
+        # A requested gate could not be evaluated and the scan exits 2.
+        # The findings alone would read as an ordinary "pass" or "warn".
+        status = "fail"
     elif blocking:
         # Findings at or above the blocking threshold cause exit code 1.
         status = "fail"
@@ -452,6 +457,11 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
             "scorecard_fail_under": scan_args.get("scorecard_fail_under"),
         },
     }
+    if refused:
+        scorecard["summary"]["insufficient_evidence"] = {
+            "reason_codes": list(policy_decision.get("reason_codes") or []),
+            "message": redact_secrets(str(policy_decision.get("message") or "")),
+        }
     return {"safeai_security_scorecard": scorecard}
 
 
@@ -516,6 +526,7 @@ def render_scorecard_md(scorecard: dict) -> str:
     categories = data["categories"]
     top_findings = data["top_findings"]
     coverage = data["coverage"]
+    refusal = summary.get("insufficient_evidence")
 
     lines = [
         "# SafeAI Security Scorecard",
@@ -523,12 +534,14 @@ def render_scorecard_md(scorecard: dict) -> str:
         "| Property | Value |",
         "|---|---|",
         f"| Overall score | {summary['score']} / 10 |",
-        f"| Status | {summary['status'].upper()} |",
+        f"| Status | {summary['status'].upper()}{' (insufficient evidence)' if refusal else ''} |",
         f"| Target | `{_escape_md(scan['target'])}` |",
         f"| Findings | {summary['findings_total']} |",
         f"| Blocking findings | {summary['blocking_findings']} |",
         f"| Generated | {scan['generated_at']} |",
         "",
+        *([f"**A requested gate could not be evaluated.** {_escape_md(refusal['message'])} "
+           "The score covers only what was analysed.", ""] if refusal else []),
         "## Category scores",
         "",
         "| Category | Score | Status | Findings |",

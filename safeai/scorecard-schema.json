@@ -39,7 +39,15 @@
             "blocking_findings": { "type": "integer", "minimum": 0 },
             "suppressed_findings": { "type": "integer", "minimum": 0 },
             "new_findings": { "type": "integer", "minimum": 0 },
-            "resolved_findings": { "type": "integer", "minimum": 0 }
+            "resolved_findings": { "type": "integer", "minimum": 0 },
+            "insufficient_evidence": {
+              "type": "object",
+              "required": ["reason_codes", "message"],
+              "properties": {
+                "reason_codes": { "type": "array", "items": { "type": "string" } },
+                "message": { "type": "string" }
+              }
+            }
           }
         },
         "severity_counts": {
