@@ -29,6 +29,14 @@ cannot tell you is essential to using its results responsibly.
 - **Framework maturity varies** — see `FRAMEWORK_SUPPORT.md`. Experimental
   adapters have limited framework-specific analysis compared with Partial
   adapters such as LangGraph, CrewAI, and LangChain.
+- **Helper functions are not followed** — a shell, file or HTTP call in a
+  Python tool's own body is that tool's authority. In a helper in the
+  same file it is reported as unattributed. In a helper imported from
+  another file it can be missing from the authority comparison
+  altogether, although the capability finding is still reported.
+- **Unattributed authority is one bucket** — a second helper that gains a
+  capability the bucket already holds, at the same access mode, does not
+  show as a change.
 - **Regex fallback** — capability findings produced by regex fallback are
   heuristic and may include false positives; they carry lower confidence and
   are marked as heuristic in finding provenance.

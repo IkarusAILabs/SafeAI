@@ -45,6 +45,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Authority in a helper function was dropped without a trace.** When a
+  tool called a helper in the same file, a shell, file or HTTP call in
+  that helper was in most frameworks reported neither for the tool nor as
+  unattributed. A comparison then read "no change", and
+  `--fail-on-escalation` passed a newly added shell command. Such calls,
+  and those in lambdas, are now reported as unattributed, with their
+  line, for CrewAI, LangChain, LangGraph, OpenAI Agents, Google ADK,
+  LlamaIndex, Haystack, Semantic Kernel and Microsoft Agent Framework
+  files that register a tool. Helpers are still not followed, so SafeAI
+  does not say which tool holds the authority.
+  - **On upgrade**, a baseline made by an earlier version lacks this
+    authority. The first comparison can report it as new, and
+    `--fail-on-escalation` or `--fail-on-new` can fail on code that did
+    not change. Review it once and write a new baseline.
+  - `--fail-on-authority-change` and `--unknown-authority block` act on
+    named tools only, so they still do not fail on unattributed authority.
+  - Benchmark digests unchanged.
 - **`census.py agreement` dropped answers silently** (research tooling,
   C-5). An `unknown`, empty or misspelt cell left the denominator without
   a trace. `unknown` and `n/a` are now counted next to each attribute's
