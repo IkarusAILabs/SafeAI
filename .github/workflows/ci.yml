@@ -60,11 +60,21 @@ jobs:
       - name: Check DCO sign-off (see DCO.md)
         # Run the checker from origin/main so policy updates (e.g. bot
         # exemptions) apply to already-open PRs without a rebase.
-        # Full fetch-depth above ensures the base SHA is in the local
-        # object store so the range resolves to PR-only commits.
+        # Check only the PR's own commits: those reachable from the PR head
+        # but not from the current main. The event's base.sha can be older
+        # than main, and github.sha is a merge commit that already contains
+        # main, so neither is used here.
+        # Full fetch-depth above fetches main and the merge commit, whose
+        # second parent is the PR head (forks included).
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if ! git cat-file -e "${PR_HEAD_SHA}^{commit}"; then
+            echo "::error::PR head commit '${PR_HEAD_SHA}' is not in the checkout"
+            exit 1
+          fi
           git show origin/main:scripts/check_dco.py > /tmp/check_dco_base.py
-          python /tmp/check_dco_base.py --range ${{ github.event.pull_request.base.sha }}...${{ github.sha }}
+          python /tmp/check_dco_base.py --range "origin/main..${PR_HEAD_SHA}"
 
   test:
     name: Tests (Python ${{ matrix.python-version }})

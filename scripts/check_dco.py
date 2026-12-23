@@ -6,7 +6,7 @@ See DCO.md.
 
 Usage:
     python scripts/check_dco.py --range main..HEAD
-    python scripts/check_dco.py --range <base-sha>...<head-sha>
+    python scripts/check_dco.py --range origin/main..<head-sha>
 """
 
 from __future__ import annotations
