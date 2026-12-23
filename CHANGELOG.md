@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Python 3.14 is tested in CI and listed as supported (#397).
+- **Package `Development Status` classifier lowered from `5 - Production/Stable`
+  to `4 - Beta`** (#413), matching the early-preview status documented in
+  `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
+  visible on PyPI.
 
 ### Fixed
 

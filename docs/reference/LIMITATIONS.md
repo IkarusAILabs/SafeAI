@@ -26,8 +26,9 @@ cannot tell you is essential to using its results responsibly.
 - **Dynamic language patterns** — agents constructed via factories, dynamic
   imports, decorators, metaprogramming, or custom wrappers may reduce
   discovery coverage.
-- **Framework maturity varies** — see `FRAMEWORK_SUPPORT.md`. Early-preview
-  adapters have lower detection confidence than LangGraph/CrewAI/LangChain.
+- **Framework maturity varies** — see `FRAMEWORK_SUPPORT.md`. Experimental
+  adapters have limited framework-specific analysis compared with Partial
+  adapters such as LangGraph, CrewAI, and LangChain.
 - **Regex fallback** — capability findings produced by regex fallback are
   heuristic and may include false positives; they carry lower confidence and
   are marked as heuristic in finding provenance.

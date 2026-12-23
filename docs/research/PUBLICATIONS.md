@@ -54,7 +54,7 @@ that must wait for labelled numbers.
 
 | # | Working title | Form | Rests on | Status |
 |---|---|---|---|---|
-| S-1 | **We put our public claims under CI** | Blog; short experience report | C-8: `claims.yml` (30 claims), `scripts/claims_check.py`, inventory of 2026-11-08 | READY |
+| S-1 | **We put our public claims under CI** | Blog; short experience report | C-8: `claims.yml` (63 claims at 2026-12-22), `scripts/claims_check.py`, inventory of 2026-11-08 | READY |
 | S-2 | **Exit 0 must mean "checked"** | Blog (practitioner) | G-1, G-2, G-3; `tests/test_gate_inputs_fail_closed.py`, `tests/test_analysis_completeness.py`, `verify-release` workflow | READY |
 | S-3 | **Govern authority changes, not findings** | Position paper (workshop) | Agent Authority Model, evidence classes, ChangeGuard; `VALIDATION_REPORT.md` at v2.17.0 | READY, with the current numbers (blind spot 5 corrected 2026-11-30) |
 | S-4 | **From advisories to agent incidents: a screening funnel** | Dataset note | C-3 search of 2026-11-07, `incident_screening.json` | READY for part A; part B BLOCKED: people |
@@ -63,7 +63,7 @@ that must wait for labelled numbers.
 | S-7 | **Which Blueprint questions can pre-deployment evidence answer?** | Technical report (= B5) | B5 fixtures, unknown rate | LATER |
 | S-8 | **Comparative measurement, including the cases every tool misses** | Paper | C-4 | LATER |
 | S-9 | **Disclosure acceptance rate** | Blog / section of S-5 | C-6 | LATER |
-| S-10 | **When the gold standard encodes the bug** | Blog; experience report | `docs/benchmarks/authority/REVIEW_TOOL_BODIES.md`, `VALIDATION_REPORT.md` (truth-migration repair, v2.7.0 regression), CHANGELOG (LangGraph `open` substring) | READY |
+| S-10 | **When the gold standard encodes the bug** | Blog; experience report | `docs/benchmarks/authority/REVIEW_TOOL_BODIES.md`, `VALIDATION_REPORT.md` (truth-migration repair, the detector miss found before v2.7.0), CHANGELOG (LangGraph `open` substring) | READY |
 
 ### S-1 — We put our public claims under CI
 
@@ -139,16 +139,20 @@ that must wait for labelled numbers.
   answers encoded the tool-body blind spot and were revised after #334
   (AI-drafted proposals, each decided by the owner); a migration pass
   once overwrote hand-written truth and forced migration was retired;
-  a known LangGraph false positive is left in place because fixing it
-  changes the frozen digests.
-- **A separate point, not a truth error.** v2.7.0 shipped with 52 of 58
-  cases holding: six failed on a scanner false negative (a shell call
-  split over two lines), unseen because no test ran the full corpus.
-  No truth changed; the detector was fixed and CI now runs the whole
-  corpus. It belongs in the piece as "run the whole benchmark", not as
-  corrupted truth.
+  a known LangGraph false positive was first left in place because
+  fixing it changes the benchmark's digests, and was corrected on
+  2026-12-21 (#391, #412), which revised two cases. One of them is among
+  the thirteen, so 14 distinct cases changed in all.
+- **A separate point, not a truth error.** On 2026-10-22, before the
+  v2.7.0 release, `main` held 52 of 58 cases: six failed on a scanner
+  false negative (a shell call split over several lines) that had been
+  there since the first commit, unseen because no test ran the full
+  corpus. No truth changed; the fix and a CI job that runs the whole
+  corpus were merged the same evening (#254), and v2.7.0 includes both.
+  It belongs in the piece as "run the whole benchmark", not as corrupted
+  truth.
 - **Must say.** One project; 31 of the 58 cases were annotated
-  independently, 27 migrated from SafeAI's own fixtures; the 13
+  independently, 27 migrated from SafeAI's own fixtures; the
   revisions were decided by the owner, not by an outside reviewer
   (that is C-1).
 

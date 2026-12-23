@@ -44,6 +44,14 @@ STATUSES = ("counted", "tested", "unmeasured", "overclaim", "stale", "positionin
             "limitation")
 KINDS = ("count", "property", "quality", "positioning", "limitation")
 SUPPORT_MATRIX = os.path.join("docs", "reference", "SUPPORT_MATRIX.md")
+DEFAULT_LEDGER = os.path.join(REPO, "research", "credibility", "claims.yml")
+COVERED_SOURCES = (
+    "README.md",
+    "SECURITY.md",
+    "docs/reference/LIMITATIONS.md",
+    "action.yml",
+    "pyproject.toml",
+)
 
 
 # --- what the code says ------------------------------------------------------------
@@ -65,6 +73,9 @@ def actual_counts() -> dict[str, Any]:
         "frameworks": len(discover_parsers(include_external=False)),
         "capability_categories": len(CAPABILITY_CATEGORIES),
         "escalation_rules": len(ESCALATION_RULES),
+        "combo_escalation_rules": sum(
+            r["id"].startswith("ESC_COMBO_") for r in ESCALATION_RULES
+        ),
         "governance_rules": sum(i.startswith("GOV_") for i in _rule_ids()),
         "risk_categories": len(CATEGORY_WEIGHTS),
         "release": SAFEAI_VERSION,
@@ -191,6 +202,13 @@ def check(ledger: dict[str, Any]) -> list[str]:
     return problems
 
 
+def check_coverage(ledger: dict[str, Any],
+                   required: tuple[str, ...] = COVERED_SOURCES) -> list[str]:
+    """Every required repository source must have at least one ledger entry."""
+    present = {c.get("source") for c in ledger.get("claims") or []}
+    return [f"{src}: no claims recorded in ledger" for src in required if src not in present]
+
+
 def summary(ledger: dict[str, Any]) -> str:
     by_status = Counter(c.get("status") for c in ledger.get("claims") or [])
     return ", ".join(f"{by_status[s]} {s}" for s in STATUSES if by_status[s])
@@ -198,8 +216,7 @@ def summary(ledger: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="claims_check", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--ledger", default=os.path.join(REPO, "research", "credibility",
-                                                         "claims.yml"))
+    parser.add_argument("--ledger", default=DEFAULT_LEDGER)
     parser.add_argument("--summary", action="store_true", help="also print counts by status")
     parser.add_argument("--web", action="store_true",
                         help="also fetch web sources and check their quotes")
@@ -213,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"claims_check: {exc}", file=sys.stderr)
         return 2
     problems = check(ledger)
+    if os.path.abspath(args.ledger) == os.path.abspath(DEFAULT_LEDGER):
+        problems += check_coverage(ledger)
     if args.web:
         problems += check_web(ledger.get("claims") or [])
     for problem in problems:
