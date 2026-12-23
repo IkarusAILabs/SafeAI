@@ -17,6 +17,7 @@ import os
 
 import yaml
 
+from safeai.analysis.tool_identity import UNATTRIBUTED_KEY
 from safeai.kya.fingerprints import path_glob_matches
 from safeai.severity import rank as _severity_rank
 
@@ -336,6 +337,22 @@ def _matches_when(when, finding, report):
     return reasons or ["matched"]
 
 
+def _unattributed_authority_grew(diff):
+    """Whether authority no tool can be named for is new, wider or not comparable.
+
+    Unattributed authority the baseline already had does not count, and a
+    change made only of inferred or Lane-B evidence stays a review
+    question, as it does for ``--fail-on-authority-change``.
+    """
+    from safeai.analysis.capability_diff import authority_gate_tripped
+
+    entry = diff.get("unattributed")
+    if not entry:
+        return False
+    return (entry.get("change_class") == "UNKNOWN"
+            or authority_gate_tripped([entry], "material"))
+
+
 def evaluate_policy(policy, report):
     """Evaluate a policy document against a scan report.
 
@@ -406,23 +423,39 @@ def evaluate_policy(policy, report):
 
     # Authority UNKNOWN governance (opt-in): organizations decide what
     # unattributable authority means. Default (absent) changes nothing.
+    diff = report.get("capability_diff") or {}
     unknown_tools = [
         t.get("tool_key")
-        for t in ((report.get("capability_diff") or {}).get("tools") or [])
+        for t in (diff.get("tools") or [])
         if t.get("change_class") == "UNKNOWN"
     ]
+    unattributed_grew = _unattributed_authority_grew(diff)
     unknown_action = (policy.get("authority") or {}).get("unknown")
+    unknown_reasons = []
     if unknown_action and unknown_tools:
+        unknown_reasons.append(
+            f"Authority UNKNOWN on {len(unknown_tools)} tool(s) -> {unknown_action}: "
+            f"tool authority could not be attributed to the baseline.")
+    if unknown_action and unattributed_grew:
+        unknown_reasons.append(
+            f"Authority UNKNOWN outside any named tool -> {unknown_action}: "
+            f"new or wider authority could not be attributed to a tool.")
+    if unknown_reasons:
+        messages = []
+        if unknown_tools:
+            messages.append(f"Tool authority could not be attributed to the baseline "
+                            f"({len(unknown_tools)} tool(s)).")
+        if unattributed_grew:
+            messages.append("New or wider authority could not be attributed to a tool.")
+        keys = [str(k) for k in unknown_tools if k]
+        if unattributed_grew:
+            keys.append(UNATTRIBUTED_KEY)
         matches.append({
             "policy_id": "authority:unknown",
             "action": unknown_action,
             "lane": LANE_OF_ACTION[unknown_action],
-            "message": (
-                f"Tool authority could not be attributed to the baseline "
-                f"({len(unknown_tools)} tool(s))."
-            ),
-            "matched": [{"tool_key": key} for key in sorted(
-                str(k) for k in unknown_tools if k)],
+            "message": " ".join(messages),
+            "matched": [{"tool_key": key} for key in sorted(keys)],
         })
         if _ACTION_RANK[unknown_action] > highest:
             highest = _ACTION_RANK[unknown_action]
@@ -438,10 +471,7 @@ def evaluate_policy(policy, report):
     reasons = []
     for m in matches:
         if m["policy_id"] == "authority:unknown":
-            reasons.append(
-                f"Authority UNKNOWN on {len(m['matched'])} tool(s) -> {m['action']}: "
-                f"tool authority could not be attributed to the baseline."
-            )
+            reasons.extend(unknown_reasons)
         else:
             reasons.append(
                 f"Policy '{m['policy_id']}' matched {len(m['matched'])} finding(s) "

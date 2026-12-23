@@ -122,7 +122,8 @@ def _build_parser():
                       choices=["developer", "strict-ci", "mcp", "rag", "production-agent"],
                       help="Named policy profile to load (extends --policy, does not replace it)")
     scan.add_argument("--unknown-authority", choices=["pass", "review", "block"],
-                      help="How to govern unattributable (UNKNOWN) tool authority when the "
+                      help="How to govern unattributable (UNKNOWN) tool authority, and new or "
+                           "wider authority that belongs to no named tool, when the "
                            "policy file sets no authority.unknown: pass (default, unchanged), "
                            "review (require human review), or block. Explicit policy file "
                            "setting always wins. block requires --baseline.")

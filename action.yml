@@ -60,8 +60,9 @@ inputs:
     default: ''
   unknown-authority:
     description: >-
-      How to govern unattributable (UNKNOWN) tool authority when the policy
-      file sets no authority.unknown (--unknown-authority): pass, review, or
+      How to govern unattributable (UNKNOWN) tool authority, and new or
+      wider authority that belongs to no named tool, when the policy file
+      sets no authority.unknown (--unknown-authority): pass, review, or
       block. Optional; explicit policy file setting always wins. block
       requires baseline.
     required: false

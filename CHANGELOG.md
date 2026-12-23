@@ -59,9 +59,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     authority. The first comparison can report it as new, and
     `--fail-on-escalation` or `--fail-on-new` can fail on code that did
     not change. Review it once and write a new baseline.
-  - `--fail-on-authority-change` and `--unknown-authority block` act on
-    named tools only, so they still do not fail on unattributed authority.
+  - `--fail-on-authority-change` acts on named tools only, so it still
+    does not fail on unattributed authority. `--unknown-authority block`
+    now does (next entry).
   - Benchmark digests unchanged.
+- **`--unknown-authority` ignored authority that belongs to no named
+  tool.** A shell command added in a helper function, reported as
+  unattributed, passed `--unknown-authority block`. New or wider
+  unattributed authority is now governed by the flag and by
+  `authority.unknown` in a policy file. Unattributed authority the
+  baseline already had, and changes made only of inferred or Lane B
+  evidence, do not trigger it. **On upgrade**, `block` can fail, and
+  `review` can ask for review, where they did not before. The default
+  is unchanged.
+- **The scorecard hid a refused gate.** When a requested gate could not
+  be evaluated and the scan exited 2, the scorecard still showed the
+  status of an ordinary scan. It now shows `fail`, with the reason in
+  the Markdown and in the new optional `summary.insufficient_evidence`
+  field. The score and the other status values are unchanged.
 - **`census.py agreement` dropped answers silently** (research tooling,
   C-5). An `unknown`, empty or misspelt cell left the denominator without
   a trace. `unknown` and `n/a` are now counted next to each attribute's
