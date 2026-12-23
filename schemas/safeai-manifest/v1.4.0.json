@@ -560,6 +560,13 @@
               "type": "string",
               "description": "Optional (v1.4.0). Machine-readable reason when outcome is insufficient-evidence."
             },
+            "reason_codes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Optional (v1.4.0). All machine-readable reason codes when outcome is insufficient-evidence (preserves every failing gate)."
+            },
             "message": {
               "type": "string",
               "description": "Optional (v1.4.0). One-line human-readable explanation when outcome is insufficient-evidence."

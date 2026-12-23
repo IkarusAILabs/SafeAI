@@ -211,21 +211,49 @@ class ScanPostProcessor:
 
         Called when a requested fail-closed gate cannot evaluate its required
         input. Preserves any prior ``reasons``/``matches`` for auditability
-        while surfacing the machine-readable ``reason_code`` and one-line
-        ``message`` in the manifest and all report formats.
+        while surfacing the machine-readable ``reason_code`` (and all
+        accumulated ``reason_codes`` when multiple gates fail) and one-line
+        ``message`` in the manifest and all report formats. The policy-DSL
+        ``action`` field is omitted because ``insufficient-evidence`` is not
+        a policy-file action.
         """
         prior = dict(self.policy_decision or {})
-        reasons = [message]
-        if detail and detail != message:
-            reasons.append(detail)
-        for existing in prior.get("reasons") or []:
-            if existing not in reasons:
-                reasons.append(existing)
+        reason_codes = list(prior.get("reason_codes") or [])
+        if not reason_codes and prior.get("reason_code"):
+            reason_codes.append(prior["reason_code"])
+        if reason_code and reason_code not in reason_codes:
+            reason_codes.append(reason_code)
+
+        if prior.get("outcome") == "insufficient-evidence" and prior.get("reason_code"):
+            primary_code = prior["reason_code"]
+            primary_message = prior.get("message") or message
+        else:
+            primary_code = reason_code
+            primary_message = message
+
+        reasons = []
+        if prior.get("outcome") == "insufficient-evidence":
+            for existing in prior.get("reasons") or []:
+                if existing not in reasons:
+                    reasons.append(existing)
+            for item in (message, detail):
+                if item and item not in reasons:
+                    reasons.append(item)
+        else:
+            for item in (message, detail):
+                if item and item not in reasons:
+                    reasons.append(item)
+            for existing in prior.get("reasons") or []:
+                if existing not in reasons:
+                    reasons.append(existing)
+
         decision = dict(prior)
+        decision.pop("action", None)
         decision.update({
             "outcome": "insufficient-evidence",
-            "reason_code": reason_code,
-            "message": message,
+            "reason_code": primary_code,
+            "reason_codes": reason_codes,
+            "message": primary_message,
             "reasons": reasons,
         })
         self.policy_decision = decision
@@ -659,7 +687,7 @@ class ScanPostProcessor:
             "reasons": self.policy_decision["reasons"],
             "matches": self.policy_decision.get("matches") or [],
         }
-        for field in ("reason_code", "message"):
+        for field in ("reason_code", "reason_codes", "message"):
             if self.policy_decision.get(field) is not None:
                 manifest_decision[field] = self.policy_decision[field]
         self.manifest = build_manifest(

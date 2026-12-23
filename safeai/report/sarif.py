@@ -100,7 +100,7 @@ def write_sarif(report, path):
     policy = report.get("policy_decision") or {}
     if policy.get("outcome") == "insufficient-evidence":
         entry = {"outcome": policy["outcome"]}
-        for key in ("reason_code", "message", "reasons"):
+        for key in ("reason_code", "reason_codes", "message", "reasons"):
             if policy.get(key):
                 entry[key] = policy[key]
         run_props["policyDecision"] = entry
