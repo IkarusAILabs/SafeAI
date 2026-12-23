@@ -193,8 +193,8 @@ FRAMEWORKS = {
                    "", "t = FunctionTool.from_defaults(fn=act)"),
     "haystack": ("from haystack.tools import tool\nfrom haystack.components.agents import Agent",
                  "@tool", "a = Agent(chat_generator=None, tools=[act])"),
-    "semantic_kernel": ("from semantic_kernel import Kernel\n"
-                        "from semantic_kernel.functions import kernel_function",
+    "semantic_kernel": (("from semantic_kernel import Kernel\n"
+                         "from semantic_kernel.functions import kernel_function"),
                         "@kernel_function", "k = Kernel()"),
     "microsoft_agent": ("from microsoft.agents import ChatAgent, ai_function",
                         "@ai_function", "a = ChatAgent(chat_client=None, tools=[act])"),
