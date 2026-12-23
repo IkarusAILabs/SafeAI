@@ -10,8 +10,14 @@ that commit against its parent reports a change touching
 are reported apart as expected ``unknown``: a static scanner flagging
 one would be a coincidence, not a hit.
 
-Writes ``replay.json`` (per-incident outcome and the recall over verified,
-statically visible incidents, with a 95% Wilson interval) and
+Several advisories can cite one fix commit, so recall is reported twice,
+side by side: per advisory, and per fix commit. A fix counts as detected
+only when every verified, visible advisory citing it is detected; fixes
+with some detected and some missed are counted as *partly detected* and
+score as missed.
+
+Writes ``replay.json`` (per-incident outcome, both recalls over verified,
+statically visible incidents, each with a 95% Wilson interval) and
 ``replay.md`` under ``--out``. Protocol:
 ``docs/research/CREDIBILITY_TRACK.md`` (C-3).
 
@@ -164,10 +170,24 @@ def replay(entry: dict[str, Any], repo: str, work: str) -> dict[str, Any]:
     return outcome
 
 
+def fix_key(row: dict[str, Any]) -> tuple[str, str]:
+    """The fix an incident belongs to; without a ``fixed_ref`` it stands alone."""
+    if not row.get("fixed_ref"):
+        return ("", str(row.get("id")))
+    repository = str(row.get("repository") or "").lower().rstrip("/").removesuffix(".git")
+    return (repository, str(row["fixed_ref"]).lower())
+
+
 def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     visible = [r for r in results if r.get("outcome") in ("detected", "missed")]
+    fixes: dict[tuple[str, str], list[bool]] = {}
+    for r in visible:
+        fixes.setdefault(fix_key(r), []).append(r["outcome"] == "detected")
     return {
         "recall": wilson(sum(r["outcome"] == "detected" for r in visible), len(visible)),
+        "recall_per_fix": wilson(sum(all(hits) for hits in fixes.values()), len(fixes)),
+        "fixes_partly_detected": sum(any(hits) and not all(hits) for hits in fixes.values()),
+        "largest_fix": max((len(hits) for hits in fixes.values()), default=0),
         "unscored": sum(r.get("outcome", "").startswith("unscored") for r in results),
         "runtime_only": sum(r.get("outcome", "").startswith("expected-unknown") for r in results),
         "runtime_only_flagged": sum(r.get("outcome") == "expected-unknown-flagged"
@@ -176,13 +196,20 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def render(results: list[dict[str, Any]], summary: dict[str, Any]) -> str:
-    recall = summary["recall"]
-    head = (f"{recall['rate']:.3f} [{recall['low']:.3f}, {recall['high']:.3f}]"
+def _interval(recall: dict[str, Any]) -> str:
+    return (f"{recall['rate']:.3f} [{recall['low']:.3f}, {recall['high']:.3f}]"
             if recall["status"] == "measured" else "insufficient")
+
+
+def render(results: list[dict[str, Any]], summary: dict[str, Any]) -> str:
+    recall, per_fix = summary["recall"], summary["recall_per_fix"]
     lines = ["# Incident replay", "",
-             (f"Recall over verified, statically visible incidents: {head} "
+             (f"Recall over verified, statically visible incidents: {_interval(recall)} "
               f"(n={recall['n']})."),
+             (f"Recall per fix commit (every such incident of the fix detected): "
+              f"{_interval(per_fix)} (n={per_fix['n']}); partly detected fixes, counted as "
+              f"missed: {summary['fixes_partly_detected']}; most incidents on one fix: "
+              f"{summary['largest_fix']}."),
              (f"Runtime-only incidents (expected unknown): {summary['runtime_only']}, "
               f"of which flagged anyway: {summary['runtime_only_flagged']}."),
              (f"Unscored (candidates or undetermined visibility, dry run): "
@@ -239,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         os.makedirs(idir, exist_ok=True)
         row = {k: entry[k] for k in ("id", "advisory", "repository", "vulnerable_ref",
                                       "static_visibility", "status")}
+        row["fixed_ref"] = entry.get("fixed_ref")
         try:
             repo = local.get(entry["id"])
             if repo is None:

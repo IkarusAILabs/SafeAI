@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Incident replay also reports recall per fix commit (C-3).**
+  `scripts/incident_replay.py` adds `recall_per_fix`,
+  `fixes_partly_detected` and `largest_fix` to the summary, because 60 of
+  the 183 candidates share a fix with another. A fix counts as detected
+  only when every scored advisory citing it is. Fixed before any incident
+  was verified; study tooling only, the scanner is unchanged.
 - Python 3.14 is tested in CI and listed as supported (#397).
 - **Package `Development Status` classifier lowered from `5 - Production/Stable`
   to `4 - Beta`** (#413), matching the early-preview status documented in
