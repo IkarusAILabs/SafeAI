@@ -42,7 +42,7 @@ The representative manifest contains: `agents[]` with stable `agent_id`,
 `content_hash`; `dependency_inventory[]` (names only); `findings[]` with
 `rule_id`, `fingerprint`, `severity`, `confidence`, `remediation`,
 `provenance`, and `location`; `summary.policy_decision`
-(`pass`/`warn`/`review-required`/`block`/`accepted-exception` with
+(`pass`/`warn`/`review-required`/`block`/`accepted-exception`/`insufficient-evidence` with
 rationale); and the `assurance_boundary` stating what was statically
 verified vs. what cannot be verified.
 

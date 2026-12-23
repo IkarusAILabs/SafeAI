@@ -119,6 +119,13 @@ def print_summary(report):
     policy = report.get("policy_decision")
     if policy:
         print("Policy outcome:", _sanitize(policy.get("outcome")))
+        reason_codes = policy.get("reason_codes")
+        if reason_codes:
+            print("Policy reason:", ", ".join(_sanitize(c) for c in reason_codes))
+        elif policy.get("reason_code"):
+            print("Policy reason:", _sanitize(policy["reason_code"]))
+        if policy.get("message") and policy.get("outcome") == "insufficient-evidence":
+            print("Policy message:", _sanitize(policy["message"]))
         profile = _sanitize(report.get("policy_profile"))
         if profile:
             print("Policy profile:", profile)

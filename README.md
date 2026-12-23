@@ -19,7 +19,7 @@ Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps
 |---|---|---|
 | **DISCOVER** | What can the agent access? | Builds an evidence-backed model of agent authority: tools, MCP servers, filesystem, shell, databases, APIs, destinations, memory, delegation, autonomy, approval controls |
 | **COMPARE** | What changed? | Diffs authority against the approved baseline: new tools, `read → write` widening, new destinations, removed approval gates |
-| **GOVERN** | Should that change be allowed? | Deterministic CI/CD decisions — `pass`, `warn`, `review-required`, `block`, `accepted-exception` — with evidence, never an opaque score |
+| **GOVERN** | Should that change be allowed? | Deterministic CI/CD decisions — `pass`, `warn`, `review-required`, `block`, `accepted-exception`, `insufficient-evidence` — with evidence, never an opaque score |
 
 > SafeAI is not a runtime guardrail and does not certify an agent as safe. It provides source-first, evidence-backed visibility into agent authority and meaningful changes *before deployment*.
 

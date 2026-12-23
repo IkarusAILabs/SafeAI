@@ -96,9 +96,12 @@ class ScanPostProcessor:
         self.baseline_fps = None
         self.baseline_report = None
         self.baseline_diff_blind = False
-        #: Set by ``_evaluate_policy`` when a requested gate could not be
-        #: evaluated against the baseline; the exit step prefers it.
+        #: Set by ``_evaluate_policy`` / ``_check_strict_analysis`` when a
+        #: requested gate could not evaluate its required input; the exit
+        #: step prefers it.
         self.diff_gate_blind_code = None
+        self.strict_analysis_code = None
+        self.strict_analysis_error = None
         self.report = {}
         self.policy_decision = {}
         self.project_id = None
@@ -140,6 +143,7 @@ class ScanPostProcessor:
             return early
         self._compare_baseline()
         self._evaluate_policy()
+        self._check_strict_analysis()
         self._resolve_identity()
         early = self._evaluate_exceptions()
         if early is not None:
@@ -202,6 +206,60 @@ class ScanPostProcessor:
             )
         return gates
 
+    def _record_insufficient_evidence(self, reason_code, message, detail=None):
+        """Record an ``insufficient-evidence`` policy decision on the report.
+
+        Called when a requested fail-closed gate cannot evaluate its required
+        input. Preserves any prior ``reasons``/``matches`` for auditability
+        while surfacing the machine-readable ``reason_code`` (and all
+        accumulated ``reason_codes`` when multiple gates fail) and one-line
+        ``message`` in the manifest and all report formats. The policy-DSL
+        ``action`` and its ``lane`` are omitted because they describe the
+        replaced outcome; each entry in ``matches`` keeps its own.
+        """
+        prior = dict(self.policy_decision or {})
+        reason_codes = list(prior.get("reason_codes") or [])
+        if not reason_codes and prior.get("reason_code"):
+            reason_codes.append(prior["reason_code"])
+        if reason_code and reason_code not in reason_codes:
+            reason_codes.append(reason_code)
+
+        if prior.get("outcome") == "insufficient-evidence" and prior.get("reason_code"):
+            primary_code = prior["reason_code"]
+            primary_message = prior.get("message") or message
+        else:
+            primary_code = reason_code
+            primary_message = message
+
+        reasons = []
+        if prior.get("outcome") == "insufficient-evidence":
+            for existing in prior.get("reasons") or []:
+                if existing not in reasons:
+                    reasons.append(existing)
+            for item in (message, detail):
+                if item and item not in reasons:
+                    reasons.append(item)
+        else:
+            for item in (message, detail):
+                if item and item not in reasons:
+                    reasons.append(item)
+            for existing in prior.get("reasons") or []:
+                if existing not in reasons:
+                    reasons.append(existing)
+
+        decision = dict(prior)
+        decision.pop("action", None)
+        decision.pop("lane", None)
+        decision.update({
+            "outcome": "insufficient-evidence",
+            "reason_code": primary_code,
+            "reason_codes": reason_codes,
+            "message": primary_message,
+            "reasons": reasons,
+        })
+        self.policy_decision = decision
+        self.report["policy_decision"] = decision
+
     def _check_diff_gates_blind(self, policy_doc, unknown_from_cli):
         """Refuse to pass a requested gate that cannot evaluate the baseline.
 
@@ -243,6 +301,12 @@ class ScanPostProcessor:
         if getattr(self.args, "allow_diff_blind_baseline", False):
             print(f"warning: {reason}.", file=sys.stderr)
             return None
+        gate_list = " and ".join(gates)
+        self._record_insufficient_evidence(
+            "baseline-diff-unavailable",
+            f"Baseline lacks 'tool_surface' and 'normalized_capabilities'; cannot evaluate {gate_list}.",
+            detail=reason,
+        )
         print(
             f"error: {reason}; the gate was requested, so passing it would "
             "report safety that was never checked. Re-baseline with a scan "
@@ -251,6 +315,41 @@ class ScanPostProcessor:
             file=sys.stderr,
         )
         return 2
+
+    def _check_strict_analysis(self):
+        """Record ``insufficient-evidence`` for ``--strict-analysis`` before outputs.
+
+        Runs before ``_build_manifest`` and ``_write_outputs`` so the
+        manifest, JSON, SARIF, PR comment, and terminal summary all show
+        the ``insufficient-evidence`` outcome when analysis is incomplete
+        and ``--strict-analysis`` is enabled.
+        """
+        completeness = self.report.get("analysis_completeness") or {}
+        status = completeness.get("status")
+        if not (completeness and status != "complete"):
+            return
+        failures = completeness.get("failures") or []
+        detail = "; ".join(
+            f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5]
+        )
+        more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
+        facts = (
+            f"analysis is {status} "
+            f"({completeness.get('files_read', 0)} of "
+            f"{completeness.get('files_collected', 0)} collected files read"
+            + (f"; {detail}{more}" if detail else "")
+            + "). See analysis_completeness and diagnostics in the JSON report."
+        )
+        if getattr(self.args, "strict_analysis", False):
+            self.strict_analysis_code = 2
+            self.strict_analysis_error = f"safeai: error: --strict-analysis: {facts}"
+            read = completeness.get("files_read", 0)
+            collected = completeness.get("files_collected", 0)
+            self._record_insufficient_evidence(
+                "incomplete-analysis",
+                f"Analysis is {status} ({read} of {collected} collected files read).",
+                detail=facts,
+            )
 
     def _run_scan(self):
         from safeai.kya.util import utc_now_iso
@@ -584,17 +683,21 @@ class ScanPostProcessor:
             "completed_at": self.completed_at,
         }
 
+        manifest_decision = {
+            "outcome": self.policy_decision["outcome"],
+            "reasons": self.policy_decision["reasons"],
+            "matches": self.policy_decision.get("matches") or [],
+        }
+        for field in ("reason_code", "reason_codes", "message"):
+            if self.policy_decision.get(field) is not None:
+                manifest_decision[field] = self.policy_decision[field]
         self.manifest = build_manifest(
             self.report,
             project=self.project_meta,
             scan_meta=self.scan_meta,
             safeai_meta=self.safeai_meta,
             agents=self.agents,
-            policy_decision={
-                "outcome": self.policy_decision["outcome"],
-                "reasons": self.policy_decision["reasons"],
-                "matches": self.policy_decision.get("matches") or [],
-            },
+            policy_decision=manifest_decision,
         )
         # v2.12 (experimental): the predicate is built from the manifest, and
         # its digest is recorded in the manifest before integrity is stamped,
@@ -847,6 +950,9 @@ class ScanPostProcessor:
         # so a run that exits 0 over unanalysed files is never silent; the
         # exit code is unchanged, because making the gate the default would
         # change the exit code of existing CI jobs.
+        if self.strict_analysis_code is not None:
+            print(self.strict_analysis_error, file=sys.stderr)
+            return self.strict_analysis_code
         completeness = self.report.get("analysis_completeness") or {}
         status = completeness.get("status")
         if completeness and status != "complete":
@@ -862,9 +968,6 @@ class ScanPostProcessor:
                 + (f"; {detail}{more}" if detail else "")
                 + "). See analysis_completeness and diagnostics in the JSON report."
             )
-            if getattr(self.args, "strict_analysis", False):
-                print(f"safeai: error: --strict-analysis: {facts}", file=sys.stderr)
-                return 2
             print(f"safeai: warning: {facts} The exit code does not reflect this; "
                   "pass --strict-analysis to fail an incomplete scan.", file=sys.stderr)
 

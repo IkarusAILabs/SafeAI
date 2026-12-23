@@ -44,6 +44,14 @@ A policy is a set of rules that your team defines, for example when a tool shoul
 
 **What to do next:** Check the risk owner, target, scope, approval and expiry in the exception record. Follow your team's review process, and remember that independent checks can still fail.
 
+## `insufficient-evidence`
+
+**What it means:** A requested fail-closed gate could not evaluate a required input, so SafeAI refuses to treat the scan as passing. This is distinct from `block`, which reports an evaluated policy violation.
+
+**Why you might see it:** For example, a diff-dependent gate (such as `--fail-on-authority-change`, `--fail-on-escalation`, or `--unknown-authority block`) was run against a baseline that lacks `tool_surface` and `normalized_capabilities` (`baseline-diff-unavailable`), or `--strict-analysis` was set on an incomplete scan (`incomplete-analysis`). `reason_code` names the primary cause, `reason_codes` lists every failing gate when more than one fires, and `message` gives a one-line explanation. Any earlier policy matches (including `block`) remain in `matches` and `reasons`.
+
+**What to do next:** Fix the missing input (re-baseline with a scan that emits `tool_surface`, or investigate the unreadable/unanalysed files listed in `analysis_completeness` and `diagnostics`) and re-run the scan.
+
 ## At a glance
 
 | Decision | Does CI fail? | Who should act |
@@ -53,6 +61,7 @@ A policy is a set of rules that your team defines, for example when a tool shoul
 | `review-required` | No, from this decision alone | Designated reviewer |
 | `block` | Yes, the scan exits with code 1 unless an operational error takes precedence | Developer and policy owner |
 | `accepted-exception` | Not currently produced; an exception record does not change the decision | Risk owner and reviewer |
+| `insufficient-evidence` | Yes, the scan exits with code 2 (takes precedence over code 1 and earlier policy outcomes) | Developer or CI operator |
 
 A CI workflow usually relies on the scan's exit code. Findings above the severity threshold or other enabled gates can fail a scan independently of the policy decision. An operational error or an unevaluable required gate can exit with code 2, which takes precedence over code 1. See the [exit codes](../../README.md#exit-codes) for details.
 

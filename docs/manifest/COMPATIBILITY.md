@@ -11,6 +11,8 @@
 - **Major** (`1.x` → `2.0.0`) — required-field changes, removed fields,
   or changed value domains. Old readers must reject with a clear error
   (`safeai manifest validate` does this on the major number).
+  One recorded exception: `1.4.0` adds a value to
+  `summary.policy_decision.outcome` (see *Contract history*).
 
 The legacy `schema_version` string (`1.0`/`1.1`/`1.2`) is frozen history:
 `1.1` added `tool_surface`, `1.2` added `assurance_boundary`, all purely
@@ -29,7 +31,7 @@ forward-tolerant merge. Strict rejection modes may exist for integrity
 - A Contract v1 reader accepts any `schema_version` in
   `{1.0, 1.1, 1.2}` and any `contract.version` with major `1`.
 - A Contract v1 writer emits `schema_version: "1.2"` plus the `contract`
-  block (name `safeai-manifest`, version `1.3.0`, minimum reader `1.0.0`).
+  block (name `safeai-manifest`, version `1.4.0`, minimum reader `1.0.0`).
 
 ## Contract history
 
@@ -39,6 +41,7 @@ forward-tolerant merge. Strict rejection modes may exist for integrity
 | `1.1.0` | 2.12 | New optional section `authority_attestation` (experimental); optional fields `agents[].workload_identity` and `exception_evaluations[].approval` / `approval_state` (`schemas/safeai-manifest/v1.1.0.json`). A 1.0 reader ignores all of them. |
 | `1.2.0` | 2.14 | New optional sections `delegation_changes` and `workload_identity_changes`: the baseline diff's review-only change blocks, null without a baseline (`schemas/safeai-manifest/v1.2.0.json`). Earlier readers ignore them. |
 | `1.3.0` | 2.15 | New optional section `baseline_approval`; optional fields `agents[].governance` and `agents[].workload_identity.identifiers[].link` (`schemas/safeai-manifest/v1.3.0.json`). No existing value domain changes: an identity attributed through a workload uses the existing states. Earlier readers ignore all of them. |
+| `1.4.0` | (unreleased) | Adds `insufficient-evidence` to `summary.policy_decision.outcome` and optional fields `reason_code`, `reason_codes`, and `message` (`schemas/safeai-manifest/v1.4.0.json`). **Breaking for older readers:** adding a value to `outcome` changes an existing value domain — older readers (e.g. SafeAI 2.18 `safeai manifest validate`) reject manifests carrying `insufficient-evidence` (`"must be one of pass, warn, review-required, block, accepted-exception"`). Per the version semantics above this would be a major change; `1.4.0` is a deliberate exception (owner decision, 2026-12-23), because only a refused scan emits the new value, whereas `2.0.0` would make every 1.x reader reject every manifest. Older manifests (1.0.0–1.3.0) continue to validate. |
 - Writers never remove fields within a major version; deprecations are
   announced in `CHANGELOG.md` with at least one minor-version notice
   period before removal in the next major.

@@ -326,7 +326,7 @@ Tool identity (`safeai/analysis/tool_identity.py`), tool surface, and
 capability diff (schema v2) key this model on `(tool_identity,
 capability, access_mode)`; escalation rules (`ESC_*`) and policy
 outcomes (`pass | warn | review-required | block |
-accepted-exception`) decide on *changes* to it. Since v2.5 the model
+accepted-exception | insufficient-evidence`) decide on *changes* to it. Since v2.5 the model
 canonically extends to **Identity** (a name string — service account,
 role, principal) and **Grant** (`(principal, action-pattern,
 resource-pattern, source_ref)` triples from in-repo Terraform /

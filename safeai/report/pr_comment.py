@@ -475,14 +475,40 @@ def render_pr_comment(report, ci_context=None):
     diff = report.get("capability_diff") or {}
     lines = [MARKER, ""]
 
+    policy = report.get("policy_decision") or {}
+    is_insufficient = policy.get("outcome") == "insufficient-evidence"
+    banner = []
+    if is_insufficient:
+        banner.append("### SafeAI — insufficient evidence to pass gate")
+        banner.append("")
+        codes = [sanitize_pr_text(c) for c in (policy.get("reason_codes") or []) if c]
+        if not codes and policy.get("reason_code"):
+            codes = [sanitize_pr_text(policy["reason_code"])]
+        msg = sanitize_pr_text(
+            policy.get("message")
+            or (policy.get("reasons") or ["A required gate input could not be established."])[0]
+        )
+        if codes:
+            code_text = ", ".join(f"`{c}`" for c in codes)
+            banner.append(f"**Decision:** `insufficient-evidence` ({code_text})")
+        else:
+            banner.append("**Decision:** `insufficient-evidence`")
+        banner.append(msg)
+
     if not diff or not diff.get("baseline_available", False):
-        lines.extend(_first_scan_summary(report))
+        if is_insufficient:
+            lines.extend(banner)
+        else:
+            lines.extend(_first_scan_summary(report))
         lines.extend(["", _footer(report)])
         return "\n".join(lines) + "\n"
 
     blocks = _tool_blocks(diff)
     if not blocks:
-        lines.append("### SafeAI — no capability escalations in this change")
+        if is_insufficient:
+            lines.extend(banner)
+        else:
+            lines.append("### SafeAI — no capability escalations in this change")
         delegation_lines = _delegation_changes(diff, budget=(MAX_LINES - 6) // 2)
         if delegation_lines:
             lines.extend([""] + delegation_lines)
@@ -491,6 +517,10 @@ def render_pr_comment(report, ci_context=None):
             lines.extend([""] + identity_lines)
         lines.extend(["", _footer(report)])
         return "\n".join(lines) + "\n"
+
+    if is_insufficient:
+        lines.extend(banner)
+        lines.append("")
 
     total = sum(len(block["escalations"]) for block in blocks)
     heading = (
