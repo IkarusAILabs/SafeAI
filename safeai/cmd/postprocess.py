@@ -872,6 +872,7 @@ class ScanPostProcessor:
                     "fail_on_escalation": self.args.fail_on_escalation,
                     "scorecard_fail_under": self.args.scorecard_fail_under,
                 },
+                failed_gates=self._failed_gates(),
             )
             # --scorecard PATH: Markdown report (the canonical scorecard path).
             # --scorecard-md PATH: explicit Markdown alias.
@@ -929,9 +930,51 @@ class ScanPostProcessor:
                 file=sys.stderr,
             )
 
-    def _compute_exit_code(self):
+    def _failed_gates(self):
+        """Name the requested gates, other than the severity threshold, that trip.
+
+        Reads the report only, so the scorecard can be told before the exit
+        code is computed. Usage errors stay in ``_compute_exit_code``: a
+        diff gate without a baseline is not named here. The score gate is
+        the scorecard's own, because it needs the score.
+        """
         import fnmatch
 
+        from safeai.analysis.capability_diff import authority_gate_tripped
+        from safeai.severity import SEVERITIES
+
+        levels = list(SEVERITIES)
+        diff = self.report.get("capability_diff") or {}
+        gates = []
+
+        threshold = self.args.fail_on_escalation
+        # Lane-B capabilities are reported but never fail this gate (v2.9).
+        highest = diff.get("highest_gating_escalation", diff.get("highest_escalation"))
+        if (threshold and self.args.baseline and highest in levels
+                and levels.index(highest) >= levels.index(threshold)):
+            gates.append("--fail-on-escalation")
+
+        threshold = getattr(self.args, "fail_on_authority_change", None)
+        if (threshold and self.args.baseline
+                and authority_gate_tripped(diff.get("tools") or [], threshold)):
+            gates.append("--fail-on-authority-change")
+
+        candidates = [f for f in self.report["findings"] if f.get("status") != "suppressed"]
+        if self.args.fail_on_new:
+            candidates = [f for f in candidates if f.get("status") in {"new", "regressed"}]
+        rule_ids = {str(f.get("rule_id") or "") for f in candidates}
+
+        patterns = getattr(self.args, "fail_on_rule", None) or []
+        if any(fnmatch.fnmatch(rule, pattern) for rule in rule_ids for pattern in patterns):
+            gates.append("--fail-on-rule")
+
+        categories = getattr(self.args, "fail_on_category", None) or []
+        prefixes = tuple(p for c in categories for p in FAIL_ON_CATEGORY_PREFIXES.get(c, ()))
+        if prefixes and any(rule.startswith(prefixes) for rule in rule_ids):
+            gates.append("--fail-on-category")
+        return gates
+
+    def _compute_exit_code(self):
         from safeai.severity import SEVERITIES
 
         LEVELS = list(SEVERITIES)
@@ -992,27 +1035,18 @@ class ScanPostProcessor:
         # change can add no new findings while still handing a named tool new
         # authority. It never relaxes the existing thresholds, only adds to
         # them, so default exit semantics are unchanged.
-        if self.args.fail_on_escalation:
-            if not self.args.baseline:
-                self.parser.error("--fail-on-escalation requires --baseline")
-            diff = self.report.get("capability_diff") or {}
-            # Lane-B capabilities are reported but never fail this gate (v2.9).
-            highest = diff.get("highest_gating_escalation", diff.get("highest_escalation"))
-            if highest in LEVELS and LEVELS.index(highest) >= LEVELS.index(self.args.fail_on_escalation):
-                fail = True
+        if self.args.fail_on_escalation and not self.args.baseline:
+            self.parser.error("--fail-on-escalation requires --baseline")
 
         # --fail-on-authority-change gates on material authority change
         # classes (Lane A deterministic). Inferred-only changes print as
         # review questions and never fail this gate; UNKNOWN never fails.
-        fail_on_authority = getattr(self.args, "fail_on_authority_change", None)
-        if fail_on_authority:
-            if not self.args.baseline:
-                self.parser.error("--fail-on-authority-change requires --baseline")
-            from safeai.analysis.capability_diff import authority_gate_tripped
+        if getattr(self.args, "fail_on_authority_change", None) and not self.args.baseline:
+            self.parser.error("--fail-on-authority-change requires --baseline")
 
-            tools = ((self.report.get("capability_diff") or {}).get("tools") or [])
-            if authority_gate_tripped(tools, fail_on_authority):
-                fail = True
+        # The same list the scorecard was given, so the two cannot disagree.
+        if self._failed_gates():
+            fail = True
 
         # --scorecard-fail-under is an additional score-based gate. It never
         # relaxes the existing thresholds, only adds to them. The score is
@@ -1038,31 +1072,5 @@ class ScanPostProcessor:
         fail_on_rule = getattr(self.args, "fail_on_rule", None) or []
         if fail_on_rule:
             self._check_rule_patterns(fail_on_rule)
-            for finding in candidates:
-                rule_id = finding.get("rule_id", "")
-                for pattern in fail_on_rule:
-                    if fnmatch.fnmatch(rule_id, pattern):
-                        fail = True
-                        break
-                if fail:
-                    break
-
-        # --fail-on-category: fail when any finding belongs to a category.
-        # Categories are mapped from rule_id prefixes. Multiple categories
-        # are OR'd (any match triggers failure).
-        fail_on_category = getattr(self.args, "fail_on_category", None) or []
-        if fail_on_category:
-            for finding in candidates:
-                rule_id = finding.get("rule_id", "")
-                for cat in fail_on_category:
-                    prefixes = FAIL_ON_CATEGORY_PREFIXES.get(cat, set())
-                    for prefix in prefixes:
-                        if rule_id.startswith(prefix):
-                            fail = True
-                            break
-                    if fail:
-                        break
-                if fail:
-                    break
 
         return 1 if fail else 0

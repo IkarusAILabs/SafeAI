@@ -77,6 +77,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status of an ordinary scan. It now shows `fail`, with the reason in
   the Markdown and in the new optional `summary.insufficient_evidence`
   field. The score and the other status values are unchanged.
+- **The scorecard hid most failed gates.** A scan that failed on
+  `--fail-on-escalation`, `--fail-on-authority-change`, `--fail-on-rule`,
+  `--fail-on-category` or `--scorecard-fail-under` alone exited 1 with a
+  scorecard status of `warn`. The status is now `fail`, and the gates are
+  named in the Markdown and in the new optional `summary.failed_gates`
+  field. Exit codes and the score are unchanged.
 - **`census.py agreement` dropped answers silently** (research tooling,
   C-5). An `unknown`, empty or misspelt cell left the denominator without
   a trace. `unknown` and `n/a` are now counted next to each attribute's

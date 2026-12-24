@@ -314,14 +314,16 @@ def compute_category_scores(findings: list[dict]) -> list[dict]:
 
 
 def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
-                    scan_args: dict | None = None) -> dict:
+                    scan_args: dict | None = None, failed_gates=()) -> dict:
     """Build the SafeAI Security Scorecard dict from a scan report.
 
     ``scan_meta`` must contain ``scan_id``, ``started_at``, ``completed_at``.
     ``policy_decision`` must contain ``outcome`` and ``reasons``.
     ``scan_args`` is the parsed CLI args namespace (for ``fail_on`` etc.).
+    ``failed_gates`` names the other requested gates that fail this scan.
     """
     scan_args = scan_args or {}
+    failed_gates = list(failed_gates)
     findings = report.get("findings", [])
     suppressed = [f for f in findings if f.get("status") == "suppressed"]
     active = [f for f in findings if f.get("status") != "suppressed"]
@@ -366,6 +368,14 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
     else:
         # No active findings at all.
         status = "pass"
+
+    # The other gates fail the scan whatever the findings' severity, so the
+    # findings alone would read as an ordinary "pass" or "warn".
+    fail_under = scan_args.get("scorecard_fail_under")
+    if fail_under is not None and round(overall_score, 1) < fail_under:
+        failed_gates.append("--scorecard-fail-under")
+    if failed_gates:
+        status = "fail"
 
     # New/resolved counts from baseline comparison.
     baseline = report.get("baseline") or {}
@@ -457,6 +467,8 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
             "scorecard_fail_under": scan_args.get("scorecard_fail_under"),
         },
     }
+    if failed_gates:
+        scorecard["summary"]["failed_gates"] = failed_gates
     if refused:
         scorecard["summary"]["insufficient_evidence"] = {
             "reason_codes": list(policy_decision.get("reason_codes") or []),
@@ -542,6 +554,8 @@ def render_scorecard_md(scorecard: dict) -> str:
         "",
         *([(f"**A requested gate could not be evaluated.** {_escape_md(refusal['message'])} "
             "The score covers only what was analysed."), ""] if refusal else []),
+        *([f"**Failed gates:** {', '.join(f'`{g}`' for g in summary['failed_gates'])}", ""]
+          if summary.get("failed_gates") else []),
         "## Category scores",
         "",
         "| Category | Score | Status | Findings |",

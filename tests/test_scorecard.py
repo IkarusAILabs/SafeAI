@@ -871,3 +871,67 @@ def test_scorecard_schema_catches_policy_type_drift():
     }
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(bad, schema)
+
+
+GATE_SOURCE = """\
+{head}from langchain.agents import AgentExecutor
+from langchain.tools import tool
+
+
+@tool
+def act(q: str) -> str:
+    \"\"\"Act.\"\"\"
+    {body}
+    return q
+
+
+ex = AgentExecutor(agent=None, tools=[act])
+"""
+
+
+@pytest.mark.parametrize(("gate", "flag"), [
+    (["--fail-on-escalation", "high"], "--fail-on-escalation"),
+    (["--fail-on-authority-change", "material"], "--fail-on-authority-change"),
+    (["--fail-on-rule", "CAP_shell"], "--fail-on-rule"),
+    (["--fail-on-category", "capability"], "--fail-on-category"),
+    (["--scorecard-fail-under", "10"], "--scorecard-fail-under"),
+])
+def test_scorecard_agrees_with_a_failed_gate(tmp_path, gate, flag):
+    """A gate that fails the scan is a failed scorecard, and is named."""
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "p"
+    project.mkdir()
+    source, base = project / "agent.py", tmp_path / "base.json"
+    card_json, card_md = tmp_path / "c.json", tmp_path / "c.md"
+    argv = ["scan", str(project), "--no-registry", "--sarif", str(tmp_path / "o.sarif"),
+            "--scorecard-json", str(card_json), "--scorecard", str(card_md)]
+
+    def summary():
+        data = json.loads(card_json.read_text(encoding="utf-8"))
+        return data["safeai_security_scorecard"]["summary"]
+
+    source.write_text(GATE_SOURCE.format(head="", body="pass"), encoding="utf-8")
+    assert main([*argv, "--json", str(base)]) == 0
+    source.write_text(GATE_SOURCE.format(head="import subprocess\n",
+                                         body="subprocess.run([q])"), encoding="utf-8")
+    assert main([*argv, "--baseline", str(base)]) == 0  # the control: no gate requested
+    assert summary()["status"] == "warn"
+    assert "failed_gates" not in summary()
+    score = summary()["score"]
+
+    assert main([*argv, "--baseline", str(base), *gate]) == 1
+    assert summary()["status"] == "fail"
+    assert summary()["failed_gates"] == [flag]
+    assert summary()["score"] == score
+    assert f"**Failed gates:** `{flag}`" in card_md.read_text(encoding="utf-8")
+
+
+def test_scorecard_does_not_name_a_gate_that_passed(tmp_path):
+    path = tmp_path / "c.json"
+    proc = _run_safeai([os.path.join(FIXTURES, "clean"), "--no-registry",
+                        "--scorecard-json", str(path), "--fail-on-rule", "CAP_shell",
+                        "--scorecard-fail-under", "0"])
+    assert proc.returncode == 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert "failed_gates" not in data["safeai_security_scorecard"]["summary"]
