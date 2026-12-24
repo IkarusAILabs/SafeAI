@@ -17,6 +17,7 @@ from safeai.analysis.semantic import (
     resolve_symbol,
     resolve_symbol_origin,
 )
+from safeai.analysis.tool_bodies import attach_tool_bodies, tool_units
 from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
 
@@ -73,6 +74,17 @@ def _tool_functions(doc):
     return list(dict.fromkeys(names))
 
 
+def _tool_units(doc, content):
+    """``{function or class: tool name}`` for the tools this file registers.
+
+    A function keeps its own name even when it is registered under another,
+    so the tool keys in existing baselines stay valid.
+    """
+    units = {unit: name if unit in doc.classes else unit
+             for unit, name in tool_units(content).items()}
+    return {**units, **{fn: fn for fn in _tool_functions(doc)}}
+
+
 @register_parser
 class AutoGenParser:
     name = "autogen"
@@ -108,17 +120,17 @@ class AutoGenParser:
         models = []
         capabilities = []
         relationships = []
-        tool_functions = set(_tool_functions(doc))
+        units = _tool_units(doc, content)
 
         for call in doc.calls:
             # The tool that holds this call's authority, when the call is in
             # the body of a function registered as a tool; otherwise None
             # and the capability stays unattributed.
             owner = call.get("function")
-            owned = ({"tool_identity": make_tool_identity("tool", owner, self.name,
+            owned = ({"tool_identity": make_tool_identity("tool", units.get(owner), self.name,
                                                           source_path=path),
                       "line": call.get("line")}
-                     if owner in tool_functions else {})
+                     if owner in units else {})
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
@@ -160,12 +172,10 @@ class AutoGenParser:
                     "shell_execution", "Shell", self.name, call["name"],
                     confidence=0.9, risk_weight=1.6,
                     resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
-                    **owned,
                 ))
                 package_manager = package_managers.call_capability(
                     call, self.name,
                     resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
-                    tool_identity=owned.get("tool_identity"),
                 )
                 if package_manager:
                     capabilities.append(package_manager)
@@ -175,14 +185,13 @@ class AutoGenParser:
                     "filesystem_access", "Filesystem", self.name, call["name"],
                     confidence=0.85, risk_weight=1.2,
                     resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
-                    **owned,
                 ))
 
         declared = {t["name"] for t in tools}
-        for fn in _tool_functions(doc):
-            if fn not in declared:
-                tools.append({"name": fn, "line": (doc.functions.get(fn) or {}).get("line"),
-                              "evidence": "tool_function"})
+        for unit, name in units.items():
+            if name not in declared:
+                line = (doc.functions.get(unit) or doc.classes.get(unit) or {}).get("line")
+                tools.append({"name": name, "line": line, "evidence": "tool_function"})
 
         if not agents:
             agent_patterns = re.findall(r"AssistantAgent\(([^)]*)\)|UserProxyAgent\(([^)]*)\)", content)
@@ -201,7 +210,7 @@ class AutoGenParser:
         if not agents and not tools:
             return None
 
-        return {
+        result = {
             "framework": "autogen",
             "agents": agents,
             "tools": tools,
@@ -212,3 +221,7 @@ class AutoGenParser:
             "parser_confidence": 0.85,
             "detection_evidence": ["imports:autogen", "ast:calls"],
         }
+        # The shell and file calls above are reported without their tool; this
+        # replaces those in function bodies with attributed ones, and adds
+        # HTTP calls and access modes, as for every other framework.
+        return attach_tool_bodies(result, path, content, self.name, units=units)

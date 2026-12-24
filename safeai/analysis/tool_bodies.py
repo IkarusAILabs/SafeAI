@@ -242,9 +242,13 @@ BODY_CAPABILITIES = frozenset({"shell_execution", "filesystem_access", "package_
                                "external_apis"})
 
 
-def attach_tool_bodies(parsed, path, content, framework, as_names=False):
-    """Add function-body capabilities and tool entries to one parser result, in place."""
-    units = tool_units(content)
+def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):
+    """Add function-body capabilities and tool entries to one parser result, in place.
+
+    ``units`` replaces :func:`tool_units` for a parser that finds its own.
+    """
+    if units is None:
+        units = tool_units(content)
     if not units:
         return parsed
     doc = build_semantic_document(path, content)

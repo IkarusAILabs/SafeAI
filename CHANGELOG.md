@@ -72,6 +72,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   evidence, do not trigger it. **On upgrade**, `block` can fail, and
   `review` can ask for review, where they did not before. The default
   is unchanged.
+- **AutoGen tools were missing access modes and HTTP calls.** AutoGen had
+  its own attribution code. It reported a file opened for writing as
+  `read`, and did not report HTTP calls at all. It now uses the same code
+  as the other frameworks. Tools declared with `async def` under a
+  `register_for_llm` or `register_for_execution` decorator, and
+  `BaseTool` classes, are recognised too. A tool keeps its function name
+  as its key, so existing baselines still match. **On upgrade**, the
+  first comparison can report this authority as new or wider, and a
+  change gate can fail on code that did not change.
 - **The scorecard hid a refused gate.** When a requested gate could not
   be evaluated and the scan exited 2, the scorecard still showed the
   status of an ordinary scan. It now shows `fail`, with the reason in

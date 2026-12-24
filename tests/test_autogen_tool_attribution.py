@@ -89,6 +89,104 @@ def test_decorated_tool(tmp_path):
     assert surface["tool:restart-service"] == {"shell_execution": "execute"}
 
 
+CALLS = [
+    ("subprocess.run(['ls'])", "shell_execution", "execute"),
+    ("open('x', 'w').write('y')", "filesystem_access", "write"),
+    ("open('x')", "filesystem_access", "read"),
+    ("os.remove('x')", "filesystem_access", "mutate"),
+    ("Path('x').write_text('y')", "filesystem_access", "write"),
+    ("requests.post('https://e.example/x')", "external_apis", "write"),
+    ("requests.get('https://e.example/x')", "external_apis", "read"),
+]
+PROJECT = """\
+import os
+import subprocess
+from pathlib import Path
+
+import requests
+from autogen import AssistantAgent, UserProxyAgent, register_function
+
+a = AssistantAgent("a")
+b = UserProxyAgent("b")
+
+
+def helper():
+    {helper}
+
+
+{decorator}
+{define} act(q: str) -> str:
+    {tool}
+    return q
+
+
+{tail}
+"""
+
+
+def _project(tool, helper="pass", form="agentchat", define="def"):
+    decorator, tail = {
+        "agentchat": ("", "c = AssistantAgent('c', tools=[act])"),
+        "register_function": ("", "register_function(act, caller=a, executor=b, description='d')"),
+        "decorator": ("@b.register_for_execution()\n@a.register_for_llm(description='d')", ""),
+    }[form]
+    return PROJECT.format(tool=tool, helper=helper, decorator=decorator, define=define, tail=tail)
+
+
+@pytest.mark.parametrize(("call", "capability", "mode"), CALLS)
+def test_access_mode_of_a_call_in_the_tool(tmp_path, call, capability, mode):
+    surface = _surface(tmp_path, _project(call))
+    assert surface["tool:act"] == {capability: mode}
+    assert capability not in surface.get("unknown:unattributed", {})
+
+
+@pytest.mark.parametrize(("call", "capability", "mode"), CALLS)
+def test_a_call_in_a_helper_is_unattributed_never_dropped(tmp_path, call, capability, mode):
+    surface = _surface(tmp_path, _project("helper()", helper=call))
+    assert surface["unknown:unattributed"][capability] == mode
+    assert "tool:act" not in surface
+
+
+@pytest.mark.parametrize("define", ["def", "async def"])
+@pytest.mark.parametrize("form", ["agentchat", "register_function", "decorator"])
+def test_every_registration_form_sync_and_async(tmp_path, form, define):
+    surface = _surface(tmp_path, _project("requests.post('https://e.example')",
+                                          form=form, define=define))
+    assert surface["tool:act"] == {"external_apis": "write"}
+
+
+def test_a_renamed_tool_keeps_its_function_name(tmp_path):
+    # Baselines made before this change hold the function's name.
+    surface = _surface(tmp_path, """
+        import subprocess
+        from autogen_agentchat.agents import AssistantAgent
+        from autogen_core.tools import FunctionTool
+
+        def act(q):
+            return subprocess.run([q], check=False)
+
+        tool = FunctionTool(act, name="other", description="d")
+        agent = AssistantAgent("agent", model_client=None, tools=[tool])
+    """)
+    assert surface["tool:act"] == {"shell_execution": "execute"}
+    assert "tool:other" not in surface
+
+
+def test_a_tool_going_from_read_to_write_trips_the_authority_gate(tmp_path):
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "p"
+    project.mkdir()
+    source, base = project / "team.py", tmp_path / "base.json"
+    argv = ["scan", str(project), "--no-registry", "--sarif", str(tmp_path / "o.sarif")]
+    gate = ["--baseline", str(base), "--fail-on-authority-change", "material"]
+    source.write_text(_project("requests.get('https://e.example')"), encoding="utf-8")
+    assert main([*argv, "--json", str(base)]) == 0
+    assert main([*argv, *gate]) == 0
+    source.write_text(_project("requests.post('https://e.example')"), encoding="utf-8")
+    assert main([*argv, *gate]) == 1
+
+
 def test_calls_outside_tools_stay_unattributed(tmp_path):
     surface = _surface(tmp_path, """
         import subprocess

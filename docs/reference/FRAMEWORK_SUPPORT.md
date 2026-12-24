@@ -173,6 +173,11 @@ Detection evidence recorded on a successful parse: `imports:autogen`, `ast:calls
 - **External APIs** — model constructor calls matching OpenAI, Azure, Bedrock, or Anthropic (`confidence=0.8`)
 - **Shell** — resolved call names containing `subprocess`, `os.system`, or `popen` (`confidence=0.9`)
 - **Filesystem** — calls to `open` itself (`open`, `io.open`) or names containing `pathlib`, `os.remove`, or `os.write` (`confidence=0.85`). `OpenAI…` and `urlopen` are not file access.
+- **HTTP** — in a file that registers a tool, `requests`, `httpx`, `aiohttp` and `urlopen` calls inside functions (`confidence=0.85`)
+
+In a file that registers a tool, shell, file and HTTP calls inside
+functions carry an access mode taken from the call (`open(p, "w")` and
+`requests.post` are `write`).
 
 **Tool attribution.** A capability is attributed to a tool when the call
 that confers it is in the body of a function the same file registers as
