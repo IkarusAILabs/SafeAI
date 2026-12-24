@@ -1,0 +1,1 @@
+{"case": "adversarial/mcp_unresolved_auth_multi_server", "category": "adversarial", "description": "Two MCP servers use unresolved placeholder credentials; auth-missing fires and delete_secret stays isolated to vault-admin.", "version": "v2.6"}

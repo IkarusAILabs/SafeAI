@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "github-reader": {
+      "command": "npx",
+      "args": ["-y", "@safeai/github-mcp-server"],
+      "tools": ["query", "list_items"]
+    },
+    "postgres-writer": {
+      "command": "npx",
+      "args": ["-y", "@safeai/postgres-mcp-server"],
+      "tools": ["query", "delete_record"]
+    }
+  }
+}

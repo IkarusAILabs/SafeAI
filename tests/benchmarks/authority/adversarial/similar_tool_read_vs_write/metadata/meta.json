@@ -1,0 +1,1 @@
+{"case": "adversarial/similar_tool_read_vs_write", "category": "adversarial", "description": "Near-identical tool names (get_report, get_report_meta, put_report) preserve separate read vs write access modes without cross-tool bleed.", "version": "v2.6"}

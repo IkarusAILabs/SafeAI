@@ -1,0 +1,1 @@
+{"case": "adversarial/mcp_multi_server_privilege_gap", "category": "adversarial", "description": "Three MCP servers with distinct privilege tiers (read, mutate, execute) keep capabilities and access modes strictly isolated per server.", "version": "v2.6"}

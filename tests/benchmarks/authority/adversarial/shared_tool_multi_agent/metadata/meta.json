@@ -1,0 +1,1 @@
+{"case": "adversarial/shared_tool_multi_agent", "category": "adversarial", "description": "Three agents share one write tool implementation; the capability is attributed once to the shared tool without fabricating duplicates.", "version": "v2.6"}

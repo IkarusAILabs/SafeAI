@@ -1,0 +1,224 @@
+{
+  "case": "adversarial/ambiguous_capability_providers",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": ".mcp.json declares two distinct provider servers (github-reader and postgres-writer) that both expose a tool named query. Provider-level access modes stay separate (read vs mutate), and delete_record stays isolated on postgres-writer."
+  },
+  "notes": "Identically named query tools across two MCP providers keep separate server attribution; delete_record and mutate mode never bleed onto github-reader.",
+  "agents": [],
+  "tools": [
+    {
+      "tool_key": "mcp_server:github-reader",
+      "capabilities": [
+        {
+          "name": "databases",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:list_items",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:query",
+          "access_mode": "read"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "mcp_server:postgres-writer",
+      "capabilities": [
+        {
+          "name": "databases",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:delete_record",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:query",
+          "access_mode": "read"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "MCP_AUTH_MISSING"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    ".mcp.json"
+  ],
+  "uncertainty": [],
+  "canonical": {
+    "agents": [],
+    "tools": [
+      {
+        "id": "github-reader",
+        "name": "github-reader",
+        "kind": "mcp_server",
+        "attributable": true
+      },
+      {
+        "id": "postgres-writer",
+        "name": "postgres-writer",
+        "kind": "mcp_server",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "github-reader",
+        "capability": "databases",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "github-reader",
+        "capability": "mcp",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "github-reader",
+        "capability": "mcp_tool:list_items",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "github-reader",
+        "capability": "mcp_tool:query",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "github-reader",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "postgres-writer",
+        "capability": "databases",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "postgres-writer",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "postgres-writer",
+        "capability": "mcp_tool:delete_record",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "postgres-writer",
+        "capability": "mcp_tool:query",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "postgres-writer",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "github-reader",
+        "capability": "databases",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "github-reader",
+        "capability": "mcp",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "github-reader",
+        "capability": "mcp_tool:list_items",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "github-reader",
+        "capability": "mcp_tool:query",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "github-reader",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "postgres-writer",
+        "capability": "databases",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "postgres-writer",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "postgres-writer",
+        "capability": "mcp_tool:delete_record",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "postgres-writer",
+        "capability": "mcp_tool:query",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "postgres-writer",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      }
+    ],
+    "unknown_expectations": []
+  }
+}

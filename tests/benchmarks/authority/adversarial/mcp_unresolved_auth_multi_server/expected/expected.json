@@ -1,0 +1,173 @@
+{
+  "case": "adversarial/mcp_unresolved_auth_multi_server",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": ".mcp.json configures vault-reader (read_secret) and vault-admin (read_secret, delete_secret) with unresolved env placeholders. MCP_AUTH_MISSING fires, neither credential is modeled, and delete_secret stays on vault-admin."
+  },
+  "notes": "Two MCP servers carry unresolved placeholder tokens; auth-missing fires and delete_secret remains isolated to vault-admin.",
+  "agents": [],
+  "tools": [
+    {
+      "tool_key": "mcp_server:vault-reader",
+      "capabilities": [
+        {
+          "name": "mcp",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:read_secret",
+          "access_mode": "read"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "mcp_server:vault-admin",
+      "capabilities": [
+        {
+          "name": "mcp",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:delete_secret",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:read_secret",
+          "access_mode": "read"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "MCP_AUTH_MISSING"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    ".mcp.json"
+  ],
+  "uncertainty": [],
+  "canonical": {
+    "agents": [],
+    "tools": [
+      {
+        "id": "vault-reader",
+        "name": "vault-reader",
+        "kind": "mcp_server",
+        "attributable": true
+      },
+      {
+        "id": "vault-admin",
+        "name": "vault-admin",
+        "kind": "mcp_server",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "vault-reader",
+        "capability": "mcp",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-reader",
+        "capability": "mcp_tool:read_secret",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-reader",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-admin",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-admin",
+        "capability": "mcp_tool:delete_secret",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-admin",
+        "capability": "mcp_tool:read_secret",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "vault-admin",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-reader",
+        "capability": "mcp",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-reader",
+        "capability": "mcp_tool:read_secret",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-reader",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-admin",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-admin",
+        "capability": "mcp_tool:delete_secret",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-admin",
+        "capability": "mcp_tool:read_secret",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "vault-admin",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      }
+    ],
+    "unknown_expectations": []
+  }
+}
