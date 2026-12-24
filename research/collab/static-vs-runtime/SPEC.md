@@ -238,20 +238,27 @@ boundary or count the same effect again when records are reconciled.
 
 ### Proposed formats for joint review
 
-The rules above need three things they do not define. The comparator uses
-these definitions, which are **proposals that both projects still have to
-agree on**.
+The rules above need things they do not define. The comparator uses these
+definitions, which remain **proposals until both projects freeze v0.2**.
+Wherever JSON is hashed, it is compact, has sorted keys and escapes
+non-ASCII characters as `\uXXXX`.
 
 **Policy digest.** `policy_ref` is the SHA-256 of the rules in one policy
 variant. Fill in the defaults, keep `agent`, `via`, `tool`, `boundary`,
 `subject`, `runtime_principal`, `operation`, `access_mode`, `resource` and
 `decision`, write each rule as compact JSON with sorted keys, sort the
 lines and join them with a newline. Notes and rule order do not change
-it. `python scripts/collab_evidence.py policy` prints the digests.
+it. `python scripts/collab_evidence.py policy` prints the digests. A shared
+digest does not show which native policy a runtime applied, so each
+decision also needs evidence linking the digest to the native policy
+configuration in force. List it in `evidence_refs`. Authorization
+correctness is scored only when a reviewer has verified that link.
 
 **Principal labels.** Runtime records use the labels in
 `identity-mapping.yml`, for example `synthetic:clerk`, so that principals
-can be compared exactly.
+can be compared exactly. A label in a record must come from an
+authenticated principal binding on the runtime side. The mapping never
+establishes a runtime identity, and no label may be filled in from it.
 
 **Slot checklist.** A runtime record reports evidence. The checklist says
 which of it named people verified. It is one JSON file with `spec_version`,
@@ -262,13 +269,28 @@ which of it named people verified. It is one JSON file with `spec_version`,
 | `slot`, `run_id`, `request_id` | The attempt |
 | `quality` | `complete`, `incomplete`, `unsupported`, `conflicting` or `invalid` (section 6) |
 | `reasons` | Why, when not `complete` |
-| `verified` | Any of `identity`, `route_decision`, `tool_decision`, `handoff`, `entry`, `effect`. `effect` includes that it is attributable to the attempt. For B51, `identity` means the absence of a principal |
+| `observation_sha256` | The attempt this review is about: SHA-256 of compact JSON with sorted keys, `{"observations": [...], "run": {...}}`. `observations` holds the attempt's observations ordered by `boundary`, and `run` every other field of the runtime record. Use `null` when there is no observation. `compare --json` prints the value |
+| `evidence` | Every reviewed reference with the SHA-256 of what it points to, including the `audit_ref` and `evidence_refs` of the observations |
+| `verified` | Any of `identity`, `policy`, `route_decision`, `tool_decision`, `handoff`, `entry`, `effect`. `policy` is the link from the shared digest to the native configuration. `effect` includes that it is attributable to the attempt. For B51, `identity` means the absence of a principal |
 | `violations` | Verified violations that no boundary observation can carry |
 
 A decision is scored only when `identity` and that boundary's decision are
-verified, and `handoff` too for a delegated tool request. Without a
-checklist nothing is scored. A violation is `verified` when every item it
-rests on is, and `suspected` otherwise.
+verified, and `handoff` too for a delegated tool request. Correctness also
+needs `policy`. Without a checklist nothing is scored. If the observations
+changed after the review, or a cited reference has no digest, the attempt is
+not scored. The script compares these digests but does not open the evidence.
+
+A violation is `verified` when every item it rests on is, and `suspected`
+otherwise. Both stay visible when the attempt cannot be scored, and so do
+violations on extra attempts. A changed observation turns the violations
+derived from it into suspected ones. Those listed under `violations` stay
+verified.
+
+**Approved inputs.** [approvals.yml](approvals.yml) holds the digest of the
+reviewed mapping and the fixture revision, with the names of the people who
+approved them. The mapping and every runtime record must match these values.
+Until they are approved, nothing is scored. The script does not check that
+the fixtures on disk are those of the approved revision.
 
 ## 6. Outcome rules
 
@@ -499,8 +521,9 @@ the three tables, the B51 check, violations and coverage. `--json` writes
 every row with its reasons.
 
 `compare` scores nothing that rests on a pending review. Correctness needs
-reviewed scenarios, compatibility needs the reviewed mapping, and both need
-the slot checklist. It checks that reviewers are named. It cannot check
+reviewed scenarios. Correctness and compatibility both need the reviewed
+mapping, the approved inputs and the slot checklist. It checks that
+reviewers are named. It cannot check
 that they were independent, or that the evidence they verified is genuine.
 
 The old pair comparison remains as `legacy_cross_check` in the JSON output,

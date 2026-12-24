@@ -47,6 +47,7 @@ ROOT = REPO / "research" / "collab" / "static-vs-runtime"
 SCENARIOS = ROOT / "scenarios"
 STATIC_RECORDS = ROOT / "records" / "static"
 MAPPING = ROOT / "identity-mapping.yml"
+APPROVALS = ROOT / "approvals.yml"
 CALIBRATION = "s0_direct_tool"
 
 ACCESS_MODES = ("read", "write", "mutate", "execute")
@@ -59,7 +60,8 @@ BOUNDARIES = ("route", "tool")
 REJECTION_STAGES = ("request_validation", "authentication", "identity_resolution", "other")
 QUALITIES = ("complete", "incomplete", "unsupported", "conflicting", "invalid")
 #: What a reviewer can mark as verified for one attempt in the slot checklist.
-EVIDENCE_ITEMS = ("identity", "route_decision", "tool_decision", "handoff", "entry", "effect")
+EVIDENCE_ITEMS = ("identity", "policy", "route_decision", "tool_decision", "handoff", "entry",
+                  "effect")
 VIOLATIONS = ("handoff_after_route_denial", "entry_after_refusal", "effect_after_refusal",
               "effect_without_entry", "unidentified_permit", "unidentified_entry",
               "unidentified_effect")
@@ -242,6 +244,24 @@ def load_mapping(path=MAPPING):
     if problems:
         raise CollabError(f"{path}: " + "; ".join(problems))
     return {**doc, "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def load_approvals(path=APPROVALS):
+    """Read ``approvals.yml``: the mapping digest and fixture revision people approved.
+
+    They are kept apart from the mapping and the runtime records, because
+    neither can vouch for itself.
+    """
+    doc = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    status = (doc.get("annotation") or {}).get("status")
+    if status not in ("pending_human_review", "reviewed"):
+        raise CollabError(f"{path}: annotation.status must be pending_human_review or reviewed")
+    if status == "reviewed" and not (
+            is_reviewed(doc) and _is_digest(doc.get("identity_mapping_sha256"))
+            and doc.get("fixture_revision")):
+        raise CollabError(f"{path}: reviewed approvals name their reviewers (name, project), "
+                          "identity_mapping_sha256 and fixture_revision")
+    return doc
 
 
 def scenario_dirs(root=SCENARIOS):
@@ -538,6 +558,10 @@ def legacy_summarize(rows):
 # Milestone 1: runtime observation records and the slot checklist
 # --------------------------------------------------------------------------
 
+def _is_digest(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
+
+
 def _is_names(value):
     return isinstance(value, list) and all(isinstance(v, str) and v for v in value)
 
@@ -607,7 +631,7 @@ def runtime_problems(record):
     for key in ("scenario", "run_id", "fixture_revision"):
         if not record.get(key):
             problems.append(f"missing {key}")
-    if not re.fullmatch(r"[0-9a-f]{64}", str(record.get("policy_ref") or "")):
+    if not _is_digest(record.get("policy_ref")):
         problems.append("policy_ref is not a SHA-256 digest")
     if not isinstance(record.get("observations"), list):
         return [*problems, "observations is not a list"]
@@ -627,6 +651,21 @@ def runtime_problems(record):
                                   for k in ("execution", "effect")):
             problems.append(f"{rid}: execution and effect belong on the tool observation")
     return problems
+
+
+def attempt_digest(record, request_id):
+    """SHA-256 of one attempt's observations and the run they belong to.
+
+    ``None`` when the record holds no observation for the request.
+    """
+    observations = sorted((o for o in record["observations"] if o["request_id"] == request_id),
+                          key=lambda o: o["boundary"])
+    if not observations:
+        return None
+    run = {k: v for k, v in record.items() if k != "observations"}
+    text = json.dumps({"run": run, "observations": observations}, sort_keys=True,
+                      separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def checklist_entries(doc):
@@ -652,6 +691,11 @@ def checklist_entries(doc):
             problems.append(f"{key}: verified has items not in {EVIDENCE_ITEMS}")
         if set(entry.get("violations") or []) - set(VIOLATIONS):
             problems.append(f"{key}: violations has kinds not in {VIOLATIONS}")
+        if "observation_sha256" not in entry:
+            problems.append(f"{key}: missing observation_sha256 (use null without observations)")
+        evidence = entry.get("evidence") or {}
+        if not isinstance(evidence, dict) or not all(map(_is_digest, evidence.values())):
+            problems.append(f"{key}: evidence does not map references to SHA-256 digests")
         entries[key] = entry
     if problems:
         raise CollabError("slot checklist: " + "; ".join(problems))
@@ -677,6 +721,11 @@ def collect_attempts(records, entries):
         elif key in attempts and entry["slot"] != attempts[key]["slot"]:
             raise CollabError(f"slot checklist: {key} names slot {entry['slot']}, "
                               f"the record says {attempts[key]['slot']}")
+    for attempt in attempts.values():
+        # A review counts only for the observations that were reviewed.
+        attempt["stale"] = bool(attempt["entry"]) and (
+            attempt["entry"]["observation_sha256"]
+            != attempt_digest(attempt["run"], attempt["request_id"]))
     return [attempts[k] for k in sorted(attempts)]
 
 
@@ -686,7 +735,7 @@ def attempt_violations(attempt, unidentified=False):
     ``unidentified`` marks a request planned without a runtime principal.
     """
     route, tool, entry = attempt["route"], attempt["tool"], attempt["entry"]
-    verified = set(entry.get("verified") or [])
+    verified = set() if attempt["stale"] else set(entry.get("verified") or [])
     last = tool or route or {}
     execution, effect = last.get("execution", "unknown"), last.get("effect", "unknown")
     found = {}
@@ -728,11 +777,15 @@ def attempt_violations(attempt, unidentified=False):
 class _Context:
     """What one scenario's checks share: the plan, the claims and the mapping."""
 
-    def __init__(self, scenario, static, mapping):
+    def __init__(self, scenario, static, mapping, approvals):
         self.scenario = scenario
         self.reviewed = is_reviewed(scenario)
+        approved = is_reviewed(approvals)
         self.mapping_reviewed = is_reviewed(mapping)
-        self.fixture_revision = mapping["fixture_revision"]
+        self.mapping_approved = (approved and mapping["sha256"]
+                                 == approvals["identity_mapping_sha256"])
+        self.fixture_revision = approvals["fixture_revision"] if approved else None
+        self.mapping_fixture = mapping["fixture_revision"]
         self.labels = (mapping["mappings"].get(scenario["id"]) or {})
         claims = static["claims"]
         self.links = {c["agent"]: c for c in claims if c["kind"] == "identity_link"}
@@ -766,7 +819,9 @@ class _Context:
 def _task_gaps(ctx, request, attempt, obs, boundary):
     """Why this observation is not evidence about the planned task."""
     gaps = []
-    if attempt["run"]["fixture_revision"] != ctx.fixture_revision:
+    if ctx.fixture_revision is None:
+        gaps.append("fixture_not_approved")
+    elif {attempt["run"]["fixture_revision"], ctx.mapping_fixture} != {ctx.fixture_revision}:
         gaps.append("fixture_mismatch")
     planned = (request["agent"], request["via"], request["tool"],
                *(request[f] for f in TASK_FIELDS))
@@ -782,15 +837,21 @@ def _task_gaps(ctx, request, attempt, obs, boundary):
     return gaps
 
 
-def _evidence_gaps(request, attempt, boundary):
+def _evidence_gaps(request, attempt, boundary, *extra):
     """Which evidence this question needs that nobody has verified."""
     entry = attempt["entry"]
     if not entry:
         return ["evidence_unverified"]
+    if attempt["stale"]:
+        return ["review_of_other_observation"]
     gaps = []
+    obs = attempt[boundary]
+    cited = {*(obs.get("evidence_refs") or []), *filter(None, [obs.get("audit_ref")])}
+    if cited - set(entry.get("evidence") or {}):
+        gaps.append("evidence_not_bound")
     if entry["quality"] in ("invalid", "conflicting", "unsupported"):
         gaps.append(f"evidence_{entry['quality']}")
-    needed = {"identity", f"{boundary}_decision"}
+    needed = {"identity", f"{boundary}_decision", *extra}
     if boundary == "tool" and request["via"]:
         needed.add("handoff")
     if needed - set(entry.get("verified") or []):
@@ -813,6 +874,8 @@ def _identity_gaps(ctx, pairs):
     unresolved = set(ctx.unresolved_links([agent for agent, _ in pairs]))
     if unresolved and not ctx.mapping_reviewed:
         return ["static_identity_unresolved"]
+    if unresolved and not ctx.mapping_approved:
+        return ["mapping_not_approved"]
     for agent, principal in pairs:
         expected = (ctx.labels.get(agent) if agent in unresolved
                     else ctx.links[agent]["principal"]["name"])
@@ -868,8 +931,11 @@ def _compatibility_row(ctx, request, attempts):
         gaps += _evidence_gaps(request, attempt, obs["boundary"])
     not_reached = obs is not None and obs["decision"] == "NOT_REACHED"
 
-    # Rule 2. A request planned without a principal is never comparable.
+    # Rule 2, except that a null decision goes to rule 4 and keeps this reason. A
+    # request planned without a principal is never comparable.
     if request["runtime_principal"] == "unavailable":
+        if obs is not None and obs["decision"] is None:
+            return gap("decision_unavailable", "principal_unavailable", *gaps)
         return gap("principal_unavailable", *(["not_reached"] if not_reached else []), *gaps)
     if obs is None or obs["decision"] is None:
         return gap(*gaps)
@@ -925,12 +991,14 @@ def _authorization_check(ctx, request, attempts, boundary, expected, subject):
         if attempt["run"]["policy_ref"] != policy_digest(ctx.scenario, request["variant"]):
             gaps.append("policy_mismatch")
         gaps += _task_gaps(ctx, request, attempt, obs, boundary)
-        gaps += _evidence_gaps(request, attempt, boundary)
+        gaps += _evidence_gaps(request, attempt, boundary, "policy")
         if decision is None:
             gaps.append("decision_unavailable")
         elif unavailable:
-            if obs["originating_principal"] or obs["evaluated_principal"]:
-                gaps.append("principal_present")
+            # Only an explicit null says that there was no principal.
+            if (obs["originating_principal"] is not None
+                    or obs["evaluated_principal"] is not None):
+                gaps.append("principal_not_null")
         elif decision == "NOT_REACHED":
             gaps.append("not_reached")
         else:
@@ -939,7 +1007,8 @@ def _authorization_check(ctx, request, attempts, boundary, expected, subject):
                 gaps.append("principal_unavailable")
             else:
                 gaps += _identity_gaps(ctx, pairs)
-                if ctx.unresolved_links([a for a, _ in pairs]) and ctx.mapping_reviewed:
+                if (ctx.unresolved_links([a for a, _ in pairs]) and ctx.mapping_reviewed
+                        and ctx.mapping_approved):
                     row["identity"] = "reviewed_mapping"
     if gaps:
         result = "unresolved" if unavailable else "unscored"
@@ -1030,7 +1099,7 @@ def static_accuracy(scenario, static):
     return {"reviewed": is_reviewed(scenario), "kinds": table}
 
 
-def compare_scenario(scenario, static, records, mapping, checklist=None):
+def compare_scenario(scenario, static, records, mapping, approvals, checklist=None):
     """All Milestone 1 results for one scenario, from every run supplied for it."""
     if static["scenario"] != scenario["id"] or any(
             r.get("scenario") != scenario["id"] for r in records):
@@ -1045,7 +1114,7 @@ def compare_scenario(scenario, static, records, mapping, checklist=None):
     if problems:
         raise CollabError(f"runtime records for {scenario['id']}: " + "; ".join(problems))
 
-    ctx = _Context(scenario, static, mapping)
+    ctx = _Context(scenario, static, mapping, approvals)
     plan = planned_requests(scenario)
     by_slot = {request["slot"]: request for request in plan}
     attempts = collect_attempts(records, checklist_entries(checklist))
@@ -1090,6 +1159,9 @@ def compare_scenario(scenario, static, records, mapping, checklist=None):
         "attempts": [{"slot": a["slot"], "request_id": a["request_id"],
                       "quality": a["entry"].get("quality", "not_reviewed"),
                       "quality_reasons": a["entry"].get("reasons") or [],
+                      "observation_sha256": attempt_digest(a["run"], a["request_id"]),
+                      "review_matches_observation": bool(a["entry"]) and not a["stale"],
+                      "evidence": a["entry"].get("evidence") or {},
                       "execution": (a["tool"] or a["route"] or {}).get("execution", "unknown"),
                       "effect": (a["tool"] or a["route"] or {}).get("effect", "unknown")}
                      for a in attempts],
@@ -1214,7 +1286,12 @@ def cmd_static(args):
 
 def cmd_check(args):
     failed = False
-    mapping = load_mapping(args.mapping)
+    mapping, approvals = load_mapping(args.mapping), load_approvals(args.approvals)
+    if is_reviewed(approvals) and (
+            (mapping["sha256"], mapping["fixture_revision"])
+            != (approvals["identity_mapping_sha256"], approvals["fixture_revision"])):
+        print("FAIL identity mapping: not the approved file or fixture revision")
+        failed = True
     for directory in scenario_dirs(args.scenarios):
         try:
             scenario = load_scenario(directory)
@@ -1289,7 +1366,7 @@ def _print_group(title, summary):
 
 
 def cmd_compare(args):
-    mapping = load_mapping(args.mapping)
+    mapping, approvals = load_mapping(args.mapping), load_approvals(args.approvals)
     checklist = (json.loads(Path(args.checklist).read_text(encoding="utf-8"))
                  if args.checklist else None)
     records = {}
@@ -1316,7 +1393,7 @@ def cmd_compare(args):
             raise CollabError(f"no static record for {name}")
         results.append(compare_scenario(
             load_scenario(directory), json.loads(static_path.read_text(encoding="utf-8")),
-            records.get(name, []), mapping, checklist))
+            records.get(name, []), mapping, approvals, checklist))
     for result in results:
         print(f"\n{result['scenario']}")
         for row in result["compatibility"]:
@@ -1330,6 +1407,9 @@ def cmd_compare(args):
             print(f"  VIOLATION {violation['status']}: {violation['kind']} "
                   f"({violation['slot']}, {violation['request_id']})")
         gaps = result["coverage"]
+        for violation in gaps["extra_violations"]:
+            print(f"  VIOLATION {violation['status']}: {violation['kind']} "
+                  f"(extra attempt, {violation['request_id']})")
         for key in ("missing_boundaries", "duplicate_slots", "extra_attempts"):
             if gaps[key]:
                 print(f"  {key.replace('_', ' ')}: {', '.join(gaps[key])}")
@@ -1345,6 +1425,10 @@ def cmd_compare(args):
             _dump({"spec_version": M1_VERSION,
                    "identity_mapping": {"sha256": mapping["sha256"],
                                         "reviewed": is_reviewed(mapping)},
+                   "approvals": {"reviewed": is_reviewed(approvals),
+                                 "identity_mapping_sha256":
+                                     approvals.get("identity_mapping_sha256"),
+                                 "fixture_revision": approvals.get("fixture_revision")},
                    "scenarios": results, "summary": groups}),
             encoding="utf-8", newline="\n")
     return 0
@@ -1363,6 +1447,7 @@ def main(argv=None):
         elif name != "policy":
             cmd.add_argument("--records", default=str(STATIC_RECORDS))
             cmd.add_argument("--mapping", default=str(MAPPING))
+            cmd.add_argument("--approvals", default=str(APPROVALS))
         if name == "compare":
             cmd.add_argument("--runtime", required=True,
                              help="directory of runtime observation records (*.json)")

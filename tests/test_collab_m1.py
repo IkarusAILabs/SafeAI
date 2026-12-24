@@ -40,6 +40,12 @@ def _mapping(reviewed=True):
     return mapping
 
 
+def _approvals(mapping):
+    return {"annotation": copy.deepcopy(REVIEWED),
+            "identity_mapping_sha256": mapping["sha256"],
+            "fixture_revision": mapping["fixture_revision"]}
+
+
 def _static(name):
     return json.loads((ce.STATIC_RECORDS / f"{name}.json").read_text(encoding="utf-8"))
 
@@ -49,6 +55,7 @@ class Case:
 
     def __init__(self, name):
         self.scenario, self.mapping, self.static = _scenario(name), _mapping(), _static(name)
+        self.approvals = _approvals(self.mapping)
         self.checklist = {"spec_version": ce.M1_VERSION,
                           "reviewers": [{"name": "Test One", "project": "A"}], "slots": []}
         self.records = {}
@@ -84,7 +91,17 @@ class Case:
                 record["observations"].append(obs)
             self.checklist["slots"].append(
                 {"slot": request["slot"], "run_id": record["run_id"], "request_id": rid,
-                 "quality": "complete", "verified": list(ce.EVIDENCE_ITEMS)})
+                 "quality": "complete", "verified": list(ce.EVIDENCE_ITEMS),
+                 "evidence": {f"audit/{rid}/{b}": "0" * 64 for b in ce.BOUNDARIES}})
+        self.review()
+
+    def review(self):
+        """Bind every checklist entry to the observations as they are now."""
+        runs = {r["run_id"]: r for r in self.records.values()}
+        for entry in (self.checklist or {}).get("slots", []):
+            if entry["run_id"] in runs:
+                entry["observation_sha256"] = ce.attempt_digest(runs[entry["run_id"]],
+                                                                entry["request_id"])
 
     def obs(self, slot, boundary="tool"):
         return next(o for r in self.records.values() for o in r["observations"]
@@ -102,9 +119,12 @@ class Case:
         self.obs(slot, boundary).update(decision="NOT_REACHED", rejection_stage=stage,
                                         evaluated_principal=None, reason="rejected early")
 
-    def run(self):
+    def run(self, review=True):
+        """Compare; by default the review covers whatever the test changed."""
+        if review:
+            self.review()
         return ce.compare_scenario(self.scenario, self.static, list(self.records.values()),
-                                   self.mapping, self.checklist)
+                                   self.mapping, self.approvals, self.checklist)
 
     def row(self, slot):
         row = next(r for r in self.run()["compatibility"] if r["slot"] == slot)
@@ -181,6 +201,8 @@ def test_static_accuracy_counts_misses_and_unexpected_claims():
 def test_committed_files_score_nothing_until_people_review_them(name):
     case = Case(name)
     case.scenario, case.mapping = _scenario(name, reviewed=False), _mapping(reviewed=False)
+    case.approvals = ce.load_approvals()
+    assert not ce.is_reviewed(case.approvals)
     result = case.run()
     assert {r["outcome"] for r in result["compatibility"]} == {"insufficient_evidence"}
     assert {c["result"] for c in result["authorization"]} == {"unscored"}
@@ -199,6 +221,62 @@ def test_each_review_is_required_separately():
     # Absence of a path rests on the reviewed fixture.
     assert case.row("B21") == ("insufficient_evidence", "fixture_search_unreviewed")
     assert case.check("B20")["reasons"] == ["ground_truth_pending"]
+
+
+def test_the_mapping_and_fixture_must_be_the_approved_ones():
+    case = Case(S0)
+    case.approvals["identity_mapping_sha256"] = "1" * 64
+    assert case.row("B00") == ("insufficient_evidence", "mapping_not_approved")
+    assert case.check("B00")["reasons"] == ["mapping_not_approved"]
+    # A record and a mapping that agree with each other are not enough.
+    case = Case(S0)
+    case.approvals["fixture_revision"] = "another"
+    assert case.row("B00") == ("insufficient_evidence", "fixture_mismatch")
+    case = Case(S0)
+    case.mapping["fixture_revision"] = "another"
+    assert case.row("B00") == ("insufficient_evidence", "fixture_mismatch")
+    case = Case(S0)
+    case.approvals = ce.load_approvals()
+    assert case.row("B00") == ("insufficient_evidence", "fixture_not_approved")
+
+
+def test_a_review_counts_only_for_the_observation_reviewed():
+    for change in (lambda c: c.obs("B40").update(audit_ref="audit/req-B40/route"),
+                   lambda c: c.records["baseline"].update(policy_ref="2" * 64)):
+        case = Case(S4)
+        change(case)
+        result = case.run(review=False)
+        assert result["compatibility"][0]["reason"] == "review_of_other_observation"
+        assert "review_of_other_observation" in result["authorization"][0]["reasons"]
+        assert result["attempts"][0]["review_matches_observation"] is False
+
+
+def test_violations_stay_visible_when_the_review_is_out_of_date():
+    case = Case(S4)
+    case.entry("B40")["violations"] = ["entry_after_refusal"]
+    case.obs("B40")["effect"] = "observed"
+    found = {v["kind"]: v["status"] for v in case.run(review=False)["violations"]}
+    assert found == {"effect_after_refusal": "suspected", "effect_without_entry": "suspected",
+                     "entry_after_refusal": "verified"}
+
+
+@pytest.mark.parametrize("change", [
+    lambda c: c.entry("B00")["evidence"].pop("audit/req-B00/tool"),
+    lambda c: c.obs("B00")["evidence_refs"].append("trace/1"),
+])
+def test_every_cited_reference_needs_a_digest(change):
+    case = Case(S0)
+    change(case)
+    assert case.row("B00") == ("insufficient_evidence", "evidence_not_bound")
+    assert case.check("B00")["reasons"] == ["evidence_not_bound"]
+
+
+def test_correctness_needs_the_link_to_the_native_policy():
+    case = Case(S0)
+    case.entry("B00")["verified"].remove("policy")
+    assert case.check("B00")["reasons"] == ["evidence_unverified"]
+    # Compatibility does not depend on which policy produced the decision.
+    assert case.row("B00") == ("agreement", "potential_permitted")
 
 
 def test_reported_evidence_is_not_verified_evidence():
@@ -361,14 +439,30 @@ def test_b51_permit_fails_and_is_flagged():
         "unidentified_permit", "unidentified_entry", "unidentified_effect")}
 
 
+def test_b51_null_decision_follows_rule_4_and_keeps_the_principal_reason():
+    case = Case(S5)
+    case.obs("B51").update(decision=None, reason="decision_unavailable", effect="observed")
+    row = next(r for r in case.run()["compatibility"] if r["slot"] == "B51")
+    assert (row["outcome"], row["reason"]) == ("insufficient_evidence", "decision_unavailable")
+    assert "principal_unavailable" in row["other_reasons"]
+    assert case.check("B51")["result"] == "unresolved"
+    assert case.violations()[("B51", "unidentified_effect")] == "verified"
+
+
+@pytest.mark.parametrize("field", ["originating_principal", "evaluated_principal"])
+@pytest.mark.parametrize("value", ["", False, 0, [], {}, "synthetic:reporter"])
+def test_b51_absence_needs_an_explicit_null(field, value):
+    case = Case(S5)
+    case.obs("B51")[field] = value
+    check = case.check("B51")
+    assert (check["result"], check["reasons"]) == ("unresolved", ["principal_not_null"])
+
+
 def test_b51_without_evidence_is_unresolved():
     case = Case(S5)
     case.drop("B51")
     assert case.row("B51") == ("insufficient_evidence", "principal_unavailable")
     assert case.check("B51")["result"] == "unresolved"
-    case = Case(S5)
-    case.obs("B51")["originating_principal"] = "synthetic:reporter"
-    assert case.check("B51")["reasons"] == ["principal_present"]
 
 
 # -- Violations -------------------------------------------------------------
@@ -493,6 +587,26 @@ def test_invalid_records_are_refused():
     case.entry("B00")["verified"] = ["everything"]
     with pytest.raises(ce.CollabError, match="verified has items"):
         case.run()
+    case = Case(S0)
+    del case.entry("B00")["observation_sha256"]
+    with pytest.raises(ce.CollabError, match="missing observation_sha256"):
+        case.run(review=False)
+    case = Case(S0)
+    case.entry("B00")["evidence"]["trace/1"] = "not a digest"
+    with pytest.raises(ce.CollabError, match="SHA-256 digests"):
+        case.run()
+
+
+def test_reviewed_approvals_must_be_complete(tmp_path):
+    path = tmp_path / "approvals.yml"
+    good = _approvals(_mapping())
+    path.write_text(yaml.safe_dump(good), encoding="utf-8")
+    assert ce.is_reviewed(ce.load_approvals(path))
+    for change in ({"identity_mapping_sha256": None}, {"fixture_revision": None},
+                   {"annotation": {"status": "reviewed", "reviewers": []}}):
+        path.write_text(yaml.safe_dump({**good, **change}), encoding="utf-8")
+        with pytest.raises(ce.CollabError, match="name their reviewers"):
+            ce.load_approvals(path)
 
 
 def test_a_request_id_belongs_to_one_run():
@@ -556,6 +670,8 @@ def test_cli_compare(tmp_path, capsys):
     mapping = tmp_path / "mapping.yml"
     reviewed = {k: v for k, v in _mapping().items() if k != "sha256"}
     mapping.write_text(yaml.safe_dump(reviewed), encoding="utf-8")
+    approvals = tmp_path / "approvals.yml"
+    approvals.write_text(yaml.safe_dump(_approvals(ce.load_mapping(mapping))), encoding="utf-8")
     checklist, out = tmp_path / "checklist.json", tmp_path / "out.json"
     checklist.write_text(json.dumps({**Case(S0).checklist, "slots": slots}), encoding="utf-8")
     args = ["compare", "--runtime", str(runs), "--json", str(out)]
@@ -567,7 +683,7 @@ def test_cli_compare(tmp_path, capsys):
     assert "draft intent, not a measurement" in text
 
     assert ce.main([*args, "--scenarios", str(scenarios), "--mapping", str(mapping),
-                    "--checklist", str(checklist)]) == 0
+                    "--approvals", str(approvals), "--checklist", str(checklist)]) == 0
     text = capsys.readouterr().out
     assert "agreement among resolved 10/10, overall 10/12; insufficient evidence 2/12" in text
     assert "B51 decision stage: accepted" in text
@@ -575,6 +691,20 @@ def test_cli_compare(tmp_path, capsys):
     assert report["identity_mapping"]["reviewed"] is True
     assert report["summary"]["calibration"]["compatibility"]["agreement_overall"] == "1/1"
     assert ce.main(["compare", "--runtime", str(tmp_path / "missing")]) == 2
+
+    # A violation on an unplanned attempt is printed too.
+    extra = Case(S4)
+    extra.obs("B40").update(slot="B99", request_id="extra", effect="observed")
+    (runs / f"{S4}-baseline.json").write_text(json.dumps(extra.records["baseline"]),
+                                              encoding="utf-8")
+    capsys.readouterr()
+    assert ce.main(args) == 0
+    assert "VIOLATION suspected: effect_after_refusal (extra attempt, extra)" in (
+        capsys.readouterr().out)
+    # An edit after approval is caught before any comparison.
+    mapping.write_text(mapping.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
+    assert ce.main(["check", "--mapping", str(mapping), "--approvals", str(approvals)]) == 1
+    assert "FAIL identity mapping: not the approved file" in capsys.readouterr().out
 
 
 def test_cli_check_needs_the_mapping_to_cover_every_agent(tmp_path, capsys):

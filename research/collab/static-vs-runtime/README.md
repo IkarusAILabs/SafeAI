@@ -19,6 +19,7 @@ review by named people.
 | `scenarios/<id>/fixture/` | Six synthetic agent projects |
 | `scenarios/<id>/scenario.yml` | Draft intent, proposed runtime policy and planned requests |
 | [`identity-mapping.yml`](identity-mapping.yml) | Proposed agent-to-principal labels, awaiting independent review |
+| [`approvals.yml`](approvals.yml) | The mapping digest and fixture revision that named people approved. Empty for now |
 | `records/static/<id>.json` | SafeAI's static evidence for each scenario, in the proposed neutral format |
 | [`scripts/collab_evidence.py`](../../../scripts/collab_evidence.py) | Produces the static records, validates the plan and applies the `m1-draft` rules |
 
@@ -45,8 +46,9 @@ Those are test inputs. They are not measurements.
 - **Runtime observations.** None exist.
 - **Reviewed ground truth.** Every scenario and the identity mapping are
   `pending_human_review`.
-- **Agreement on three small formats.** The policy digest, the principal
-  labels and the slot checklist in `SPEC.md` section 5 are proposals.
+- **Final agreement on the added formats.** The policy digest, principal
+  labels, slot checklist and approved inputs in `SPEC.md` section 5 are
+  proposals until v0.2 is frozen.
 - **Scenarios beyond the first six.** Dynamic or unknown delegation
   targets and contradictory evidence are left for a later round.
 
