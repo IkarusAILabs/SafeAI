@@ -40,6 +40,7 @@
             "suppressed_findings": { "type": "integer", "minimum": 0 },
             "new_findings": { "type": "integer", "minimum": 0 },
             "resolved_findings": { "type": "integer", "minimum": 0 },
+            "failed_gates": { "type": "array", "items": { "type": "string" } },
             "insufficient_evidence": {
               "type": "object",
               "required": ["reason_codes", "message"],
