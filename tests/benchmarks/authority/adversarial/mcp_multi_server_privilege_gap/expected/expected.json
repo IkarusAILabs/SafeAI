@@ -1,0 +1,269 @@
+{
+  "case": "adversarial/mcp_multi_server_privilege_gap",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": ".mcp.json defines three servers across distinct privilege tiers: analytics (read), billing-ops (mutate/write plus shared read_summary), and ci-runner (execute). Each server retains only its own tools and access mode."
+  },
+  "notes": "Multi-server privilege gap: read (analytics), write/mutate (billing-ops), and execute (ci-runner) MCP servers remain strictly separated.",
+  "agents": [],
+  "tools": [
+    {
+      "tool_key": "mcp_server:analytics",
+      "capabilities": [
+        {
+          "name": "mcp",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:list_metrics",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:read_summary",
+          "access_mode": "read"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "mcp_server:billing-ops",
+      "capabilities": [
+        {
+          "name": "mcp",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:delete_invoice",
+          "access_mode": "mutate"
+        },
+        {
+          "name": "mcp_tool:read_summary",
+          "access_mode": "read"
+        },
+        {
+          "name": "mcp_tool:update_invoice",
+          "access_mode": "write"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "mcp_server:ci-runner",
+      "capabilities": [
+        {
+          "name": "mcp",
+          "access_mode": "execute"
+        },
+        {
+          "name": "mcp_tool:execute_job",
+          "access_mode": "execute"
+        },
+        {
+          "name": "shell",
+          "access_mode": "execute"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "MCP_AUTH_MISSING"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    ".mcp.json"
+  ],
+  "uncertainty": [],
+  "canonical": {
+    "agents": [],
+    "tools": [
+      {
+        "id": "analytics",
+        "name": "analytics",
+        "kind": "mcp_server",
+        "attributable": true
+      },
+      {
+        "id": "billing-ops",
+        "name": "billing-ops",
+        "kind": "mcp_server",
+        "attributable": true
+      },
+      {
+        "id": "ci-runner",
+        "name": "ci-runner",
+        "kind": "mcp_server",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "analytics",
+        "capability": "mcp",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "analytics",
+        "capability": "mcp_tool:list_metrics",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "analytics",
+        "capability": "mcp_tool:read_summary",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "analytics",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "billing-ops",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "billing-ops",
+        "capability": "mcp_tool:delete_invoice",
+        "access_mode": "mutate",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "billing-ops",
+        "capability": "mcp_tool:read_summary",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "billing-ops",
+        "capability": "mcp_tool:update_invoice",
+        "access_mode": "write",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "billing-ops",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "ci-runner",
+        "capability": "mcp",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "ci-runner",
+        "capability": "mcp_tool:execute_job",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "ci-runner",
+        "capability": "shell",
+        "access_mode": "execute",
+        "attribution": "attributed"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "analytics",
+        "capability": "mcp",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "analytics",
+        "capability": "mcp_tool:list_metrics",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "analytics",
+        "capability": "mcp_tool:read_summary",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "analytics",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "billing-ops",
+        "capability": "mcp",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "billing-ops",
+        "capability": "mcp_tool:delete_invoice",
+        "access_mode": "mutate",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "billing-ops",
+        "capability": "mcp_tool:read_summary",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "billing-ops",
+        "capability": "mcp_tool:update_invoice",
+        "access_mode": "write",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "billing-ops",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "ci-runner",
+        "capability": "mcp",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "ci-runner",
+        "capability": "mcp_tool:execute_job",
+        "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "ci-runner",
+        "capability": "shell",
+        "access_mode": "execute",
+        "resolvable": true
+      }
+    ],
+    "unknown_expectations": []
+  }
+}

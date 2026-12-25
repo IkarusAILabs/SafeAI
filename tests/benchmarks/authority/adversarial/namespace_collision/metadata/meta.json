@@ -1,0 +1,1 @@
+{"case": "adversarial/namespace_collision", "category": "adversarial", "description": "Three identical ServiceAccount names across staging, prod, and sandbox namespaces keep separate identities and grants; staging workload links only staging/worker-sa.", "version": "v2.6"}

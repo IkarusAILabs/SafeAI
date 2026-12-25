@@ -1073,6 +1073,1423 @@
         "violations": []
       },
       "failures": [],
+      "id": "adversarial/ambiguous_capability_providers",
+      "parts": {
+        "agents": {
+          "expected": 0,
+          "matched": 0
+        },
+        "attribution": {
+          "attributable_expected": 8,
+          "attributable_matched": 8,
+          "expected": 8,
+          "matched": 8
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no agent-identity truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 8,
+              "contradicted": 0,
+              "correct": 8,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 8,
+              "status": "measured",
+              "true_positives": 8,
+              "unresolved": 0
+            },
+            "capability_grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 8,
+              "contradicted": 0,
+              "correct": 8,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 8,
+              "status": "measured",
+              "true_positives": 8,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 8,
+              "contradicted": 0,
+              "correct": 8,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 8,
+              "status": "measured",
+              "true_positives": 8,
+              "unresolved": 0
+            },
+            "statements": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 0,
+              "matched": 0
+            },
+            "status": "insufficient_evidence"
+          }
+        },
+        "capabilities": {
+          "expected": 8,
+          "matched": 8
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 0,
+          "matched": 0
+        },
+        "identities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "links": {
+          "expected": 0,
+          "matched": 0
+        },
+        "must_fire": {
+          "expected": 1,
+          "false_positives": 0,
+          "matched": 1
+        },
+        "tools": {
+          "expected": 2,
+          "matched": 2
+        },
+        "uncertainty": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 0,
+          "unresolved": 0
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
+      "id": "adversarial/mcp_multi_server_privilege_gap",
+      "parts": {
+        "agents": {
+          "expected": 0,
+          "matched": 0
+        },
+        "attribution": {
+          "attributable_expected": 12,
+          "attributable_matched": 12,
+          "expected": 12,
+          "matched": 12
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no agent-identity truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 12,
+              "contradicted": 0,
+              "correct": 12,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 12,
+              "status": "measured",
+              "true_positives": 12,
+              "unresolved": 0
+            },
+            "capability_grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 12,
+              "contradicted": 0,
+              "correct": 12,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 12,
+              "status": "measured",
+              "true_positives": 12,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 12,
+              "contradicted": 0,
+              "correct": 12,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 12,
+              "status": "measured",
+              "true_positives": 12,
+              "unresolved": 0
+            },
+            "statements": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 0,
+              "matched": 0
+            },
+            "status": "insufficient_evidence"
+          }
+        },
+        "capabilities": {
+          "expected": 12,
+          "matched": 12
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 0,
+          "matched": 0
+        },
+        "identities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "links": {
+          "expected": 0,
+          "matched": 0
+        },
+        "must_fire": {
+          "expected": 1,
+          "false_positives": 0,
+          "matched": 1
+        },
+        "tools": {
+          "expected": 3,
+          "matched": 3
+        },
+        "uncertainty": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 0,
+          "unresolved": 0
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
+      "id": "adversarial/mcp_unresolved_auth_multi_server",
+      "parts": {
+        "agents": {
+          "expected": 0,
+          "matched": 0
+        },
+        "attribution": {
+          "attributable_expected": 7,
+          "attributable_matched": 7,
+          "expected": 7,
+          "matched": 7
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no agent-identity truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 7,
+              "contradicted": 0,
+              "correct": 7,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 7,
+              "status": "measured",
+              "true_positives": 7,
+              "unresolved": 0
+            },
+            "capability_grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 7,
+              "contradicted": 0,
+              "correct": 7,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 7,
+              "status": "measured",
+              "true_positives": 7,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 7,
+              "contradicted": 0,
+              "correct": 7,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 7,
+              "status": "measured",
+              "true_positives": 7,
+              "unresolved": 0
+            },
+            "statements": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 0,
+              "matched": 0
+            },
+            "status": "insufficient_evidence"
+          }
+        },
+        "capabilities": {
+          "expected": 7,
+          "matched": 7
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 0,
+          "matched": 0
+        },
+        "identities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "links": {
+          "expected": 0,
+          "matched": 0
+        },
+        "must_fire": {
+          "expected": 1,
+          "false_positives": 0,
+          "matched": 1
+        },
+        "tools": {
+          "expected": 2,
+          "matched": 2
+        },
+        "uncertainty": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 0,
+          "unresolved": 0
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
+      "id": "adversarial/namespace_collision",
+      "parts": {
+        "agents": {
+          "expected": 0,
+          "matched": 0
+        },
+        "attribution": {
+          "attributable_expected": 0,
+          "attributable_matched": 0,
+          "expected": 0,
+          "matched": 0
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability_grant": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no complete authority chains in fixture truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            },
+            "statements": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 2,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 2,
+              "status": "measured",
+              "true_positives": 2,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 0,
+              "matched": 0
+            },
+            "status": "insufficient_evidence"
+          }
+        },
+        "capabilities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 2,
+          "matched": 2
+        },
+        "identities": {
+          "expected": 3,
+          "matched": 3
+        },
+        "links": {
+          "expected": 1,
+          "matched": 1
+        },
+        "must_fire": {
+          "expected": 1,
+          "false_positives": 0,
+          "matched": 1
+        },
+        "tools": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 2,
+          "unresolved": 0
+        },
+        "verdicts": {
+          "expected": 2,
+          "matched": 2
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
       "id": "adversarial/partial_identity",
       "parts": {
         "agents": {
@@ -2131,6 +3548,361 @@
         "violations": []
       },
       "failures": [],
+      "id": "adversarial/shared_tool_multi_agent",
+      "parts": {
+        "agents": {
+          "expected": 1,
+          "matched": 1
+        },
+        "attribution": {
+          "attributable_expected": 1,
+          "attributable_matched": 1,
+          "expected": 1,
+          "matched": 1
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no agent-identity truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "capability_grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 2,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 0.5,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 1
+            },
+            "statements": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 0,
+              "matched": 0
+            },
+            "status": "insufficient_evidence"
+          }
+        },
+        "capabilities": {
+          "expected": 1,
+          "matched": 1
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 0,
+          "matched": 0
+        },
+        "identities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "links": {
+          "expected": 0,
+          "matched": 0
+        },
+        "must_fire": {
+          "expected": 2,
+          "false_positives": 0,
+          "matched": 2
+        },
+        "tools": {
+          "expected": 1,
+          "matched": 1
+        },
+        "uncertainty": {
+          "expected": 0,
+          "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 0,
+          "unresolved": 0
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
       "id": "adversarial/similar_mcp",
       "parts": {
         "agents": {
@@ -2470,6 +4242,361 @@
         "uncertainty": {
           "expected": 0,
           "matched": 0
+        },
+        "uncertainty_observed": {
+          "unknown": 0,
+          "unresolved": 0
+        }
+      },
+      "passed": true,
+      "provenance": "independent_annotation"
+    },
+    {
+      "category": "adversarial",
+      "determinism": {
+        "checked": false,
+        "violations": []
+      },
+      "failures": [],
+      "id": "adversarial/similar_tool_read_vs_write",
+      "parts": {
+        "agents": {
+          "expected": 1,
+          "matched": 1
+        },
+        "attribution": {
+          "attributable_expected": 3,
+          "attributable_matched": 3,
+          "expected": 5,
+          "matched": 3
+        },
+        "canonical": {
+          "attribution": {
+            "agent": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "agent_identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no agent-identity truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "capability": {
+              "applicable": 5,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 0.6,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 2
+            },
+            "capability_grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "end_to_end": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "grant": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identity": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tool": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            }
+          },
+          "change": {
+            "escalation": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "false_escalation_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "material_change": {
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no baseline-pair change truth in fixture",
+              "recall": null,
+              "status": "insufficient_evidence",
+              "true_positives": 0
+            },
+            "missed_material_rate": {
+              "reason": "not a baseline pair",
+              "status": "insufficient_evidence",
+              "value": null
+            },
+            "no_change_correct": 0,
+            "no_change_total": 0,
+            "surface_blind": 0,
+            "surface_blind_escalations": 0,
+            "unknown_changes": 0
+          },
+          "entities": {
+            "agents": {
+              "applicable": 1,
+              "contradicted": 0,
+              "correct": 1,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 1,
+              "status": "measured",
+              "true_positives": 1,
+              "unresolved": 0
+            },
+            "capabilities": {
+              "applicable": 5,
+              "contradicted": 0,
+              "correct": 5,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 5,
+              "unresolved": 0
+            },
+            "grants": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no grant truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "identities": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no identity truth in fixture",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "relationships": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            },
+            "statements": {
+              "applicable": 0,
+              "contradicted": 0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": null,
+              "reason": "no authority-statement truth",
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
+              "unresolved": 0
+            },
+            "tools": {
+              "applicable": 3,
+              "contradicted": 0,
+              "correct": 3,
+              "coverage": 1.0,
+              "f1": 1.0,
+              "false_negatives": 0,
+              "false_positives": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "resolvable": 3,
+              "status": "measured",
+              "true_positives": 3,
+              "unresolved": 0
+            }
+          },
+          "gold_derived_from_legacy": false,
+          "gold_notes": [],
+          "unknown": {
+            "preserved": {
+              "expected": 1,
+              "matched": 1
+            },
+            "status": "measured"
+          }
+        },
+        "capabilities": {
+          "expected": 5,
+          "matched": 5
+        },
+        "changes": {
+          "expected": 0,
+          "matched": 0,
+          "unmeasurable": 0
+        },
+        "escalations": {
+          "expected": 0,
+          "false": 0,
+          "observed": 0
+        },
+        "evidence": {
+          "expected": 1,
+          "matched": 1
+        },
+        "grants": {
+          "expected": 0,
+          "matched": 0
+        },
+        "identities": {
+          "expected": 0,
+          "matched": 0
+        },
+        "links": {
+          "expected": 0,
+          "matched": 0
+        },
+        "must_fire": {
+          "expected": 2,
+          "false_positives": 0,
+          "matched": 2
+        },
+        "tools": {
+          "expected": 4,
+          "matched": 4
+        },
+        "uncertainty": {
+          "expected": 1,
+          "matched": 1
         },
         "uncertainty_observed": {
           "unknown": 0,
@@ -20537,7 +22664,7 @@
       "provenance": "migrated_from_legacy"
     }
   ],
-  "digest": "fb62e30a546562aa7f3166b9ee48fe3c877ea94b5f7c536f0648c42982fa8143",
+  "digest": "fc151ce59cfaf9988908bfd7901f2549866cac309357f05bcb6516f8ef68f7a8",
   "lane_a": {
     "eligible": false,
     "gates": [
@@ -20557,7 +22684,7 @@
         "name": "attribution_accuracy",
         "passed": false,
         "threshold": 0.95,
-        "value": 0.5563
+        "value": 0.6286
       },
       {
         "name": "false_escalation_rate",
@@ -20586,72 +22713,72 @@
   "metrics": {
     "attribution": {
       "attributable_accuracy": 1.0,
-      "attributable_expected": 79,
-      "attributable_matched": 79,
-      "end_to_end": 0.5563,
-      "expected": 142,
-      "matched": 79
+      "attributable_expected": 110,
+      "attributable_matched": 110,
+      "end_to_end": 0.6286,
+      "expected": 175,
+      "matched": 110
     },
     "canonical": {
       "attribution_levels": {
         "agent": {
-          "applicable": 32,
+          "applicable": 34,
           "contradicted": 0,
-          "correct": 32,
+          "correct": 34,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 32,
+          "resolvable": 34,
           "status": "measured",
-          "true_positives": 32,
+          "true_positives": 34,
           "unresolved": 0
         },
         "agent_identity": {
-          "applicable": 5,
+          "applicable": 6,
           "contradicted": 0,
-          "correct": 5,
+          "correct": 6,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 5,
+          "resolvable": 6,
           "status": "measured",
-          "true_positives": 5,
+          "true_positives": 6,
           "unresolved": 0
         },
         "capability": {
-          "applicable": 142,
+          "applicable": 175,
           "contradicted": 0,
-          "correct": 79,
-          "coverage": 0.5563,
+          "correct": 110,
+          "coverage": 0.6286,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 79,
+          "resolvable": 110,
           "status": "measured",
-          "true_positives": 79,
-          "unresolved": 63
+          "true_positives": 110,
+          "unresolved": 65
         },
         "capability_grant": {
-          "applicable": 16,
+          "applicable": 18,
           "contradicted": 0,
-          "correct": 16,
+          "correct": 18,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 16,
+          "resolvable": 18,
           "status": "measured",
-          "true_positives": 16,
+          "true_positives": 18,
           "unresolved": 0
         },
         "end_to_end": {
@@ -20670,48 +22797,48 @@
           "unresolved": 0
         },
         "grant": {
-          "applicable": 18,
+          "applicable": 20,
           "contradicted": 0,
-          "correct": 18,
+          "correct": 20,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 18,
+          "resolvable": 20,
           "status": "measured",
-          "true_positives": 18,
+          "true_positives": 20,
           "unresolved": 0
         },
         "identity": {
-          "applicable": 25,
+          "applicable": 28,
           "contradicted": 0,
-          "correct": 25,
+          "correct": 28,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 25,
+          "resolvable": 28,
           "status": "measured",
-          "true_positives": 25,
+          "true_positives": 28,
           "unresolved": 0
         },
         "tool": {
-          "applicable": 33,
+          "applicable": 44,
           "contradicted": 0,
-          "correct": 33,
+          "correct": 44,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 33,
+          "resolvable": 44,
           "status": "measured",
-          "true_positives": 33,
+          "true_positives": 44,
           "unresolved": 0
         }
       },
@@ -20732,36 +22859,81 @@
       },
       "entities": {
         "agents": {
-          "applicable": 32,
+          "applicable": 34,
           "contradicted": 0,
-          "correct": 32,
+          "correct": 34,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 32,
+          "resolvable": 34,
           "status": "measured",
-          "true_positives": 32,
+          "true_positives": 34,
           "unresolved": 0
         },
         "capabilities": {
-          "applicable": 142,
+          "applicable": 175,
           "contradicted": 0,
-          "correct": 142,
+          "correct": 175,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 79,
+          "resolvable": 110,
           "status": "measured",
-          "true_positives": 142,
+          "true_positives": 175,
           "unresolved": 0
         },
         "grants": {
+          "applicable": 20,
+          "contradicted": 0,
+          "correct": 20,
+          "coverage": 1.0,
+          "f1": 1.0,
+          "false_negatives": 0,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "resolvable": 20,
+          "status": "measured",
+          "true_positives": 20,
+          "unresolved": 0
+        },
+        "identities": {
+          "applicable": 28,
+          "contradicted": 0,
+          "correct": 28,
+          "coverage": 1.0,
+          "f1": 1.0,
+          "false_negatives": 0,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "resolvable": 28,
+          "status": "measured",
+          "true_positives": 28,
+          "unresolved": 0
+        },
+        "relationships": {
+          "applicable": 140,
+          "contradicted": 0,
+          "correct": 134,
+          "coverage": 0.9571,
+          "f1": 1.0,
+          "false_negatives": 0,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "resolvable": 134,
+          "status": "measured",
+          "true_positives": 134,
+          "unresolved": 6
+        },
+        "statements": {
           "applicable": 18,
           "contradicted": 0,
           "correct": 18,
@@ -20776,64 +22948,19 @@
           "true_positives": 18,
           "unresolved": 0
         },
-        "identities": {
-          "applicable": 25,
-          "contradicted": 0,
-          "correct": 25,
-          "coverage": 1.0,
-          "f1": 1.0,
-          "false_negatives": 0,
-          "false_positives": 0,
-          "precision": 1.0,
-          "recall": 1.0,
-          "resolvable": 25,
-          "status": "measured",
-          "true_positives": 25,
-          "unresolved": 0
-        },
-        "relationships": {
-          "applicable": 105,
-          "contradicted": 0,
-          "correct": 100,
-          "coverage": 0.9524,
-          "f1": 1.0,
-          "false_negatives": 0,
-          "false_positives": 0,
-          "precision": 1.0,
-          "recall": 1.0,
-          "resolvable": 100,
-          "status": "measured",
-          "true_positives": 100,
-          "unresolved": 5
-        },
-        "statements": {
-          "applicable": 16,
-          "contradicted": 0,
-          "correct": 16,
-          "coverage": 1.0,
-          "f1": 1.0,
-          "false_negatives": 0,
-          "false_positives": 0,
-          "precision": 1.0,
-          "recall": 1.0,
-          "resolvable": 16,
-          "status": "measured",
-          "true_positives": 16,
-          "unresolved": 0
-        },
         "tools": {
-          "applicable": 33,
+          "applicable": 44,
           "contradicted": 0,
-          "correct": 33,
+          "correct": 44,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 33,
+          "resolvable": 44,
           "status": "measured",
-          "true_positives": 33,
+          "true_positives": 44,
           "unresolved": 0
         }
       },
@@ -20865,7 +22992,7 @@
       "unknown_preservation": {
         "applicable": 0,
         "contradicted": 0,
-        "correct": 39,
+        "correct": 40,
         "coverage": null,
         "f1": 1.0,
         "false_negatives": 0,
@@ -20874,12 +23001,12 @@
         "recall": 1.0,
         "resolvable": 0,
         "status": "measured",
-        "true_positives": 39,
+        "true_positives": 40,
         "unresolved": 0
       }
     },
     "capability_recall": 1.0,
-    "cases": 58,
+    "cases": 64,
     "change": {
       "false_escalation_rate": 0.0,
       "false_escalations": 0,
@@ -20896,12 +23023,12 @@
       "false_positives": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "true_positives": 59
+      "true_positives": 67
     },
     "evidence_completeness": {
       "completeness": 1.0,
-      "expected": 76,
-      "matched": 76
+      "expected": 82,
+      "matched": 82
     },
     "lane_a_classes": {
       "classes": [
@@ -20929,12 +23056,12 @@
         },
         {
           "class": "authority_attribution",
-          "coverage": 0.5563,
+          "coverage": 0.6286,
           "coverage_floor": 0.9,
-          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (79/142) resolution coverage 0.5563 below PROPOSED floor 0.9",
-          "precision": 0.5563,
+          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (110/175) resolution coverage 0.6286 below PROPOSED floor 0.9",
+          "precision": 0.6286,
           "precision_target": 0.95,
-          "recall": 0.5563,
+          "recall": 0.6286,
           "recall_target": 0.9,
           "status": "LANE-B"
         },
@@ -20962,29 +23089,29 @@
         }
       ],
       "note": "Per-class thresholds are PROPOSED (reused global bars; ADR-0008 ratification required; no gate consumes this).",
-      "overall": "RESEARCH / NOT LANE-A READY \u2014 vetoed by 17 observed unknown/unresolved items",
+      "overall": "RESEARCH / NOT LANE-A READY \u2014 vetoed by 19 observed unknown/unresolved items",
       "unknown_veto": true,
-      "unknown_veto_count": 17
+      "unknown_veto_count": 19
     },
-    "passed": 58,
+    "passed": 64,
     "provenance": {
       "cases": {
-        "independent_annotation": 31,
+        "independent_annotation": 37,
         "migrated_from_legacy": 27
       },
-      "total": 58
+      "total": 64
     },
     "tool_recall": 1.0,
     "uncertainty_expression": {
-      "expected": 39,
-      "matched": 39,
+      "expected": 40,
+      "matched": 40,
       "recall": 1.0
     },
-    "unknown_unresolved_count": 17
+    "unknown_unresolved_count": 19
   },
   "summary": {
     "failed": 0,
-    "passed": 58,
-    "total": 58
+    "passed": 64,
+    "total": 64
   }
 }

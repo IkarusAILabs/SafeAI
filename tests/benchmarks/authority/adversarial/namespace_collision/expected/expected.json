@@ -1,0 +1,149 @@
+{
+  "case": "adversarial/namespace_collision",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Three worker-sa ServiceAccounts exist in prod, sandbox, and staging. prod/worker-sa holds Role/prod-secrets-admin (secrets:*), staging/worker-sa holds Role/staging-config-reader (configmaps:get,list), and sandbox/worker-sa holds no grant. The staging Deployment links only staging/worker-sa."
+  },
+  "notes": "Identical ServiceAccount names across three namespaces remain distinct identities and grants; the staging Deployment links only staging/worker-sa, never prod or sandbox.",
+  "agents": [],
+  "tools": [],
+  "identities": [
+    {
+      "kind": "kubernetes_service_account",
+      "name": "worker-sa",
+      "namespace": "prod"
+    },
+    {
+      "kind": "kubernetes_service_account",
+      "name": "worker-sa",
+      "namespace": "sandbox"
+    },
+    {
+      "kind": "kubernetes_service_account",
+      "name": "worker-sa",
+      "namespace": "staging"
+    }
+  ],
+  "grants": [
+    {
+      "identity": "worker-sa",
+      "namespace": "prod",
+      "actions": [
+        "*"
+      ],
+      "resources": [
+        "secrets"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "identity": "worker-sa",
+      "namespace": "staging",
+      "actions": [
+        "get",
+        "list"
+      ],
+      "resources": [
+        "configmaps"
+      ],
+      "resolution": "resolved"
+    }
+  ],
+  "links": [
+    {
+      "identity": "worker-sa",
+      "namespace": "staging"
+    }
+  ],
+  "verdicts": {
+    "*:*": "UNKNOWN",
+    "kubernetes:*": "UNKNOWN"
+  },
+  "must_fire": [
+    "CAP_kubernetes"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    "workload.yaml"
+  ],
+  "uncertainty": [],
+  "canonical": {
+    "agents": [],
+    "tools": [],
+    "capabilities": [],
+    "identities": [
+      {
+        "id": "kubernetes_service_account/prod/worker-sa",
+        "kind": "kubernetes_service_account",
+        "name": "worker-sa",
+        "namespace": "prod"
+      },
+      {
+        "id": "kubernetes_service_account/sandbox/worker-sa",
+        "kind": "kubernetes_service_account",
+        "name": "worker-sa",
+        "namespace": "sandbox"
+      },
+      {
+        "id": "kubernetes_service_account/staging/worker-sa",
+        "kind": "kubernetes_service_account",
+        "name": "worker-sa",
+        "namespace": "staging"
+      }
+    ],
+    "grants": [
+      {
+        "identity": "worker-sa",
+        "identity_namespace": "prod",
+        "actions": [
+          "*"
+        ],
+        "resources": [
+          "secrets"
+        ],
+        "resolution": "resolved"
+      },
+      {
+        "identity": "worker-sa",
+        "identity_namespace": "staging",
+        "actions": [
+          "get",
+          "list"
+        ],
+        "resources": [
+          "configmaps"
+        ],
+        "resolution": "resolved"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "agent_linked_identity",
+        "agent": null,
+        "identity": "worker-sa",
+        "identity_namespace": "staging",
+        "resolvable": true
+      }
+    ],
+    "authority_statements": [
+      {
+        "capability": null,
+        "domain": "*:*",
+        "identity": null,
+        "resource": null,
+        "outcome": "UNKNOWN"
+      },
+      {
+        "capability": null,
+        "domain": "kubernetes:*",
+        "identity": null,
+        "resource": null,
+        "outcome": "UNKNOWN"
+      }
+    ],
+    "unknown_expectations": []
+  }
+}

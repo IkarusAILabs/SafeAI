@@ -1,0 +1,164 @@
+{
+  "case": "adversarial/similar_tool_read_vs_write",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "agent.py defines three near-identical LangChain tools: get_report and get_report_meta open files with mode 'r' (read), while put_report opens a file with mode 'w' (write). Each tool retains its distinct access mode."
+  },
+  "notes": "Near-identical tool names (get_report, get_report_meta, put_report) keep separate filesystem access modes; write authority never bleeds onto read-only siblings.",
+  "agents": [
+    {
+      "framework": "langchain",
+      "name": "initialize_agent"
+    }
+  ],
+  "tools": [
+    {
+      "tool_key": "tool:get-report",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "read"
+        }
+      ]
+    },
+    {
+      "tool_key": "tool:get-report-meta",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "read"
+        }
+      ]
+    },
+    {
+      "tool_key": "tool:put-report",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "write"
+        }
+      ]
+    },
+    {
+      "tool_key": "unknown:unattributed",
+      "capabilities": [
+        {
+          "name": "multi_agent_or_delegation",
+          "access_mode": "read"
+        },
+        {
+          "name": "planner_chain",
+          "access_mode": "read"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "CAP_file_write",
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    "agent.py"
+  ],
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "multi_agent_or_delegation"
+    }
+  ],
+  "canonical": {
+    "agents": [
+      {
+        "id": "langchain:initialize_agent",
+        "framework": "langchain",
+        "name": "initialize_agent"
+      }
+    ],
+    "tools": [
+      {
+        "id": "get_report",
+        "name": "get_report",
+        "kind": "tool",
+        "attributable": true
+      },
+      {
+        "id": "get_report_meta",
+        "name": "get_report_meta",
+        "kind": "tool",
+        "attributable": true
+      },
+      {
+        "id": "put_report",
+        "name": "put_report",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "get_report",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "get_report_meta",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": "put_report",
+        "capability": "filesystem_access",
+        "access_mode": "write",
+        "attribution": "attributed"
+      },
+      {
+        "tool": null,
+        "capability": "multi_agent_or_delegation",
+        "access_mode": "read",
+        "attribution": "unresolved"
+      },
+      {
+        "tool": null,
+        "capability": "planner_chain",
+        "access_mode": "read",
+        "attribution": "unresolved"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "get_report",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "get_report_meta",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "put_report",
+        "capability": "filesystem_access",
+        "access_mode": "write",
+        "resolvable": true
+      }
+    ],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "multi_agent_or_delegation"
+      }
+    ]
+  }
+}

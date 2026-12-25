@@ -1,0 +1,1 @@
+{"case": "adversarial/shared_tool_multi_agent", "category": "adversarial", "description": "Three agents share one write tool implementation; the capability is attributed once to the shared tool. Scanner cannot yet tell the three agents apart, so agent_uses_tool is marked resolvable: false.", "version": "v2.6"}
