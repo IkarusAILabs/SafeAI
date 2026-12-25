@@ -1,1 +1,1 @@
-{"case": "adversarial/mcp_unresolved_auth_multi_server", "category": "adversarial", "description": "Two MCP servers use unresolved placeholder credentials; auth-missing fires and delete_secret stays isolated to vault-admin.", "version": "v2.6"}
+{"case": "adversarial/mcp_unresolved_auth_multi_server", "category": "adversarial", "description": "Two MCP servers declare per-server env placeholders; verifies delete_secret stays isolated on vault-admin (MCP_AUTH_MISSING only checks top-level auth, not per-server placeholders).", "version": "v2.6"}

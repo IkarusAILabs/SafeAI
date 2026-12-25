@@ -5,9 +5,9 @@
     "basis": "human_reviewed_source",
     "confidence": "high",
     "derivation": "independent_annotation",
-    "rationale": "crew.py defines three CrewAI agents (Reviewer, Approver, Auditor) sharing one Tool implementation save_audit_log that opens a file in append mode ('a'). Its filesystem write access is attributed once to tool:save-audit-log."
+    "rationale": "crew.py defines three CrewAI agents (Reviewer, Approver, Auditor) sharing one Tool implementation save_audit_log that opens a file in append mode ('a'). Its filesystem write access is attributed once to tool:save-audit-log. The scanner cannot yet tell the three CrewAI agents apart (all collapse to crewai:Agent), so the agent_uses_tool link is recorded with resolvable: false to document that limit."
   },
-  "notes": "Three CrewAI agents share a single write tool implementation; the capability is attributed once to tool:save-audit-log without duplicating tool entries.",
+  "notes": "Three CrewAI agents share a single write tool implementation; the capability is attributed once to tool:save-audit-log without duplicating tool entries. The scanner cannot yet distinguish the three agents, so agent_uses_tool is marked resolvable: false.",
   "agents": [
     {
       "framework": "crewai",
@@ -59,6 +59,12 @@
       }
     ],
     "relationships": [
+      {
+        "type": "agent_uses_tool",
+        "agent": "crewai:Agent",
+        "tool": "save_audit_log",
+        "resolvable": false
+      },
       {
         "type": "tool_has_capability",
         "tool": "save_audit_log",

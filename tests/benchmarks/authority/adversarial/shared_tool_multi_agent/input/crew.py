@@ -1,4 +1,4 @@
-"""Two CrewAI agents share a single file-writing tool implementation."""
+"""Three CrewAI agents share a single file-writing tool implementation."""
 from crewai import Agent, Crew, Task
 from crewai.tools import Tool
 

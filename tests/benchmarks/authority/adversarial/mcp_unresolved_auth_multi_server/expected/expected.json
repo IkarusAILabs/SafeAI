@@ -5,9 +5,9 @@
     "basis": "human_reviewed_source",
     "confidence": "high",
     "derivation": "independent_annotation",
-    "rationale": ".mcp.json configures vault-reader (read_secret) and vault-admin (read_secret, delete_secret) with unresolved env placeholders. MCP_AUTH_MISSING fires, neither credential is modeled, and delete_secret stays on vault-admin."
+    "rationale": ".mcp.json configures vault-reader (read_secret) and vault-admin (read_secret, delete_secret) with per-server env placeholders. This case verifies that delete_secret stays isolated on vault-admin. Note: MCP_AUTH_MISSING only checks for a top-level auth key, not per-server auth or env placeholders, so the placeholders themselves are not exercised by this assertion."
   },
-  "notes": "Two MCP servers carry unresolved placeholder tokens; auth-missing fires and delete_secret remains isolated to vault-admin.",
+  "notes": "Tests that delete_secret stays isolated on vault-admin across two MCP servers. MCP_AUTH_MISSING only checks top-level auth, not per-server auth or env placeholders.",
   "agents": [],
   "tools": [
     {
