@@ -6,27 +6,27 @@ on:
       - main
   workflow_dispatch:
 
-  permissions:
-    contents: read
-  
-  jobs:
-    baseline-gating:
-      runs-on: ubuntu-latest
-    
-    steps: 
+permissions:
+  contents: read
+
+jobs:
+  baseline-gating:
+    runs-on: ubuntu-latest
+
+    steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      
+
       - name: Install SafeAI
         run: pip install -e ".[dev]"
-      
+
       - name: Verify existing findings pass with baseline
-          run: |
+        run: |
           python -m safeai scan examples/baseline-gating/agent \
             --baseline examples/baseline-gating/baseline.json \
             --fail-on-new --fail-on high --no-registry
@@ -35,7 +35,7 @@ on:
         run: |
           cp examples/baseline-gating/scenarios/mcp-with-exposed-endpoint.json \
             examples/baseline-gating/agent/mcp.json
-      
+
       - name: Verify new finding triggers failure
         run: |
           status=0
