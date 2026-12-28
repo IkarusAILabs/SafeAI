@@ -2,10 +2,13 @@
 
 Prints a human-readable summary of the scan including file count,
 detected frameworks, MCP asset count, overall risk score, finding
-severity counts, and a per-finding list.
+severity counts, and the findings. Repeated governance and capability
+findings share one entry (see ``safeai.report.grouping``).
 """
 
 import re
+
+from safeai.report.grouping import group_findings
 
 # ANSI escape (CSI, e.g. \x1b[2J) and OSC (\x1b]...\x07 / \x1b]...\x1b\\)
 # sequences, plus raw carriage-return control characters.
@@ -35,7 +38,8 @@ def _first_sentence(text):
     return sentence
 
 
-def print_summary(report):
+def print_summary(report, all_findings=False):
+    """Print the summary; ``all_findings`` prints one entry per finding."""
     print("SafeAI Scan Summary")
     print("Files:", _sanitize(report["files_scanned"]))
     if report.get("detected_frameworks"):
@@ -145,15 +149,22 @@ def print_summary(report):
 
     for k, v in report["counts"].items():
         print(f"{_sanitize(k)}: {v}")
+    findings = report["findings"]
+    items = [dict(f, findings=[f]) for f in findings] if all_findings else group_findings(findings)
+    if len(items) < len(findings):
+        print(f"Review items: {len(items)} (from {len(findings)} findings; repeated governance and "
+              "capability findings are grouped, --all-findings prints each)")
     print("Findings:")
-    for f in report["findings"]:
+    for f in items:
         status = f.get("status")
         tag = f" [{_sanitize(status)}]" if status and status != "new" else ""
         print(f"[{_sanitize(f['severity'])}] {_sanitize(f['file'])}:{_sanitize(f['line'])} - {_sanitize(f['message'])}{tag}")
         # Concise next action for high/critical findings only; the full
         # remediation text lives in JSON/HTML/SARIF reports.
-        if str(f.get("severity", "")).lower() in ("high", "critical") and f.get("remediation"):
-            print(f"  Next: {_first_sentence(f['remediation'])}")
+        actions = [_first_sentence(m["remediation"]) for m in f["findings"]
+                   if str(m.get("severity", "")).lower() in ("high", "critical") and m.get("remediation")]
+        for action in dict.fromkeys(actions):
+            print(f"  Next: {action}")
 
     if kya_agents is not None or registry:
         print()
