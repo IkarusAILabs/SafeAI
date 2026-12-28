@@ -637,3 +637,91 @@ def test_html_history_keeps_adversarial_labels_and_metrics_inert(payload):
     assert any(row[0] == payload for row in page.rows)
     assert "".join(page.markdown) == report.render_markdown(aggregate)
     assert aggregate == before
+
+
+# --- benchmark CLI / runner filtering ---
+
+
+@pytest.mark.parametrize("bad_case", ["nope/x", ""])
+def test_benchmark_cli_unknown_case_exits_2(tmp_path, capsys, bad_case):
+    from safeai.cmd.cli import main
+
+    out_json = tmp_path / "out.json"
+    code = main([
+        "benchmark",
+        "--workdir", str(tmp_path / "work"),
+        "--case", bad_case,
+        "--json", str(out_json),
+        "--no-determinism",
+    ])
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert code == 2
+    assert len(lines) == 1
+    assert repr(bad_case) in lines[0]
+    assert not out_json.exists()
+
+
+def test_benchmark_cli_empty_corpus_exits_2(tmp_path, capsys):
+    from safeai.cmd.cli import main
+
+    empty_corpus = tmp_path / "empty_corpus"
+    empty_corpus.mkdir()
+    code = main([
+        "benchmark",
+        "--corpus", str(empty_corpus),
+        "--workdir", str(tmp_path / "work"),
+        "--no-determinism",
+    ])
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert code == 2
+    assert len(lines) == 1
+    assert str(empty_corpus) in lines[0]
+
+
+def test_runner_cli_unknown_case_and_empty_corpus_exit_2(tmp_path, capsys):
+    code = runner._cli([
+        "--workdir", str(tmp_path / "w1"),
+        "--case", "nope/x",
+        "--no-determinism",
+    ])
+    out = capsys.readouterr().out.strip()
+    assert code == 2
+    assert len(out.splitlines()) == 1
+    assert "nope/x" in out
+
+    missing = tmp_path / "does_not_exist"
+    code = runner._cli([
+        "--corpus", str(missing),
+        "--workdir", str(tmp_path / "w2"),
+        "--no-determinism",
+    ])
+    out = capsys.readouterr().out.strip()
+    assert code == 2
+    assert len(out.splitlines()) == 1
+    assert str(missing) in out
+
+
+@pytest.mark.parametrize(
+    "case_filter, expected_count",
+    [("workflows/langgraph_tools", 1), ("workflows", 2)],
+)
+def test_benchmark_cli_real_case_and_category_still_work(
+    tmp_path, capsys, case_filter, expected_count
+):
+    from safeai.cmd.cli import main
+
+    out_json = tmp_path / "out.json"
+    code = main([
+        "benchmark",
+        "--workdir", str(tmp_path / "work"),
+        "--case", case_filter,
+        "--json", str(out_json),
+        "--no-determinism",
+    ])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert f"all {expected_count} cases hold" in captured.out
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    assert len(data["cases"]) == expected_count

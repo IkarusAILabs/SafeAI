@@ -229,6 +229,15 @@ class ScanPostProcessor:
             print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
                   "to load", file=sys.stderr)
             return 2
+        # Only paths the user typed are checked; the default .safeai/ files
+        # are optional. /dev/null and pipes stay usable.
+        for option, attr in (("--suppressions", "suppressions"), ("--exceptions", "exceptions")):
+            path = getattr(self.args, attr, None)
+            if path and (not os.path.exists(path) or os.path.isdir(path)):
+                what = "a directory" if os.path.isdir(path) else "not found"
+                print(f"safeai scan: {option} {path}: {what}; give a YAML file to load",
+                      file=sys.stderr)
+                return 2
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
