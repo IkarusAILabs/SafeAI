@@ -659,15 +659,17 @@ class MCPAnalyzer:
 
                 # --- Transport security ---
                 transport_text = json.dumps(asset["transports"], default=str)
-                # Flag insecure transports (not https). Also flag if only
-                # unencrypted transports are configured with no TLS at all.
+                # Flag explicitly insecure transports, and lists with no https
+                # entry. wss is TLS too, but only a list made up entirely of
+                # wss is exempt: ["ws", "wss"] still offers plaintext.
                 transport_vals = [str(t).lower() for t in asset["transports"]]
                 has_https = any("https" in v for v in transport_vals)
+                only_wss = all(re.match(r"wss(://|$)", v) for v in transport_vals)
                 has_insecure = any(
                     re.match(r"http://|ws://|stdio|tcp://", v, flags=re.IGNORECASE)
                     for v in transport_vals
                 )
-                if has_insecure or (transport_vals and not has_https):
+                if has_insecure or (transport_vals and not has_https and not only_wss):
                     findings.append(_base_finding(
                         "MCP_TRANSPORT_INSECURE",
                         "high",

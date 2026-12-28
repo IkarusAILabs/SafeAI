@@ -1,7 +1,10 @@
 """Tests for Phase 1.5 — AI Component Security analyzers."""
 
+import json
 import os
 import tempfile
+
+import pytest
 
 from safeai.engine.scan import run_scan
 
@@ -278,6 +281,27 @@ class TestMCPDeepAnalysis:
             report = run_scan(td)
             findings = [f for f in report["findings"] if f["rule_id"] == "MCP_TRANSPORT_INSECURE"]
             assert len(findings) == 1
+
+    @pytest.mark.parametrize(
+        ("transports", "flagged"),
+        [
+            (["wss"], False),
+            (["WSS"], False),
+            (["wss://mcp.example.invalid"], False),
+            (["https", "wss"], False),
+            (["ws"], True),
+            (["ws://mcp.example.invalid"], True),
+            (["ws", "wss"], True),
+            (["http", "wss"], True),
+            (["stdio", "wss"], True),
+        ],
+    )
+    def test_transport_wss_is_secure_but_does_not_hide_plaintext(self, tmp_path, transports, flagged):
+        config = {"servers": [], "tools": [], "resources": [], "transports": transports, "endpoints": []}
+        (tmp_path / "mcp.json").write_text(json.dumps({"mcp": config}), encoding="utf-8")
+        report = run_scan(str(tmp_path))
+        found = any(f["rule_id"] == "MCP_TRANSPORT_INSECURE" for f in report["findings"])
+        assert found is flagged
 
 
 class TestPhase15Stabilization:
