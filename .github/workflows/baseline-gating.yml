@@ -15,21 +15,53 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
-      - name: Install SafeAI
-        run: pip install -e ".[dev]"
+      # SafeAI itself runs from the checkout (python -m safeai).
+      - name: Install dependencies
+        run: pip install --require-hashes -r requirements-dev.txt
+
+      # An uncaught Python error also exits 1, so every step checks the
+      # findings in the manifest as well as the exit code. A crashed scan
+      # writes no manifest and fails the step.
+      - name: Verify known finding fails without baseline
+        run: |
+          manifest="$RUNNER_TEMP/no-baseline.json"
+          status=0
+          python -m safeai scan examples/baseline-gating/agent \
+            --fail-on high --no-registry --manifest "$manifest" || status=$?
+
+          if [ "$status" -ne 1 ]; then
+            echo "Expected exit code 1, but received $status"
+            exit 1
+          fi
+          python - "$manifest" <<'PY'
+          import json, sys
+          findings = json.load(open(sys.argv[1], encoding="utf-8"))["findings"]
+          if not any(f["rule_id"] == "MCP_AUTH_WEAK" and f["severity"] == "high" for f in findings):
+              sys.exit("MCP_AUTH_WEAK was not reported as high")
+          PY
 
       - name: Verify existing findings pass with baseline
         run: |
+          manifest="$RUNNER_TEMP/existing.json"
           python -m safeai scan examples/baseline-gating/agent \
             --baseline examples/baseline-gating/baseline.json \
-            --fail-on-new --fail-on high --no-registry
+            --fail-on-new --fail-on high --no-registry --manifest "$manifest"
+
+          python - "$manifest" <<'PY'
+          import json, sys
+          findings = json.load(open(sys.argv[1], encoding="utf-8"))["findings"]
+          if not any(f["rule_id"] == "MCP_AUTH_WEAK" and f["status"] == "existing" for f in findings):
+              sys.exit("MCP_AUTH_WEAK was not reported as existing")
+          PY
 
       - name: Introduce new finding
         run: |
@@ -38,15 +70,22 @@ jobs:
 
       - name: Verify new finding triggers failure
         run: |
+          manifest="$RUNNER_TEMP/new-finding.json"
           status=0
-
           python -m safeai scan examples/baseline-gating/agent \
             --baseline examples/baseline-gating/baseline.json \
-            --fail-on-new --fail-on high --no-registry || status=$?
+            --fail-on-new --fail-on high --no-registry --manifest "$manifest" || status=$?
 
           if [ "$status" -ne 1 ]; then
             echo "Expected exit code 1, but received $status"
             exit 1
           fi
+          python - "$manifest" <<'PY'
+          import json, sys
+          findings = json.load(open(sys.argv[1], encoding="utf-8"))["findings"]
+          new = [f["rule_id"] for f in findings if f["status"] == "new"]
+          if new != ["MCP_ENDPOINT_EXPOSURE"]:
+              sys.exit(f"Expected only MCP_ENDPOINT_EXPOSURE to be new, got {new}")
+          PY
 
           echo "New finding correctly rejected"
