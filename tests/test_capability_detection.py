@@ -60,6 +60,27 @@ def test_s3_resource():
     assert any(f["rule_id"] == "CAP_s3" for f in findings)
 
 
+def test_s3_session_client_and_service_name():
+    for code in (
+        'import boto3\nclient = boto3.Session().client("s3")\n',
+        "import boto3\nclient = boto3.client(service_name='s3')\n",
+        "import boto3\nclient = boto3.resource('s3')\n",
+    ):
+        findings = _run_analyzer(code)
+        assert any(f["rule_id"] == "CAP_s3" for f in findings), code
+
+
+def test_boto3_clients_for_other_services_are_not_s3():
+    for service in ("bedrock-runtime", "dynamodb", "ses"):
+        findings = _run_analyzer(f'import boto3\nclient = boto3.client("{service}")\n')
+        assert all(f["rule_id"] != "CAP_s3" for f in findings), service
+
+
+def test_boto3_dynamic_service_is_not_assumed_to_be_s3():
+    findings = _run_analyzer("import boto3\nclient = boto3.client(service)\n")
+    assert all(f["rule_id"] != "CAP_s3" for f in findings)
+
+
 def test_slack_sdk():
     findings = _run_analyzer("from slack_sdk import WebClient\nclient = WebClient(token='xoxb-...')\n")
     assert any(f["rule_id"] == "CAP_slack" for f in findings)
