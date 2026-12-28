@@ -32,6 +32,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **MCP auth checks now evaluate `auth`/`authentication` per server**
+  ([#450](https://github.com/IkarusAILabs/SafeAI/issues/450)). When
+  `mcpServers` is a non-empty mapping, each server uses its own `auth`
+  (or `authentication`) key if present — including `"none"` or empty/`null`
+  values — and falls back to the top-level value otherwise. Findings now
+  name the affected server instead of reporting the whole file, and
+  `MCP_SCHEMA_REQUIRED` no longer asks for a top-level `auth` field when
+  every `mcpServers` entry defines its own. `headers` and `env` credential
+  detection are left out of scope for a separate follow-up.
+  **Upgrade note:** for configs using `mcpServers`, `MCP_AUTH_MISSING` and
+  `MCP_AUTH_WEAK` now emit one finding per affected server with the server
+  name in the message and evidence, changing finding counts and
+  fingerprints. Review and refresh baselines where those configs previously
+  matched a single file-level finding.
+
 - **MCP tool names no longer gain capabilities from unrelated words**
   ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
   match whole words and product families instead of any substring, so

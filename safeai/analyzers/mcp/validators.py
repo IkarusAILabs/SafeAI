@@ -4,7 +4,7 @@ Validates against the versioned schema definitions by checking
 required fields, field types, and endpoint entry formats.
 """
 
-from safeai.analyzers.mcp.schema import SCHEMA_VERSIONS
+from safeai.analyzers.mcp.schema import SCHEMA_VERSIONS, all_servers_define_auth
 
 
 def _type_ok(value, expected):
@@ -22,6 +22,8 @@ def validate_mcp_schema(mcp_data, version):
     spec = SCHEMA_VERSIONS.get(version) or SCHEMA_VERSIONS["1.1"]
 
     for required in spec.get("required", []):
+        if required == "auth" and all_servers_define_auth(mcp_data):
+            continue
         if required not in mcp_data:
             findings.append({
                 "rule": "MCP_SCHEMA_REQUIRED",

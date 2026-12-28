@@ -29,3 +29,14 @@ SCHEMA_VERSIONS = {
 }
 
 DEFAULT_SCHEMA_VERSION = "1.1"
+
+
+def all_servers_define_auth(mcp_data: dict) -> bool:
+    """Return True when ``mcpServers`` is non-empty and every entry defines auth."""
+    mcp_servers = mcp_data.get("mcpServers") if isinstance(mcp_data, dict) else None
+    if not isinstance(mcp_servers, dict) or not mcp_servers:
+        return False
+    return all(
+        isinstance(server, dict) and ("auth" in server or "authentication" in server)
+        for server in mcp_servers.values()
+    )

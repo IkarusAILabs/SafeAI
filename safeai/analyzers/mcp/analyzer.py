@@ -123,6 +123,84 @@ def _detect_schema_injection(schema):
 
 _MCP_CONFIG_KEYS = {"mcp", "mcpservers", "servers"}
 _MCP_CONFIG_NAMES = ("mcp.json", "mcp.yaml", "mcp.yml")
+_WEAK_AUTH_VALUES = {"none", "anonymous", "disabled"}
+
+
+def _has_auth_key(mapping: dict) -> bool:
+    """Return True when ``mapping`` explicitly defines ``auth`` or ``authentication``."""
+    return "auth" in mapping or "authentication" in mapping
+
+
+def _read_auth_value(mapping: dict) -> object:
+    """Return ``auth`` or ``authentication`` by key presence, without truthiness fallback."""
+    if "auth" in mapping:
+        return mapping["auth"]
+    if "authentication" in mapping:
+        return mapping["authentication"]
+    return None
+
+
+def _auth_finding_for(auth_value: object, path: str, schema_version: str, server_name: str | None = None) -> dict | None:
+    """Build an auth finding for a single server or the top-level MCP config."""
+    if not auth_value:
+        message = (
+            f"MCP server '{server_name}' does not define authentication"
+            if server_name is not None
+            else "MCP configuration does not define authentication"
+        )
+        return _base_finding(
+            "MCP_AUTH_MISSING",
+            "high",
+            message,
+            path,
+            1,
+            capability="MCP",
+            reason="Unauthenticated MCP endpoints increase exposure risk.",
+            remediation="Configure authentication for all MCP clients and servers.",
+            score_contribution=15,
+            schema_version=schema_version,
+            validation_rule="auth_required",
+            affected_object=server_name if server_name is not None else "auth",
+        )
+    if isinstance(auth_value, str) and auth_value.lower() in _WEAK_AUTH_VALUES:
+        message = (
+            f"MCP server '{server_name}' has weak or disabled authentication"
+            if server_name is not None
+            else "MCP authentication is weak or disabled"
+        )
+        return _base_finding(
+            "MCP_AUTH_WEAK",
+            "high",
+            message,
+            path,
+            1,
+            capability="MCP",
+            reason="Anonymous access enables unauthorized use of MCP tools and resources.",
+            remediation="Use token or certificate-based authentication with rotation.",
+            score_contribution=16,
+            schema_version=schema_version,
+            validation_rule="auth_strength",
+            affected_object=server_name if server_name is not None else "auth",
+        )
+    return None
+
+
+def _check_mcp_auth(mcp_data: dict, top_auth: object, path: str, schema_version: str) -> list[dict]:
+    """Evaluate authentication per ``mcpServers`` entry, or top-level when absent/empty."""
+    mcp_servers = mcp_data.get("mcpServers")
+    if isinstance(mcp_servers, dict) and mcp_servers:
+        results = []
+        for server_name, server_cfg in sorted(mcp_servers.items(), key=lambda kv: str(kv[0])):
+            if isinstance(server_cfg, dict) and _has_auth_key(server_cfg):
+                effective_auth = _read_auth_value(server_cfg)
+            else:
+                effective_auth = top_auth
+            finding = _auth_finding_for(effective_auth, path, schema_version, server_name=str(server_name))
+            if finding is not None:
+                results.append(finding)
+        return results
+    finding = _auth_finding_for(top_auth, path, schema_version)
+    return [finding] if finding is not None else []
 
 
 def _is_ci_workflow(path):
@@ -371,7 +449,7 @@ class MCPAnalyzer:
                 prompts = mcp_data.get("prompts") or []
                 transports = mcp_data.get("transports") or []
                 endpoints = mcp_data.get("endpoints") or mcp_data.get("endpoint") or []
-                auth = mcp_data.get("auth") or mcp_data.get("authentication")
+                auth = _read_auth_value(mcp_data)
                 permissions = mcp_data.get("permissions")
 
                 asset["clients"] = clients if isinstance(clients, list) else [clients]
@@ -408,36 +486,7 @@ class MCPAnalyzer:
                                 affected_object="servers",
                             ))
 
-                if not auth:
-                    findings.append(_base_finding(
-                        "MCP_AUTH_MISSING",
-                        "high",
-                        "MCP configuration does not define authentication",
-                        path,
-                        1,
-                        capability="MCP",
-                        reason="Unauthenticated MCP endpoints increase exposure risk.",
-                        remediation="Configure authentication for all MCP clients and servers.",
-                        score_contribution=15,
-                        schema_version=schema_version,
-                        validation_rule="auth_required",
-                        affected_object="auth",
-                    ))
-                elif isinstance(auth, str) and auth.lower() in {"none", "anonymous", "disabled"}:
-                    findings.append(_base_finding(
-                        "MCP_AUTH_WEAK",
-                        "high",
-                        "MCP authentication is weak or disabled",
-                        path,
-                        1,
-                        capability="MCP",
-                        reason="Anonymous access enables unauthorized use of MCP tools and resources.",
-                        remediation="Use token or certificate-based authentication with rotation.",
-                        score_contribution=16,
-                        schema_version=schema_version,
-                        validation_rule="auth_strength",
-                        affected_object="auth",
-                    ))
+                findings.extend(_check_mcp_auth(mcp_data, auth, path, schema_version))
 
                 if not permissions:
                     findings.append(_base_finding(

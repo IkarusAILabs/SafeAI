@@ -35,7 +35,7 @@ and prints `reproduced: review queue matches expected/review_queue.json`.
 
 ## Result
 
-13 findings (OCSF 2007 events: 2 informational, 9 medium, 2 high) and two
+14 findings (OCSF 2007 events: 2 informational, 9 medium, 3 high) and two
 authority changes. Both changes are `HIGH_RISK_CHANGE`, so both become
 SETs, and the queue holds:
 
