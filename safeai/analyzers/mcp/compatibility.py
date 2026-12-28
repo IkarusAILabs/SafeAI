@@ -56,3 +56,33 @@ def normalize_mcp_data(data):
     if client_servers or isinstance(merged.get("servers"), dict):
         merged["servers"] = declared_servers + client_servers
     return merged
+
+
+_DISABLED_AUTH = frozenset({"none", "anonymous", "disabled"})
+
+
+def is_disabled_auth(auth):
+    """Whether an auth value explicitly turns authentication off."""
+    return auth is False or (isinstance(auth, str) and auth.strip().lower() in _DISABLED_AUTH)
+
+
+def server_own_auth(server):
+    """Return the auth a server entry declares itself, or None.
+
+    ``false`` is a declaration (authentication turned off). An empty value
+    is not, so such a server falls back to the file's auth.
+    """
+    if not isinstance(server, dict):
+        return None
+    for key in ("auth", "authentication"):
+        value = server.get(key)
+        if value or value is False:
+            return value
+    return None
+
+
+def every_server_declares_auth(servers):
+    """Whether there is at least one server and each declares its own auth."""
+    return isinstance(servers, list) and bool(servers) and all(
+        server_own_auth(server) is not None for server in servers
+    )

@@ -43,6 +43,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`external_apis`). With a baseline from an earlier version,
   `--fail-on-escalation` and `--fail-on-authority-change` can report these
   on unchanged files. Review them once, then refresh the baseline.
+- **MCP authentication is checked for each server**
+  ([#450](https://github.com/IkarusAILabs/SafeAI/issues/450)). `auth` on an
+  individual server was ignored. A server that sets it to `none` is now
+  reported even when the file has a top-level `auth`, and a file whose
+  servers all have their own `auth` no longer gets `MCP_AUTH_MISSING`.
+  **Upgrade note:** when only some servers have `auth`, one
+  `MCP_AUTH_MISSING` per remaining server replaces the finding for the
+  file. These, and servers with `auth` turned off, count as new findings
+  against an earlier baseline. Files with no `auth` anywhere keep the same
+  finding.
 
 ## [2.19.0] - 2026-12-28
 
