@@ -84,21 +84,21 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 21 AI agent frameworks
+  quote: Detects and parses 22 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 21
+  claimed: 22
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with Pydantic AI adapter.
+  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 21 parsers
+  quote: Framework Detection — 22 parsers
   kind: count
   count: frameworks
-  claimed: 21
+  claimed: 22
   status: counted
-  note: Read 16 until 2026-11-08; 21 with Pydantic AI adapter.
+  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485).
 
 - id: readme-capability-categories
   source: README.md
@@ -507,15 +507,14 @@ claims:
 - id: site-frameworks
   source: https://safeai-analyzer.ikaruslabs.net
   retrieved: '2026-11-08'
-  quote: SafeAI currently detects and analyzes 21 AI agent frameworks and platforms
+  quote: SafeAI currently detects and analyzes 20 AI agent frameworks and platforms
   kind: count
-  status: counted
+  status: stale
   count: frameworks
-  claimed: 21
+  claimed: 20
+  note: Marked stale when new adapters were added (2026-12-28); the owner updates the website, then
+    the quote is re-taken with --web and the status returns to counted.
   replaced:
-  - quote: SafeAI currently detects and analyzes 20 AI agent frameworks and platforms
-    until: '2026-12-28'
-    why: added Pydantic AI adapter
   - quote: SafeAI currently detects and analyzes 15 AI agent frameworks and platforms
     until: '2026-11-08'
     why: stale (also "15+")

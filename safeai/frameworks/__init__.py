@@ -82,6 +82,7 @@ def discover_parsers(include_external=True):
     from safeai.frameworks.langgraph.parser import LangGraphParser  # noqa: F401
     from safeai.frameworks.llamaindex.parser import LlamaIndexParser  # noqa: F401
     from safeai.frameworks.mastra.parser import MastraParser  # noqa: F401
+    from safeai.frameworks.mcp_server.parser import MCPServerParser  # noqa: F401
     from safeai.frameworks.microsoft_agent.parser import (
         MicrosoftAgentFrameworkParser,  # noqa: F401
     )
