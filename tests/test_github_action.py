@@ -70,7 +70,7 @@ def action():
 def test_action_metadata(action):
     assert action["name"] == "SafeAI Static Analysis"
     assert action["description"]
-    assert action["author"] == "IkarusCareer"
+    assert action["author"] == "Ikarus AI Labs"
     assert action["branding"]["icon"] in VALID_BRANDING_ICONS
     assert action["branding"]["color"] in VALID_BRANDING_COLORS
     assert action["runs"]["using"] == "composite"

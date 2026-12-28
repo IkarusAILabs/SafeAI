@@ -37,7 +37,7 @@ we deliberately do not overclaim coverage.
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
 | Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
-| Mastra | AST + imports | Agents, workflows, tools, models | Multi-agent, RAG, external APIs | Minimal | Experimental |
+| Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
 | Haystack | AST + imports | Pipelines, agents, tools, generators | RAG, external APIs, browser | Minimal | Experimental |
 | LlamaIndex | AST + imports | Agents, tools, indexes, models | RAG, databases, external APIs | Minimal | Experimental |
 | Dify | YAML/JSON + references | Workflows, agents, tools, models | Shell, databases, external APIs | Minimal | Experimental |
@@ -543,11 +543,8 @@ the community and cover the most common patterns for each framework.
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing, tool grants, capability scanning, and MCP references |
 
-Thanks to @adnqcr7-code for framework detection tests (PRs #59, #61, #62, #63),
-to @i-safonoff for the .cursorrules adapter (PR #113),
-and to @YaoSong808 for the OpenClaw and GitHub Copilot config-file adapters (PR #159),
-to @Teachmeplaycode for benchmark corpus expansion (PR #174),
-and to @nikitajos7 for policy profile display in reports (PR #175).
+Thanks to @adnqcr7-code for framework detection tests (PRs #59, #61, #62, #63)
+and to @i-safonoff for the .cursorrules adapter (PR #113).
 
 ---
 
@@ -576,6 +573,7 @@ and to @nikitajos7 for policy profile display in reports (PR #175).
 5. **JavaScript/TypeScript support**
    - Limited to `package.json` dependency detection
    - No AST-level analysis for non-Python languages
+   - Unread source files are counted; when they outnumber the Python files read, the analysis is `incomplete`
 
 6. **No version-aware framework detection**
    - Framework version is not extracted or compared against known vulnerability databases

@@ -9,6 +9,170 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`safeai scan --all-findings`** prints one terminal entry per finding,
+  as earlier versions did.
+- **A warning when a project can run commands but no tool was recognised.**
+  An agent whose shell tool is written as its own class was reported with an
+  empty tool list and nothing to say that tools could be missing. The
+  terminal, HTML, scorecard, PR comment and coverage notes now say so and
+  name up to three locations, also in the new optional field
+  `analysis_completeness.unrecognised_tools` (JSON, manifest, SARIF).
+  Findings, scores, status, exit codes and `--strict-analysis` do not change.
+
+### Changed
+
+- **The terminal and HTML reports group repeated findings into review
+  items.** Missing governance controls (`GOV_*_MISSING`) share one entry
+  per tool, which names each control, its severity and its line. Repeated
+  capability findings (`CAP_*`) with the same message and severity share
+  one entry per file, which lists every line. Findings with a different
+  baseline or suppression status stay apart. The HTML report keeps every
+  record, with evidence, in a collapsed table. On three public repositories
+  the printed list went from 2,068 to 390 entries, 6,437 to 1,260 and
+  39,914 to 6,470. That is still too long to read in full on the larger
+  two. The evidence comes from repositories outside the C-2 study, whose
+  scanner is pinned.
+  **Upgrade note:** finding records are unchanged: rule IDs, fingerprints,
+  severity counts, scores, JSON, SARIF, manifest, baselines, suppressions,
+  gates and exit codes. A script that reads findings from the terminal
+  text should use `--json`, or pass `--all-findings`.
+
+### Fixed
+
+- **A JSON report works as a baseline when a finding contains a secret.**
+  SafeAI recomputed each fingerprint from the report's evidence, where
+  secrets are already masked. The result could differ from the stored
+  fingerprint, so the finding was reported as new and `--fail-on-new`
+  failed on unchanged code. The stored fingerprint is now used. Reports
+  without one, and manifest baselines, work as before.
+- **`PROMPT_INJECTION` reports only text that a model reads.** Any Python
+  line with an f-string or `.format()` and the letters "input", "request" or
+  "response" was a critical finding, so log lines, exceptions and URLs made
+  up most critical findings. The string must now reach a chat message, a
+  prompt argument, a model call, or a variable or function named as a
+  prompt. In the product code of eight public projects 1,225 findings become
+  36. Text that passes through another function before it becomes a prompt is
+  no longer reported. Claude Code command files and Python files that do not
+  parse are matched as before.
+- **`PROMPT_INJECTION` has three severities.** Critical is kept for text
+  that looks user-supplied inside system instructions. The same text in
+  another prompt is medium, and any other value is low.
+  **Upgrade note** for both: findings are only removed or lowered, never
+  added or moved, and fingerprints do not change, so a gate that compares
+  with a baseline does not fail. The risk score can rise, and a policy that
+  blocks on a critical `PROMPT_INJECTION` blocks less often. With
+  `--strict-suppressions`, delete a suppression whose finding is gone.
+- **Naming `subprocess` no longer counts as running a shell.** Imports, type
+  annotations, comments, docstrings and constants such as
+  `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
+- **`exec(` and `eval(` no longer match inside a longer name,** such as
+  `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
+  **Upgrade note** for both: findings are only removed, never added or moved,
+  so a gate that compares with a baseline does not fail. The risk score can
+  rise. With `--strict-suppressions`, delete a suppression whose finding is
+  gone.
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
+- **JSON and YAML files are no longer read as MCP configuration because
+  they mention "mcp".** Lockfiles, translations, compiler paths and test
+  recordings each got `MCP_AUTH_MISSING`, `MCP_PERMISSIONS_MISSING` and
+  `MCP_SCHEMA_REQUIRED`. A file now counts when it defines servers or
+  tools, at any depth and whatever its name, or is named like
+  `mcp.json`. `docs/reference/MCP_SECURITY.md` lists the shapes. Files of
+  other types, and CI workflows, are treated as before. On LibreChat,
+  findings went from 3,319 to 791, and on OpenHands from 450 to 394. No
+  finding was added except the count of MCP files. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** removed findings do not fail a gate that compares with
+  an earlier baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry. A format
+  SafeAI does not recognise
+  is no longer picked up by a mention alone: name the file `*mcp.json` or
+  `*mcp.yaml` to have it checked.
+- **A missing `--rules` folder is now an error (exit 2)** instead of
+  silently falling back to built-in rules, so CI cannot pass with custom
+  rules never loaded. The one-line error names the invalid path.
+- **Missing report output directories now fail before scanning (exit 2)**
+  ([#444](https://github.com/IkarusAILabs/SafeAI/issues/444)). Passing
+  `--json`, `--sarif`, `--html`, `--manifest`, or `--pr-comment` with a
+  missing parent directory now prints a one-line error naming the option
+  and directory without a traceback or creating the directory. Plain
+  filenames and the project's own `.safeai/` directory on fresh projects
+  continue to work.
+- **A scan no longer reads as complete when most of the source was never
+  read.** A TypeScript agent with a shell tool beside a two-field
+  `package.json` was reported as `complete` with a score of 100, and
+  `--strict-analysis` exited 0. The analysis is now `incomplete` when
+  source files in languages SafeAI cannot analyse outnumber the Python
+  files read. Any number of them is shown with the score in the terminal,
+  HTML and scorecard, in the PR comment and the coverage notes, and in the
+  new optional field `analysis_completeness.unread_source` (JSON, manifest,
+  SARIF). A scorecard with no findings says `warn`, not `pass`, when the
+  analysis is not complete. The user guide lists what counts.
+  **Upgrade note:** `--strict-analysis` now exits 2 on a project with more
+  unread source files than Python files, such as a TypeScript project, a
+  notebook collection, or a small Python service beside a larger web
+  frontend. Scan the Python folder on its own, or drop the flag for that
+  project. Exit codes without the flag, findings, scores, fingerprints and
+  baselines do not change, and the manifest contract stays at 1.4.0.
+- **The documentation no longer says SafeAI detects Mastra projects without
+  a limit.** The adapter reads `.py` files, and Mastra is a TypeScript
+  framework, so a TypeScript Mastra project is not detected.
+- **MCP tool names no longer gain capabilities from unrelated words**
+  ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
+  match whole words and product families instead of any substring, so
+  `get_report` is no longer `github` and `read_storage` is no longer `rag`.
+  A bare `query` tool implies `databases` only when its server names a
+  database. More database products are recognised.
+  **Upgrade note:** some tools gain a capability they should have had, for
+  example `redis_set` (`databases`), `gitStatus` (`github`) and `call-api`
+  (`external_apis`). With a baseline from an earlier version,
+  `--fail-on-escalation` and `--fail-on-authority-change` can report these
+  on unchanged files. Review them once, then refresh the baseline.
+- **MCP authentication is checked for each server**
+  ([#450](https://github.com/IkarusAILabs/SafeAI/issues/450)). `auth` on an
+  individual server was ignored. A server that sets it to `none` is now
+  reported even when the file has a top-level `auth`, and a file whose
+  servers all have their own `auth` no longer gets `MCP_AUTH_MISSING`.
+  **Upgrade note:** when only some servers have `auth`, one
+  `MCP_AUTH_MISSING` per remaining server replaces the finding for the
+  file. These, and servers with `auth` turned off, count as new findings
+  against an earlier baseline. Files with no `auth` anywhere keep the same
+  finding.
+- **Two documentation examples pinned an old action.** The developer guide
+  and the support matrix showed `IkarusAILabs/SafeAI@v2`, a tag that points
+  to a commit of 2026-09-27. They now show the README's pin. If you copied
+  `@v2` from either page, change it to a release tag or a commit SHA.
+- **Three outdated figures in the authority validation report** (cases,
+  surface-blind entries, relationship coverage) now match
+  `evaluation.json`. No benchmark result changed.
+
+## [2.19.0] - 2026-12-28
+
+### Added
+
 - **`insufficient-evidence` policy outcome for fail-closed gates**
   ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380), roadmap D-2).
   Added `insufficient-evidence` to `POLICY_OUTCOMES` and bumped the
@@ -42,9 +206,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to `4 - Beta`** (#413), matching the early-preview status documented in
   `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
   visible on PyPI.
+- **Package metadata names Ikarus AI Labs** (#433). The PyPI homepage
+  linked to a domain that no longer resolves; it now opens the project
+  site. The README says who develops SafeAI and that a separately
+  licensed commercial edition is planned, not available.
 
 ### Fixed
 
+- **`MCP_TRANSPORT_INSECURE` no longer fires on `wss`-only transports.**
+  The rule treated only `https` as encrypted, although its own
+  remediation recommends HTTPS/WSS. Lists that mix `wss` with a plaintext
+  transport, such as `["ws", "wss"]`, are still flagged.
+- **GitHub Actions workflows no longer break analysis or read as MCP
+  configuration.** YAML 1.1 reads a workflow's `on:` key as `True`, which
+  crashed the model-configuration extractor: every repository with a
+  workflow was reported as incompletely analysed, and `--strict-analysis`
+  exited 2. A workflow that only mentions MCP also received
+  `MCP_AUTH_MISSING` and similar findings. Structured MCP configuration is
+  still reported.
 - **Authority in a helper function was dropped without a trace.** When a
   tool called a helper in the same file, a shell, file or HTTP call in
   that helper was in most frameworks reported neither for the tool nor as

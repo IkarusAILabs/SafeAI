@@ -1,7 +1,8 @@
 """Prompt injection analyzer — detects OWASP LLM01 risks.
 
 Scans Python source and other text files for:
-  - Untrusted input interpolated into prompt strings (f-strings, .format())
+  - Untrusted input interpolated into prompt strings (f-strings, .format());
+    in Python only where the string reaches a model
   - Missing delimiters between system and user content
   - System prompt leakage patterns
   - Role / instruction override attempts
@@ -14,6 +15,7 @@ Scans Python source and other text files for:
 
 import re
 
+from safeai.analysis.prompt_reach import prompt_strings
 from safeai.analyzers import register_analyzer
 
 UNTRUSTED = re.compile(r"(user_input|request|input|response)")
@@ -46,35 +48,74 @@ def _has_multiline_concat(lines, start_idx):
     return bool(_MULTI_LINE_CONCAT.search(block))
 
 
+#: ``PROMPT_INJECTION`` by what is inserted, and where: (severity, score, message).
+_IN_SYSTEM = ("critical", 18, "Untrusted input interpolated into prompt")
+_IN_PROMPT = ("medium", 10, "Untrusted input interpolated into prompt")
+_OWN_VALUE = ("low", 6, "Value interpolated into prompt")
+_SEVERITY_ORDER = ("info", "low", "medium", "high", "critical")
+
+
+def _injection_grade(line, strings):
+    """``(severity, score, message, reason)`` for a matching line, or ``None``.
+
+    ``strings`` is ``None`` for text that is not Python, or that does not
+    parse: every match counts, as it did before the text was followed.
+    """
+    if strings is None:
+        return (*_IN_SYSTEM, "Prompt template interpolates data from untrusted sources.")
+    here = [s for s in strings if s.start <= line <= s.end]
+    if not here:
+        return None
+    worst = max(here, key=lambda s: (s.outside, s.system))
+    grade = _OWN_VALUE if not worst.outside else _IN_SYSTEM if worst.system else _IN_PROMPT
+    value = "Text that may come from outside" if worst.outside else "A value"
+    target = "system instructions" if worst.system else "a prompt"
+    return (*grade, f"{value} is inserted into {target}: {worst.where}.")
+
+
+def _capped(severity, rule):
+    """A rule file can lower the severity of every grade, not raise it."""
+    limit = rule.get("severity", "critical")
+    if limit not in _SEVERITY_ORDER:
+        return limit
+    return min(severity, limit, key=_SEVERITY_ORDER.index)
+
+
 def analyze_prompt_text(path, content, rule_map=None, framework="generic"):
     """Run the prompt-injection checks over any instruction text.
 
     Extracted verbatim from ``PromptAnalyzer.run`` so that non-Python
     instruction surfaces — Claude Code slash commands, subagent
     definitions — are analyzed by the same detectors instead of a second,
-    divergent implementation. Behaviour for Python files is unchanged.
+    divergent implementation. For Python files, ``PROMPT_INJECTION`` also
+    needs the string to reach a model (``analysis.prompt_reach``).
     """
     findings = []
     rule_map = rule_map or {}
     lines = content.splitlines()
+    strings = None
+    if path.endswith(".py") and any(INTERP.search(x) and UNTRUSTED.search(x) for x in lines):
+        strings = prompt_strings(content)
     try:
         for i, line in enumerate(lines, 1):
-            if INTERP.search(line) and UNTRUSTED.search(line):
+            if (INTERP.search(line) and UNTRUSTED.search(line)
+                    and (grade := _injection_grade(i, strings))):
+                severity, score, message, reason = grade
                 rule = rule_map.get("PROMPT_INJECTION", {})
                 findings.append({
                     "rule_id": "PROMPT_INJECTION",
                     "evidence_type": "static-pattern",  # #94 - regex patterns over prompt text
-                    "severity": rule.get("severity", "critical"),
-                    "message": "Untrusted input interpolated into prompt",
+                    "severity": _capped(severity, rule),
+                    "message": message,
                     "file": path,
                     "line": i,
                     "owasp_llm": rule.get("owasp_llm", "LLM01"),
                     "evidence": line.strip(),
-                    "reason": "Prompt template interpolates data from untrusted sources.",
+                    "reason": reason,
                     "risk_category": "Safety",
                     "affected_framework": "generic",
                     "affected_capability": "Prompts",
-                    "score_contribution": 18,
+                    "score_contribution": score,
                     "remediation": "Sanitize user input and isolate system instructions from user content.",
                 })
 

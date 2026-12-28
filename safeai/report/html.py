@@ -3,15 +3,18 @@
 Produces a single-file HTML report with the shared SafeAI design system
 (:mod:`safeai.report.html_kit`). Includes an executive summary with a
 risk gauge, trust score breakdown, capability matrix, capability
-escalations (v1.4), governance summary, the full findings table, KYA
-agent records, per-tool capability surface, and the assurance boundary.
+escalations (v1.4), governance summary, findings grouped into review
+items with every record below them, KYA agent records, per-tool capability
+surface, and the assurance boundary.
 """
 
 from datetime import UTC, datetime
 from html import escape
 
 from safeai.analysis.evidence_metrics import summary_lines
+from safeai.kya.assurance import analysis_gap
 from safeai.report import html_kit
+from safeai.report.grouping import group_findings
 from safeai.report.security_brief import (
     build_actions,
     build_authority,
@@ -658,8 +661,14 @@ def _architecture_mermaid(graph_data):
     )
 
 
+def _joined(item, key):
+    """Distinct values of ``key`` over the records of a review item."""
+    return "; ".join(dict.fromkeys(str(f[key]) for f in item["findings"] if f.get(key)))
+
+
 def write_html(report, path, include_architecture=True, include_mermaid=False):
     trust = report.get("trust_score", {})
+    gap = analysis_gap(report.get("analysis_completeness"))
     categories = trust.get("categories", {})
     counts = report.get("counts", {})
     frameworks = report.get("detected_frameworks", [])
@@ -685,6 +694,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
     governance_summary = [
         f for f in findings if f.get("risk_category") in {"Governance", "Integration", "Identity"}
     ]
+    review_items = group_findings(findings)
 
     from safeai.report.failure_matrix import build_failure_class_matrix
     failure_matrix = build_failure_class_matrix(findings)
@@ -709,7 +719,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
 
     body = f"""
     <section class='hero'>
-      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), accent='#0f766e')}
+      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), gap and f'Covers only what was analysed: {gap}', accent='#0f766e')}
       {html_kit.kpi("Files Scanned", report.get('files_scanned', 0), accent='#2563eb')}
       {html_kit.kpi("Findings", len(findings), accent='#dc2626')}
       {html_kit.kpi("Frameworks", escape(', '.join(frameworks) if frameworks else 'None'), f"{len(report.get('mcp_assets', []))} MCP assets", accent='#7c3aed')}
@@ -754,7 +764,9 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
     <h2>Governance Summary</h2>
     {html_kit.data_table(
         ["Rule", "Category", "Message", "Recommendation"],
-        [[f.get('rule_id', ''), f.get('risk_category', ''), f.get('message', ''), f.get('remediation', '')] for f in governance_summary],
+        [[
+            _joined(item, 'rule_id'), _joined(item, 'risk_category'), item['message'], _joined(item, 'remediation'),
+        ] for item in group_findings(governance_summary)],
         empty="No governance findings.",
     )}
 
@@ -772,6 +784,22 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
     )}
 
     <h2>Findings</h2>
+    <p class='muted'>{len(review_items)} review items from {len(findings)} findings. Missing governance controls are grouped per tool, and repeated capability findings per file; each item lists every control or line.</p>
+    {html_kit.data_table(
+        ["Severity", "Status", "Rule", "Location", "Message", "Recommendation"],
+        [[
+            item['severity'] or 'info',
+            item['status'] or '',
+            _joined(item, 'rule_id'),
+            f"{item['file'] or ''}:{item['line'] or 1}",
+            item['message'],
+            _joined(item, 'remediation'),
+        ] for item in review_items],
+        empty="No findings.",
+        id_="tbl-review-items",
+    )}
+
+    <details><summary>All {len(findings)} finding records, with evidence</summary>
     {html_kit.data_table(
         ["Severity", "Status", "Rule", "Category", "Location", "Message", "Evidence", "Recommendation"],
         [[
@@ -785,7 +813,9 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
             f.get('remediation', ''),
         ] for f in findings],
         empty="No findings.",
+        id_="tbl-all-findings",
     )}
+    </details>
 
     {_kya_section(report)}
 

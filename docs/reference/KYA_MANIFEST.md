@@ -81,6 +81,7 @@ fields reads a 1.2 manifest without error.
     "verified_statically": ["declared tools", "prompt and instruction files", "MCP server configuration", "workflow structure", "permission configuration"],
     "not_verifiable_statically": ["IAM and cloud permissions", "runtime identity", "deployed network policy", "actual runtime behaviour", "dynamically constructed tool bindings"],
     "coverage_notes": ["..."],
+    "analysis_completeness": {"status": "complete", "files_collected": 4, "files_read": 4, "failures": [], "unread_source": {"files": 1, "by_type": {".js": 1}, "python_files_read": 3}},
     "inferred_value_count": 0,
     "summary": "Static analysis of repository configuration and source. SafeAI cannot verify deployed IAM permissions, runtime identity, or network policy."
   },
@@ -89,6 +90,10 @@ fields reads a 1.2 manifest without error.
   ]
 }
 ```
+
+`analysis_completeness.unrecognised_tools` (`calls`, `files`, `examples`) is
+present only when no framework tool was recognised and the code can run
+commands or code. See "Tools SafeAI does not recognise" in `USER_GUIDE.md`.
 
 Field order in `build_manifest()` places `tool_surface` after `agents` and
 `assurance_boundary` after `summary`, immediately before `limitations`.

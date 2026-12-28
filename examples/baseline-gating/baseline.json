@@ -1,0 +1,462 @@
+{
+  "agents": [],
+  "assurance_boundary": {
+    "analysis_completeness": {
+      "failures": [],
+      "files_collected": 2,
+      "files_read": 2,
+      "status": "complete"
+    },
+    "coverage_notes": [
+      "no files were skipped, no configuration failed to parse, and no access mode was inferred in this scan"
+    ],
+    "inferred_value_count": 0,
+    "not_verifiable_statically": [
+      "IAM and cloud permissions",
+      "runtime identity",
+      "deployed network policy",
+      "actual runtime behaviour",
+      "dynamically constructed tool bindings"
+    ],
+    "schema_version": 1,
+    "summary": "Static analysis of repository configuration and source. SafeAI cannot verify deployed IAM permissions, runtime identity, or network policy.",
+    "telemetry_active": false,
+    "verified_statically": [
+      "declared tools",
+      "prompt and instruction files",
+      "MCP server configuration",
+      "workflow structure",
+      "permission configuration"
+    ]
+  },
+  "authority_changes": [],
+  "baseline_approval": null,
+  "components": [],
+  "contract": {
+    "compatibility": {
+      "minimum_reader_version": "1.0.0"
+    },
+    "name": "safeai-manifest",
+    "version": "1.4.0"
+  },
+  "delegation_changes": null,
+  "delegation_graph": {
+    "counts": {
+      "edges": 0,
+      "edges_exceeding_delegator": 0,
+      "max_breadth": 0,
+      "max_depth": 0,
+      "nodes": 0,
+      "unresolved": 0
+    },
+    "cycles": false,
+    "edges": [],
+    "lane": "B",
+    "nodes": [],
+    "notes": [],
+    "unresolved": []
+  },
+  "dependency_inventory": [],
+  "escalations": [],
+  "exception_evaluations": [],
+  "findings": [
+    {
+      "confidence": "medium",
+      "finding_id": "5f715ec37d796b7728e5fc2300776a6b615a960fd326a31e9a3696772579729c",
+      "fingerprint": "5f715ec37d796b7728e5fc2300776a6b615a960fd326a31e9a3696772579729c",
+      "gateability": "deterministic",
+      "location": {
+        "line_end": 1,
+        "line_start": 1,
+        "path": "<scan>"
+      },
+      "message": "Referenced 0 external configuration/credential names",
+      "provenance": {
+        "analyzer": "env_dependency",
+        "evidence": [
+          "env-dependency inventory size=0"
+        ],
+        "heuristic": false
+      },
+      "provenance_class": "detected",
+      "remediation": "Confirm each referenced configuration/credential maps to a declared tool or capability; revise orphaned tools.",
+      "rule_id": "ENV_DEP_INVENTORY",
+      "severity": "info",
+      "status": "new",
+      "title": "Referenced 0 external configuration/credential names"
+    },
+    {
+      "confidence": "low",
+      "finding_id": "c642ef8f7f847aff8a6638882b68680491f7ae49ae8397e424a86967337172f3",
+      "fingerprint": "c642ef8f7f847aff8a6638882b68680491f7ae49ae8397e424a86967337172f3",
+      "gateability": "deterministic",
+      "location": {
+        "line_end": 2,
+        "line_start": 2,
+        "path": "agent.py"
+      },
+      "message": "Capability detected by fallback pattern: filesystem",
+      "provenance": {
+        "analyzer": "capability",
+        "evidence": [
+          "with open(\"sample.txt\", \"r\") as file:"
+        ],
+        "heuristic": false
+      },
+      "provenance_class": "detected",
+      "remediation": "Constrain tool permissions and apply least privilege for this capability.",
+      "rule_id": "CAP_filesystem",
+      "severity": "medium",
+      "status": "new",
+      "title": "Capability detected by fallback pattern: filesystem"
+    },
+    {
+      "confidence": "medium",
+      "finding_id": "d2ae55f065b4118974130458527cadc8a7e3e99420d8c3faa2107b3a2da7fcc2",
+      "fingerprint": "d2ae55f065b4118974130458527cadc8a7e3e99420d8c3faa2107b3a2da7fcc2",
+      "gateability": "deterministic",
+      "location": {
+        "line_end": 1,
+        "line_start": 1,
+        "path": "mcp.json"
+      },
+      "message": "MCP authentication is weak or disabled",
+      "provenance": {
+        "analyzer": "mcp",
+        "evidence": [
+          "MCP authentication is weak or disabled"
+        ],
+        "heuristic": false
+      },
+      "provenance_class": "declared",
+      "remediation": "Use token or certificate-based authentication with rotation.",
+      "rule_id": "MCP_AUTH_WEAK",
+      "severity": "high",
+      "status": "new",
+      "title": "MCP authentication is weak or disabled"
+    },
+    {
+      "confidence": "medium",
+      "finding_id": "f5b93358abbd15d83a1fe75f02208217a8a7a383a38041f593ac3f3cbe225e2c",
+      "fingerprint": "f5b93358abbd15d83a1fe75f02208217a8a7a383a38041f593ac3f3cbe225e2c",
+      "gateability": "deterministic",
+      "location": {
+        "line_end": 1,
+        "line_start": 1,
+        "path": "<scan>"
+      },
+      "message": "Discovered MCP assets: 1",
+      "provenance": {
+        "analyzer": "mcp",
+        "evidence": [
+          "assets=1"
+        ],
+        "heuristic": false
+      },
+      "provenance_class": "declared",
+      "remediation": "Review discovered MCP assets for governance and access controls.",
+      "rule_id": "MCP_ASSETS_DISCOVERED",
+      "severity": "info",
+      "status": "new",
+      "title": "Discovered MCP assets: 1"
+    }
+  ],
+  "generated_at": "2026-12-28T06:24:45Z",
+  "iac_correlations": {
+    "agent_identity_links": [],
+    "correlation_model": "authority-graph v2 (identities, grants, bindings, links; ADR-0007/0009)",
+    "counts": {
+      "agent_links": 0,
+      "grants": 0,
+      "identities": 0,
+      "verdicts": 0
+    },
+    "files": {
+      "cloudformation": [],
+      "helm": [],
+      "kubernetes_rbac": [],
+      "serverless": [],
+      "terraform": [],
+      "unparsed": []
+    },
+    "grant_bindings": [],
+    "grants": [],
+    "identities": [],
+    "lane": "B",
+    "schema_version": 2,
+    "verdicts": [],
+    "workload_identity": {
+      "assignments": [],
+      "authorization_policies": [],
+      "counts": {
+        "federations": 0,
+        "partially_resolved": 0,
+        "registrations": 0,
+        "resolved": 0,
+        "unknown": 0,
+        "unknown_no_matching_registration": 0,
+        "unknown_rate": null,
+        "unknown_undecidable_selector": 0,
+        "workloads": 0
+      },
+      "federations": [],
+      "identities": [],
+      "ignore_namespaces": [
+        "kube-public",
+        "kube-system",
+        "spire-system"
+      ],
+      "lane": "B",
+      "links": [],
+      "notes": [
+        "no ControllerManagerConfig in repository: trust domain unknown, default ignoreNamespaces assumed"
+      ],
+      "registrations": [],
+      "static_credentials": [],
+      "trust_domain": {
+        "resolution": "unresolved",
+        "source": null,
+        "value": ""
+      },
+      "unresolved": [],
+      "workloads": []
+    }
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "canonicalization": "safeai-manifest-v1",
+    "payload_sha256": "0cb862b0da11548fd04af54e1513fe35feff4a5da524381f69dd689a112e5438",
+    "verified": false
+  },
+  "limitations": [
+    "SafeAI results are static analysis evidence and do not verify deployed runtime permissions, identities, or behavior."
+  ],
+  "manifest_type": "safeai.kya",
+  "project": {
+    "name": "agent",
+    "project_id": "git-446c544553de90f6-d4f0bc5a",
+    "repository": {
+      "branch": "fix/baseline-gating-workflow",
+      "commit_sha": "a4729254b03a7f47edfbd0b19aaf548ea09f958d",
+      "remote_fingerprint": "446c544553de90f6756f334bfb8ae318bcf5c3e27a27837de3a458197752f20f",
+      "tag": null
+    },
+    "source_root": "examples/baseline-gating/agent"
+  },
+  "safeai": {
+    "analyzer_versions": {
+      "capability": "2.18.0",
+      "claude_code": "2.18.0",
+      "data_leakage": "2.18.0",
+      "dataflow": "2.18.0",
+      "env_dependency": "2.18.0",
+      "governance": "2.18.0",
+      "mcp": "2.18.0",
+      "model_config": "2.18.0",
+      "prompt": "2.18.0",
+      "prompt_file": "2.18.0",
+      "skill": "2.18.0",
+      "tool_def": "2.18.0",
+      "workflow": "2.18.0"
+    },
+    "builtin_rules_count": 86,
+    "config_hash": "7dd48a6d576dd89b68727322759750b9522bfb7e7e5eb7a6303c8eff8f70b19e",
+    "custom_rules_count": 0,
+    "custom_rules_dir": null,
+    "parser_versions": {
+      "autogen": "2.18.0",
+      "azure_foundry": "2.18.0",
+      "bedrock_agent": "2.18.0",
+      "claude_code": "2.18.0",
+      "copilot": "2.18.0",
+      "crewai": "2.18.0",
+      "cursorrules": "2.18.0",
+      "dify": "2.18.0",
+      "google_adk": "2.18.0",
+      "haystack": "2.18.0",
+      "langchain": "2.18.0",
+      "langgraph": "2.18.0",
+      "llamaindex": "2.18.0",
+      "mastra": "2.18.0",
+      "microsoft_agent_framework": "2.18.0",
+      "n8n": "2.18.0",
+      "openai_agents": "2.18.0",
+      "openclaw": "2.18.0",
+      "semantic_kernel": "2.18.0",
+      "windsurf": "2.18.0"
+    },
+    "policy_profile": null,
+    "rule_pack_ids": [
+      "built-in:base_rules.yaml"
+    ],
+    "ruleset_version": "sha256:983028d12908ff1b",
+    "version": "2.18.0"
+  },
+  "scan": {
+    "analysis_coverage": {
+      "frameworks_detected": [],
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Static analysis only; dynamic/custom wrappers may reduce coverage."
+      ]
+    },
+    "completed_at": "2026-12-28T06:24:45Z",
+    "files_scanned": 2,
+    "scan_id": "7ac50e40-84a4-4fcf-97ed-9d01d4382162",
+    "started_at": "2026-12-28T06:24:44Z"
+  },
+  "schema_version": "1.2",
+  "separation_of_duties": {
+    "conflicts": [],
+    "holders_checked": 1,
+    "lane": "B",
+    "pairs": [
+      "SOD-ACT-ERASE-AUDIT",
+      "SOD-CHANGE-MERGE",
+      "SOD-REQUEST-APPROVE",
+      "SOD-SELF-GRANT"
+    ]
+  },
+  "summary": {
+    "agent_count": 0,
+    "authority_change_counts": {},
+    "capability_counts": {},
+    "component_count": 0,
+    "dependency_count": 0,
+    "evidence_metrics": {
+      "authority_dimensions": null,
+      "authority_statements": {
+        "evidence_backed": 2,
+        "inferred": 0,
+        "total": 2,
+        "unattributed": 0,
+        "with_evidence_refs": 2
+      },
+      "finding_provenance": {
+        "declared": 2,
+        "detected": 2,
+        "inferred": 0,
+        "repo-iac-observed": 0,
+        "unknown": 0
+      },
+      "metrics_version": 1,
+      "not_measured": [
+        {
+          "metric": "false_attribution_rate",
+          "reason": "requires annotated ground truth; measured by `safeai benchmark`"
+        }
+      ],
+      "rates": {
+        "evidence_backed_authority_rate": {
+          "denominator": 2,
+          "numerator": 2,
+          "status": "measured",
+          "value": 1.0
+        },
+        "evidence_completeness": {
+          "denominator": 2,
+          "numerator": 2,
+          "status": "measured",
+          "value": 1.0
+        },
+        "inferred_authority_rate": {
+          "denominator": 2,
+          "numerator": 0,
+          "status": "measured",
+          "value": 0.0
+        },
+        "unattributed_authority_rate": {
+          "denominator": 2,
+          "numerator": 0,
+          "status": "measured",
+          "value": 0.0
+        },
+        "unknown_authority_dimension_rate": {
+          "denominator": 0,
+          "numerator": 0,
+          "reason": "no baseline comparison in this scan",
+          "status": "insufficient_evidence",
+          "value": null
+        },
+        "unknown_finding_rate": {
+          "denominator": 4,
+          "numerator": 0,
+          "status": "measured",
+          "value": 0.0
+        },
+        "unknown_workload_identity_rate": {
+          "denominator": 0,
+          "numerator": 0,
+          "reason": "no workload manifests in this scan",
+          "status": "insufficient_evidence",
+          "value": null
+        }
+      }
+    },
+    "highest_change_class": "NO_CHANGE",
+    "iac_grant_count": 0,
+    "iac_verdict_counts": {
+      "agent_links": 0,
+      "grants": 0,
+      "identities": 0,
+      "verdicts": 0
+    },
+    "policy_decision": {
+      "matches": [],
+      "outcome": "warn",
+      "reasons": [
+        "No policies matched; default action 'warn'."
+      ]
+    },
+    "risk_score": 97,
+    "severity_counts": {
+      "critical": 0,
+      "high": 1,
+      "info": 2,
+      "low": 0,
+      "medium": 1
+    }
+  },
+  "tool_surface": [
+    {
+      "access_summary": "read",
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "category": "MCP",
+          "confidence": 0.85,
+          "evidence": [
+            {
+              "line": 0,
+              "path": "mcp.json"
+            }
+          ],
+          "inferred": false,
+          "name": "mcp"
+        },
+        {
+          "access_mode": "read",
+          "category": "MCP",
+          "confidence": 0.85,
+          "evidence": [
+            {
+              "line": 0,
+              "path": "mcp.json"
+            }
+          ],
+          "inferred": false,
+          "name": "mcp_tool:read_document"
+        }
+      ],
+      "tool": {
+        "framework": "mcp",
+        "kind": "mcp_server",
+        "name": "demo-server"
+      },
+      "tool_key": "mcp_server:demo-server"
+    }
+  ],
+  "workload_identity_changes": null
+}

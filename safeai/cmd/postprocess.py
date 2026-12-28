@@ -12,6 +12,7 @@ import os
 import sys
 
 from safeai.engine.scan import run_scan
+from safeai.kya.assurance import unread_source_sentence
 
 # Rule-ID prefixes behind each ``--fail-on-category`` name. The parser's
 # choices are these keys (``cli.py``), so a category cannot be accepted
@@ -117,6 +118,97 @@ class ScanPostProcessor:
         self.scorecard = None
         self.registry_status = {"state": "skipped", "path": None, "reason": None, "stats": None}
 
+    _OUTPUT_DIR_OPTIONS = (
+        ("--json", "json_path"),
+        ("--sarif", "sarif"),
+        ("--html", "html_path"),
+        ("--manifest", "manifest_path"),
+        ("--pr-comment", "pr_comment_path"),
+    )
+
+    @staticmethod
+    def _is_same_or_ancestor(candidate, target):
+        """Return whether ``candidate`` equals ``target`` or is an ancestor of it."""
+        candidate = os.path.normcase(os.path.abspath(candidate))
+        target = os.path.normcase(os.path.abspath(target))
+        try:
+            return os.path.commonpath([candidate, target]) == candidate
+        except ValueError:
+            return False
+
+    def _registry_plan(self):
+        """Return ``(enabled, path, disabled_reason)`` for registry persistence."""
+        from safeai.kya import registry as kya_registry
+
+        in_ci = os.environ.get("CI", "").lower() in {"1", "true", "yes"}
+        # An explicit registry configuration (--registry or SAFEAI_REGISTRY)
+        # overrides CI auto-disable; a bare CI job never writes local state.
+        registry_explicit = bool(
+            self.args.registry or os.environ.get(kya_registry.SAFEAI_REGISTRY_ENV)
+        )
+        if self.args.no_registry:
+            return False, None, "disabled by --no-registry"
+        if in_ci and not registry_explicit:
+            return False, None, (
+                "CI environment detected; use --registry PATH or the SAFEAI_REGISTRY "
+                "environment variable to enable explicitly"
+            )
+        registry_path = self.args.registry or kya_registry.shared_registry_path()
+        return True, registry_path, None
+
+    def _will_create_project_safeai_dir(self):
+        """Return whether ``_resolve_identity`` will create ``<scan-root>/.safeai/``."""
+        from safeai.kya.identity import _git_remote_fingerprint, load_local_config
+
+        config = load_local_config(self.directory)
+        return (
+            not config.get("project_id")
+            and not config.get("local_project_uuid")
+            and not _git_remote_fingerprint(self.directory)
+        )
+
+    def _validate_output_dirs(self):
+        """Ensure parent directories for requested report outputs exist.
+
+        Two directories may be created before reports are written:
+          * ``<scan-root>/.safeai/`` during identity resolution when a project
+            has no configured/persisted ID and no Git remote.
+          * The effective registry database's parent directory (and its
+            ancestors) during ``_persist_registry()`` when registry
+            persistence is enabled.
+
+        Returns ``2`` on error, or ``None`` when all paths are usable.
+        """
+        project_safeai = os.path.normcase(os.path.join(self.directory, ".safeai"))
+        will_create_safeai = None
+        registry_parent = None
+        registry_checked = False
+        for option, attr in self._OUTPUT_DIR_OPTIONS:
+            path = getattr(self.args, attr, None)
+            if not path:
+                continue
+            parent = os.path.dirname(path)
+            if not parent or os.path.isdir(parent):
+                continue
+            if not os.path.exists(parent):
+                if os.path.normcase(os.path.abspath(parent)) == project_safeai:
+                    if will_create_safeai is None:
+                        will_create_safeai = self._will_create_project_safeai_dir()
+                    if will_create_safeai:
+                        continue
+                if not registry_checked:
+                    registry_checked = True
+                    enabled, registry_path, _reason = self._registry_plan()
+                    if enabled and registry_path:
+                        registry_parent = os.path.dirname(os.path.abspath(registry_path))
+                if registry_parent and self._is_same_or_ancestor(parent, registry_parent):
+                    continue
+            what = "a file" if os.path.exists(parent) else "not found"
+            print(f"safeai scan: {option} {parent}: {what}; create the output directory first",
+                  file=sys.stderr)
+            return 2
+        return None
+
     def run(self):
         """Execute all stages in order; returns ``None`` normally or an int
         exit code for an early failure (e.g. --strict-registry)."""
@@ -128,6 +220,14 @@ class ScanPostProcessor:
             print(f"safeai scan: {self.args.directory}: {what}; give the project directory "
                   "to scan", file=sys.stderr)
             return 2
+        if getattr(self.args, "rules", None) and not os.path.isdir(self.args.rules):
+            what = "a file" if os.path.exists(self.args.rules) else "not found"
+            print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
+                  "to load", file=sys.stderr)
+            return 2
+        output_dir_error = self._validate_output_dirs()
+        if output_dir_error is not None:
+            return output_dir_error
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
@@ -316,6 +416,26 @@ class ScanPostProcessor:
         )
         return 2
 
+    def _incomplete_analysis_facts(self):
+        """Why the analysis is not complete, in one line; ``""`` when it is."""
+        completeness = self.report.get("analysis_completeness") or {}
+        status = completeness.get("status")
+        if not completeness or status == "complete":
+            return ""
+        failures = completeness.get("failures") or []
+        read = completeness.get("files_read", 0)
+        parts = [f"{read} of {completeness.get('files_collected', 0)} collected files read"]
+        unread = unread_source_sentence(completeness)
+        if unread:
+            parts.append(unread)
+        parts.extend(f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5])
+        if len(failures) > 5:
+            parts.append(f"and {len(failures) - 5} more")
+        return (
+            f"analysis is {status} ({'; '.join(parts)}). "
+            "See analysis_completeness and diagnostics in the JSON report."
+        )
+
     def _check_strict_analysis(self):
         """Record ``insufficient-evidence`` for ``--strict-analysis`` before outputs.
 
@@ -325,29 +445,19 @@ class ScanPostProcessor:
         and ``--strict-analysis`` is enabled.
         """
         completeness = self.report.get("analysis_completeness") or {}
-        status = completeness.get("status")
-        if not (completeness and status != "complete"):
+        facts = self._incomplete_analysis_facts()
+        if not facts:
             return
-        failures = completeness.get("failures") or []
-        detail = "; ".join(
-            f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5]
-        )
-        more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
-        facts = (
-            f"analysis is {status} "
-            f"({completeness.get('files_read', 0)} of "
-            f"{completeness.get('files_collected', 0)} collected files read"
-            + (f"; {detail}{more}" if detail else "")
-            + "). See analysis_completeness and diagnostics in the JSON report."
-        )
         if getattr(self.args, "strict_analysis", False):
             self.strict_analysis_code = 2
             self.strict_analysis_error = f"safeai: error: --strict-analysis: {facts}"
             read = completeness.get("files_read", 0)
             collected = completeness.get("files_collected", 0)
+            unread = unread_source_sentence(completeness)
             self._record_insufficient_evidence(
                 "incomplete-analysis",
-                f"Analysis is {status} ({read} of {collected} collected files read).",
+                f"Analysis is {completeness['status']} ({read} of {collected} collected files read"
+                + (f"; {unread}" if unread else "") + ").",
                 detail=facts,
             )
 
@@ -723,21 +833,9 @@ class ScanPostProcessor:
         from safeai.kya import registry as kya_registry
 
         self.registry_status = {"state": "skipped", "path": None, "reason": None, "stats": None}
-        in_ci = os.environ.get("CI", "").lower() in {"1", "true", "yes"}
-        # An explicit registry configuration (--registry or SAFEAI_REGISTRY)
-        # overrides CI auto-disable; a bare CI job never writes local state.
-        registry_explicit = bool(
-            self.args.registry or os.environ.get(kya_registry.SAFEAI_REGISTRY_ENV)
-        )
-        registry_disabled = self.args.no_registry or (in_ci and not registry_explicit)
-        if in_ci and not registry_explicit and not self.args.no_registry:
-            self.registry_status["reason"] = (
-                "CI environment detected; use --registry PATH or the SAFEAI_REGISTRY "
-                "environment variable to enable explicitly"
-            )
+        enabled, registry_path, disabled_reason = self._registry_plan()
 
-        if not registry_disabled:
-            registry_path = self.args.registry or kya_registry.shared_registry_path()
+        if enabled:
             self.registry_status["path"] = registry_path
             try:
                 conn, created = kya_registry.init_registry(registry_path)
@@ -762,9 +860,7 @@ class ScanPostProcessor:
                     self.report["registry"] = self.registry_status
                     return 2
         else:
-            self.registry_status["reason"] = (
-                self.registry_status["reason"] or "disabled by --no-registry"
-            )
+            self.registry_status["reason"] = disabled_reason
 
         self.report["registry"] = self.registry_status
         return None
@@ -889,7 +985,7 @@ class ScanPostProcessor:
                 write_scorecard_summary(self.scorecard, path=summary_path)
 
         from safeai.report.terminal import print_summary
-        print_summary(self.report)
+        print_summary(self.report, all_findings=getattr(self.args, "all_findings", False))
 
     def _check_rule_patterns(self, patterns):
         """Refuse or flag ``--fail-on-rule`` patterns that cannot fire.
@@ -996,21 +1092,8 @@ class ScanPostProcessor:
         if self.strict_analysis_code is not None:
             print(self.strict_analysis_error, file=sys.stderr)
             return self.strict_analysis_code
-        completeness = self.report.get("analysis_completeness") or {}
-        status = completeness.get("status")
-        if completeness and status != "complete":
-            failures = completeness.get("failures") or []
-            detail = "; ".join(
-                f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5]
-            )
-            more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
-            facts = (
-                f"analysis is {status} "
-                f"({completeness.get('files_read', 0)} of "
-                f"{completeness.get('files_collected', 0)} collected files read"
-                + (f"; {detail}{more}" if detail else "")
-                + "). See analysis_completeness and diagnostics in the JSON report."
-            )
+        facts = self._incomplete_analysis_facts()
+        if facts:
             print(f"safeai: warning: {facts} The exit code does not reflect this; "
                   "pass --strict-analysis to fail an incomplete scan.", file=sys.stderr)
 

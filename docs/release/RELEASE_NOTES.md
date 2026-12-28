@@ -3,6 +3,62 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.19.0 (2026-12-28)
+
+**Gates that say when they could not decide, and authority that no longer
+goes missing.** No new signal. Several fixes make SafeAI report what it
+used to drop, so read *Upgrading* first.
+
+### Act on this: MCP credentials in stored JSON reports
+
+`--json` reports from earlier versions contain MCP server `env`, header
+and argument values as written in the configuration. If you stored or
+uploaded such a report for a repository with literal MCP credentials,
+treat those credentials as exposed and rotate them. SARIF, the KYA
+manifest and the HTML report did not contain them. The values are now
+masked (#391).
+
+### Upgrading: gates that can fail on unchanged code
+
+- **Authority in helper functions is now reported**, as unattributed. An
+  older baseline lacks it, so `--fail-on-escalation` or `--fail-on-new`
+  can fail once. Review the result and write a new baseline.
+- **`--unknown-authority` now covers unattributed authority.** `block`
+  can fail, and `review` can ask for review, where they did not before.
+- **AutoGen tools** now show write access and HTTP calls, which a first
+  comparison can report as new or wider.
+- **`MCP_HARDCODED_SECRET` never fired before.** A repository with a
+  literal credential in an MCP configuration now gets this critical
+  finding.
+- **Manifest contract 1.4.0.** Older readers reject a manifest with the
+  new `insufficient-evidence` outcome. Only a refused scan writes it.
+
+### What's new
+
+- **`insufficient-evidence` policy outcome**: a gate that could not be
+  evaluated says so in every report. The exit code stays 2.
+- **`report_schema_version`** in JSON scan reports, starting at `1.0.0`.
+- Python 3.14 is tested and supported.
+
+### Fixed
+
+- The scorecard shows `fail` and names the gate when a gate failed or was
+  refused. It used to show `warn` or an ordinary status.
+- A GitHub Actions workflow no longer makes the whole scan incomplete, or
+  gets read as MCP configuration.
+- `MCP_TRANSPORT_INSECURE` no longer flags `wss`-only transports.
+- LangGraph no longer reports `ChatOpenAI` and similar names as
+  filesystem access.
+
+### Known limits
+
+- Helper functions are reported but not followed: SafeAI does not say
+  which tool holds that authority.
+- The first scan of a large repository still produces far more findings
+  than one person can review.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.18.0 (2026-12-07)
 
 **Agent-to-dependency attribution with OpenPulse (experimental, v0.1).**

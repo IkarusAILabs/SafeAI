@@ -14,6 +14,9 @@ import re
 
 from safeai.analyzers import register_analyzer
 
+#: ``reason`` prefix; the tool name follows. ``report/grouping.py`` groups on it.
+MISSING_CONTROL_REASON = "Missing governance control on agent tool: "
+
 # Patterns for detecting governance controls in code
 _TIMEOUT_RE = re.compile(
     r"\b(?:timeout|time_out|request_timeout|connect_timeout|read_timeout)"
@@ -144,7 +147,7 @@ def _finding(rule_id, rule, message, path, line, tool_name=None, evidence=None, 
         "line": line,
         "owasp_llm": owasp,
         "evidence": evidence or message,
-        "reason": f"Missing governance control on agent tool: {tool_name or 'unknown'}",
+        "reason": f"{MISSING_CONTROL_REASON}{tool_name or 'unknown'}",
         "risk_category": "Governance",
         "affected_framework": "generic",
         "affected_capability": "Governance",

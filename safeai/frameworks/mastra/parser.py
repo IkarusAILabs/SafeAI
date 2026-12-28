@@ -3,6 +3,10 @@
 Detects Mastra agent files via ``mastra`` imports and ``Agent()`` /
 ``Workflow()`` / ``Tool()`` calls. Extracts agents, tools, workflows,
 and model references.
+
+Reads ``.py`` files only. Mastra is a TypeScript framework, so a project
+written in TypeScript is not detected; its source files are counted as
+unread (``safeai/engine/unread_source.py``).
 """
 
 

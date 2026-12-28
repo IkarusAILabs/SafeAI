@@ -38,6 +38,7 @@ import os
 import sys
 
 from safeai.cmd.postprocess import FAIL_ON_CATEGORY_PREFIXES, ScanPostProcessor
+from safeai.version import SAFEAI_VERSION
 
 _POLICY_PROFILES = ("developer", "strict-ci", "mcp", "rag", "production-agent")
 
@@ -51,6 +52,10 @@ def _add_ssf_claim_options(parser):
 
 def _build_parser():
     parser = argparse.ArgumentParser(prog="safeai")
+    parser.add_argument(
+        "-V", "--version", action="version", version=SAFEAI_VERSION,
+        help="Show SafeAI version and exit",
+    )
     sub = parser.add_subparsers(dest="command")
 
     scan = sub.add_parser("scan", help="Statically scan a directory for AI agent capabilities and risks")
@@ -64,6 +69,9 @@ def _build_parser():
     scan.add_argument("--rules")
     scan.add_argument("--fail-on", default="critical", choices=["critical", "high", "medium"])
     scan.add_argument("--verbose", action="store_true")
+    scan.add_argument("--all-findings", action="store_true",
+                      help="Print one terminal entry per finding instead of grouping repeated "
+                           "governance and capability findings. Reports and gates are unaffected")
     scan.add_argument("--baseline",
                       help="Prior safeai-manifest.json (or legacy JSON report) for new/existing comparison")
     scan.add_argument("--fail-on-new", action="store_true",
@@ -96,7 +104,9 @@ def _build_parser():
                       help="Exit 2 when the analysis is incomplete: a file could "
                            "not be read, a parser, component extractor or analyser "
                            "plugin failed, a configuration file could not be parsed, "
-                           "or no file was read at all. Without this flag the same "
+                           "no file was read at all, or unread source files in "
+                           "languages SafeAI cannot analyse outnumber the Python "
+                           "files read. Without this flag the same "
                            "facts are reported (analysis_completeness) and printed as "
                            "a warning, and the exit code is unchanged.")
     scan.add_argument("--pr-comment", dest="pr_comment_path",

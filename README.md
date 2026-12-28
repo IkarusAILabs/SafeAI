@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.18.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.18.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.19.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.19.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -161,6 +161,7 @@ Source Code
     │
     ▼
 File Collection — Python, YAML, JSON, .prompt, and .claude configs;
+                 counts source in other languages as not analysed;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
@@ -208,7 +209,7 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 | Bedrock Agent | ✔ | Minimal | Minimal | Minimal | Experimental |
 | Claude Code | ✔ (deep) | Deep | Partial | Partial | Partial |
 | Google ADK | ✔ | Partial | Minimal | Minimal | Experimental |
-| Mastra | ✔ | Partial | Minimal | Minimal | Experimental |
+| Mastra | Python files only (TypeScript not read) | Minimal | Minimal | Minimal | Experimental |
 | Haystack | ✔ | Partial | Minimal | Minimal | Experimental |
 | LlamaIndex | ✔ | Partial | Minimal | Minimal | Experimental |
 | Dify | ✔ | Minimal | Minimal | Minimal | Experimental |
@@ -233,7 +234,9 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 - **Claude Code** — structural analysis of `.claude/settings.json`, permission
   grants, `.mcp.json`, slash commands, subagent definitions, and lifecycle hooks
 - **Google ADK** — detects ADK agent, workflow, tool, and model patterns
-- **Mastra** — detects Mastra agents, workflows, tools, and model references
+- **Mastra** — reads `.py` files only. Mastra is a TypeScript framework and
+  SafeAI does not read TypeScript, so a Mastra project written in TypeScript is
+  not detected
 - **Haystack** — detects Haystack pipelines, agents, tools, and retrievers
 - **LlamaIndex** — detects agents, tools, indexes, and model references
 - **Dify** — detects Dify workflow and agent configuration files
@@ -429,7 +432,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `--registry` | shared (`SAFEAI_REGISTRY`/`~/.safeai/registry.db`) | Registry database path |
 | `--no-registry` | off | Skip registry persistence |
 | `--strict-registry` | off | Fail the scan if registry persistence fails |
-| `--strict-analysis` | off | Exit 2 when the analysis is incomplete: a file could not be read, a parser, extractor or analyser plugin failed, or no file was read. The same facts are always in `analysis_completeness` in the JSON report, manifest and SARIF |
+| `--strict-analysis` | off | Exit 2 when the analysis is incomplete: a file could not be read, a parser, extractor or analyser plugin failed, no file was read, or unread source files in languages SafeAI cannot analyse (such as TypeScript) outnumber the Python files read. The same facts are always in `analysis_completeness` in the JSON report, manifest and SARIF |
 | `--pr-comment` | — | Write a reviewer-facing Markdown summary of capability escalations to this path (never posted anywhere) |
 | `--pr-comment-stdout` | off | Print the PR comment Markdown to stdout |
 | `--pr-comment-post` | off | Post or update the PR comment on GitHub (needs `GITHUB_TOKEN` and a pull-request CI context). The one option that makes a network request; it announces itself on stderr |
@@ -549,14 +552,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.18.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.19.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.18.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.19.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -570,12 +573,16 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.18): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.19): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.19.0:** an `insufficient-evidence` policy outcome for gates that
+  could not be evaluated; authority in helper functions is reported as
+  unattributed; MCP credentials are detected, and masked in the JSON
+  report.
 - **v2.18.0:** an experimental interface with OpenPulse that records
   which agent could change which dependency in a pull request
   (`safeai manifest agent-routes`, the Action's `agent-routes` input);
@@ -583,9 +590,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 - **v2.17.0:** fail-closed gate inputs, an analysis-completeness signal
   (`--strict-analysis`) and verifiable signed release provenance.
 - **2027 priorities:** finish and publish the credibility studies,
-  lower-friction PR delivery, the OpenPulse interface, and an
-  `insufficient-evidence` policy outcome
-  ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380)).
+  lower-friction PR delivery, and the OpenPulse interface.
 
 <img width="1024" height="1024" alt="SafeAI_Roadmap" src="https://github.com/user-attachments/assets/de21b305-9e17-4390-a745-e00f9427f8e4" />
 
@@ -595,40 +600,21 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 ## Community Contributors
 
 SafeAI is built by and for the AI security community. Thank you to all
-contributors who have helped make AI safer:
+contributors who have helped make AI safer.
+
+This list names contributors with three or more merged pull requests. Work by
+other contributors is in the
+[merged pull requests](https://github.com/IkarusAILabs/SafeAI/pulls?q=is%3Apr+is%3Amerged).
 
 | Contributor | Key Contributions |
 |-------------|-------------------|
 | [@i-safonoff](https://github.com/i-safonoff) | `.cursorrules` framework adapter, `rule_coverage_summary()`, RULES_REFERENCE.md, dataflow casing fix |
 | [@ARAVIND281](https://github.com/ARAVIND281) | Claude Code permission evaluation order, interprocedural data-flow tracking, `evidence_type` on every finding, exception scope-escape boundary tests (PRs #110, #111, #114, #220) |
-| [@Solarthis](https://github.com/Solarthis) | MCP tool description injection detection |
-| [@Aming9303](https://github.com/Aming9303) | `safeai registry components` CLI, `safeai init` command, GitHub Actions example |
 | [@adnqcr7-code](https://github.com/adnqcr7-code) | Framework detection tests (LangGraph, CrewAI, LlamaIndex, n8n, Claude Code), CI/SARIF docs |
-| [@hadbiaghiles](https://github.com/hadbiaghiles) | AutoGen framework documentation |
-| [@D05TL3](https://github.com/D05TL3) | GitHub Actions scanning example |
-| [@mikemikimike](https://github.com/mikemikimike) | Adapter negative detection tests |
-| [@burakeyler](https://github.com/burakeyler) | `--digest-file` manifest digest sidecar (PR #148) |
-| [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config-file adapters (PR #159) |
-| [@mahirhir](https://github.com/mahirhir) | Claude Code deep analysis documentation |
-| [@asarakhatun17-lgtm](https://github.com/asarakhatun17-lgtm) | Supported frameworks consistency fix |
-| [@yugaaank](https://github.com/yugaaank) | Capability detectors (Docker, Kubernetes, Redis, S3, GCP, Slack, Jira, browser) |
-| [@Teachmeplaycode](https://github.com/Teachmeplaycode) | Benchmark corpus expansion, static subprocess precision gap documentation (PR #174) |
-| [@nikitajos7](https://github.com/nikitajos7) | Policy profile display in terminal and HTML reports (PR #175) |
 | [@be-student](https://github.com/be-student) | Portable registry import, MCP tool-pattern golden fixtures, canonical release checklist (PRs #123, #124, #125) |
-| [@Karthik9849309055](https://github.com/Karthik9849309055) | Multi-framework scan automation script (PR #161) |
-| [@chenzeyan54-commits](https://github.com/chenzeyan54-commits) | Terminal output sanitization against ANSI/OSC injection (PR #203) |
-| [@HarshRajSinghania](https://github.com/HarshRajSinghania) | PR comment markdown injection sanitization (PR #204) |
-| [@thadidaniel-ctrl](https://github.com/thadidaniel-ctrl) | Release workflow supply-chain posture tests (PR #206) |
-| [@Golden007-prog](https://github.com/Golden007-prog) | Authority Evidence Benchmark HTML presentation, history limit (PRs #239, #240) |
-| [@therealestbenji](https://github.com/therealestbenji) | Microsoft Teams integration capability detector `CAP_ms_teams` (PR #219) |
 | [@tyza66](https://github.com/tyza66) | Authority-gate fail-closed audit: per-side access-mode provenance, diff-gate blind warning covering flag and policy-file gates, diff-dependent gates that fail closed (PRs #257, #258, #260, #335) |
-| [@HectorGuerilla](https://github.com/HectorGuerilla) | GitHub Actions trust-boundary and permissions guidance (PR #259) |
-| [@bfs2021](https://github.com/bfs2021) | UTF-8 file reads and writes regardless of locale (PR #269) |
-| [@yoreva-01](https://github.com/yoreva-01) | Working install and scan commands in the GitHub Actions example (PR #270) |
-| [@MarioZhang420](https://github.com/MarioZhang420) | Wheel-build test skip without a setuptools backend, per-test telemetry isolation (PRs #272, #287) |
-| [@LetMeSleep8h](https://github.com/LetMeSleep8h) | v2.7 evidence metrics in the HTML Security Brief (PR #274) |
-| [@chiragjangiir](https://github.com/chiragjangiir) | Good-first-issues index refresh, single-source provenance and gateability enums with schema parity tests (PRs #276, #277) |
 | [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
+| [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 
@@ -663,3 +649,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 ## License
 
 SafeAI is released under the Apache 2.0 License.
+
+SafeAI is developed by [Ikarus AI Labs](https://ikaruslabs.net), a
+non-profit initiative based in Cambridge, UK. A separately licensed
+commercial edition is planned; it is not available today. What stays free
+is set out in [Governance & Editions](./docs/GOVERNANCE_AND_EDITIONS.md).

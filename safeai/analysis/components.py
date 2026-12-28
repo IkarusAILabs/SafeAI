@@ -222,7 +222,8 @@ def _extract_model_configs(path, content):
         data = None
 
     if isinstance(data, dict):
-        model_keys = {k.lower() for k in data}
+        # YAML 1.1 reads a workflow's `on:` key as True, so keys may not be strings.
+        model_keys = {str(k).lower() for k in data}
         if _MODEL_CONFIG_KEYS & model_keys:
             comps.append({
                 "type": "model_config",

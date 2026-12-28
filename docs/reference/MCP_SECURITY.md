@@ -29,6 +29,27 @@ MCP is a significant security surface because:
 
 SafeAI performs static analysis of MCP configurations found in your project. It identifies:
 
+### Which Files Count as MCP Configuration
+
+A file named like `mcp.json`, `mcp.yaml` or `team-mcp.yml` always counts.
+Any other JSON or YAML file counts when it mentions MCP and defines servers
+or tools, at any depth and whatever its name:
+
+- `mcpServers`, `mcp_servers`, `mcp.servers`, `context_servers` or `mcps`
+- an `mcp` block with servers, tools, endpoints or permissions
+- `servers` whose entries have a `command` or a URL, or `servers` beside `tools`
+- a server entry on its own: a transport with a `command` or URL, or a
+  `command` with `args` that mention MCP
+- `*_server_params` blocks and hosted tools of `type: mcp`
+- a registry `server.json`, an `mcp_config` bundle, a Kubernetes
+  `kind: MCPServer`, or a Smithery `startCommand`
+- a list of tools with input schemas or descriptions
+
+A mention alone does not count, for example in a lockfile, a translation or
+a compiler path. Neither does a commented-out server. In a GitHub Actions
+workflow only the top-level keys count. If SafeAI misses your format, name
+the file `*mcp.json` or `*mcp.yaml` and it will be checked.
+
 ### MCP Assets
 
 | Asset | Detection Method | Description |
@@ -55,8 +76,12 @@ SafeAI validates MCP configurations against versioned schemas (v1.0, v1.1):
 
 | Finding | Trigger | Severity |
 |---------|---------|----------|
-| Missing authentication | No `auth` or `authentication` field | High |
+| Missing authentication | No `auth` or `authentication` field on the server or at the top level | High |
 | Weak authentication | Auth set to `none`, `anonymous`, or `disabled` | High |
+
+A server uses its own `auth` if it has one, and otherwise the top-level
+`auth`. A finding about one server names it. Credentials passed only in
+`headers` or `env` do not count as `auth`.
 
 ### Permission Analysis
 
@@ -139,7 +164,7 @@ mcp:
   tools: []        # required, list
   resources: []    # required, list
   transports: []   # required, list
-  auth:            # required
+  auth:            # required, unless every server has its own
   permissions:     # required, dict or list
   clients: []      # optional
   prompts: []      # optional

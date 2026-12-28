@@ -2,7 +2,8 @@
 
 A baseline is either:
   * a canonical ``safeai-manifest.json`` (preferred), or
-  * a legacy SafeAI JSON report (fingerprints are computed on load).
+  * a SafeAI JSON report (its stored fingerprints; computed on load only
+    for reports older than fingerprints).
 
 Classification:
   * ``new``       — fingerprint absent from the baseline.
@@ -41,10 +42,11 @@ def load_baseline(path):
         }
         return fps, document
 
-    # Legacy SafeAI JSON report: compute fingerprints from its findings.
+    # SafeAI JSON report. Its evidence is already masked, so a fingerprint
+    # computed from it can differ from the one the scan computed.
     fps = set()
     for finding in document.get("findings") or []:
-        fps.add(compute_fingerprint(
+        fps.add(finding.get("fingerprint") or compute_fingerprint(
             finding.get("rule_id"),
             finding.get("file"),
             finding.get("line"),
