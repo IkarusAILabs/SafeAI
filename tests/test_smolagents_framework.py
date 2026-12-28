@@ -118,6 +118,20 @@ def test_code_agent_detected_across_smolagents_import_forms():
         "from smolagents import agents\nagent = agents.CodeAgent()\n",
         "from smolagents import *\nagent = CodeAgent()\n",
         "from smolagents import *\nfrom otherlib import *\nagent = CodeAgent()\n",
+        (
+            "from smolagents import tool\n\n"
+            "def main():\n"
+            "    from smolagents import CodeAgent\n"
+            "    return CodeAgent()\n"
+        ),
+        (
+            "from smolagents import tool\n\n"
+            "try:\n"
+            "    from smolagents import CodeAgent\n"
+            "except ImportError:\n"
+            "    pass\n\n"
+            "agent = CodeAgent()\n"
+        ),
     ]
     for content in cases:
         parsed = parser.parse("agent.py", content)
