@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a table, and the other outputs as a count with examples. What a tool can
   do is not determined. Findings, scores, gates, exit codes and the
   `incomplete` status of such a project do not change. No new dependency.
+
+## [2.21.0] - 2026-12-28
+
+### Added
+
 - **smolagents framework adapter**
   ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
   `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
@@ -49,6 +54,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Secrets are masked in every report, whatever their format.** SafeAI
+  detected some hardcoded secrets but showed them, in full or in part, in the
+  JSON, SARIF and HTML reports, the manifest and the local registry: JSON Web
+  Tokens, temporary AWS keys (`ASIA...`), private keys written on one line,
+  connection strings without a user name or with `@` in the password, long
+  base64 or hex values of a `...key`, and passwords that are very short or
+  contain spaces, commas or braces. These are now masked, as are GitHub,
+  GitLab, Google, Hugging Face and Stripe keys on a reported line. Masked
+  values shorter than 12 characters no longer show their first four.
+  Findings, scores and fingerprints do not change, so baselines and
+  suppressions still match. **Reports and registries written by earlier
+  versions are not changed:** if one may contain a real secret, delete it and
+  replace the secret.
+- **An email address or URL in `CLAUDE.md` is no longer read as a tool
+  mention.** `me@example.com` listed a tool called `example`.
 - **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
 - **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
   ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes

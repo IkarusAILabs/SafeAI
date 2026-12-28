@@ -196,6 +196,12 @@ def script_tools_sentence(completeness):
 _SCRIPT_TOOL_EXAMPLES = 3
 
 
+def _one_line(name, limit=60):
+    """A name from scanned source, unable to add lines to a report."""
+    text = " ".join(str(name or "").split())
+    return text if len(text) <= limit else text[:limit - 1] + "\u2026"
+
+
 def _script_tools_record(script_tools):
     """Count and first examples of ``report["script_tools"]``, or ``None``."""
     tools = (script_tools or {}).get("tools") or []
@@ -205,7 +211,7 @@ def _script_tools_record(script_tools):
         "tools": len(tools),
         "files": len({tool["file"] for tool in tools}),
         "examples": [
-            f"{tool.get('name') or 'unnamed'} at {tool['file']}:{tool['line']}"
+            f"{_one_line(tool.get('name')) or 'unnamed'} at {tool['file']}:{tool['line']}"
             for tool in tools[:_SCRIPT_TOOL_EXAMPLES]
         ],
     }
