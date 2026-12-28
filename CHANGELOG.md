@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`safeai scan` validates output directories for `--ocsf`, `--ssf-set`, `--digest-file`, and `--experimental-attestation` before scanning.**
+  Missing or non-directory parent paths now print a one-line error and exit
+  with code 2 before the scan starts instead of failing with a traceback
+  afterward.
+
 ## [2.20.0] - 2026-12-28
 
 ### Added

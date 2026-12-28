@@ -463,3 +463,113 @@ def test_registry_flag_takes_precedence_over_env_var(
     assert (tmp_path / "flag-dir" / "registry.db").is_file()
     assert (tmp_path / "flag-dir" / "r.json").is_file()
     assert not (tmp_path / "env-dir").exists()
+
+
+EXPORT_OUTPUT_OPTIONS = [
+    ("--ocsf", "events.jsonl", False),
+    ("--ssf-set", "ssf.jsonl", False),
+    ("--digest-file", "manifest.sha256", True),
+    ("--experimental-attestation", "attestation.json", True),
+]
+
+
+@pytest.mark.parametrize(("option", "filename", "needs_manifest"), EXPORT_OUTPUT_OPTIONS)
+def test_export_missing_output_dir_exits_2_before_scan(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    option: str,
+    filename: str,
+    needs_manifest: bool,
+):
+    scan_called = False
+
+    def _fail_if_called(*args, **kwargs):
+        nonlocal scan_called
+        scan_called = True
+        raise AssertionError("run_scan should not be called when output directory is missing")
+
+    monkeypatch.setattr(postprocess, "run_scan", _fail_if_called)
+
+    missing_dir = tmp_path / "missing-exports"
+    target = missing_dir / filename
+    extra: list[str] = [option, str(target)]
+    if needs_manifest:
+        extra.extend(["--manifest", str(tmp_path / "manifest.json")])
+
+    assert _scan(clean_project, tmp_path, *extra) == 2
+    assert not scan_called
+    assert not missing_dir.exists()
+
+    err = capsys.readouterr().err
+    lines = [line for line in err.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert option in lines[0]
+    assert str(missing_dir) in lines[0]
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize(("option", "filename", "needs_manifest"), EXPORT_OUTPUT_OPTIONS)
+def test_export_output_parent_is_a_file_exits_2(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    option: str,
+    filename: str,
+    needs_manifest: bool,
+):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("file\n", encoding="utf-8")
+    target = blocker / filename
+    extra: list[str] = [option, str(target)]
+    if needs_manifest:
+        extra.extend(["--manifest", str(tmp_path / "manifest.json")])
+
+    assert _scan(clean_project, tmp_path, *extra) == 2
+    err = capsys.readouterr().err
+    lines = [line for line in err.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert option in lines[0]
+    assert str(blocker) in lines[0]
+    assert "a file" in lines[0]
+
+
+@pytest.mark.parametrize(("option", "filename", "needs_manifest"), EXPORT_OUTPUT_OPTIONS)
+def test_export_plain_output_filename_works(
+    clean_project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    option: str,
+    filename: str,
+    needs_manifest: bool,
+):
+    out_dir = tmp_path / "cwd"
+    out_dir.mkdir()
+    monkeypatch.chdir(out_dir)
+    extra: list[str] = [option, filename]
+    if needs_manifest:
+        extra.extend(["--manifest", "manifest.json"])
+
+    assert _scan(clean_project, out_dir, *extra) == 0
+    assert (out_dir / filename).is_file()
+
+
+@pytest.mark.parametrize(
+    ("option", "filename"),
+    [
+        ("--digest-file", "manifest.sha256"),
+        ("--experimental-attestation", "attestation.json"),
+    ],
+)
+def test_manifest_dependent_options_without_manifest_keep_requires_error(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    option: str,
+    filename: str,
+):
+    missing_target = tmp_path / "missing-dir" / filename
+    assert _scan(clean_project, tmp_path, option, str(missing_target)) == 2
+    err = capsys.readouterr().err
+    assert f"{option} requires --manifest" in err
