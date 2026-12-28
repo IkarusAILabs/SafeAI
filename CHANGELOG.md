@@ -32,6 +32,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scan no longer reads as complete when most of the source was never
+  read.** A TypeScript agent with a shell tool beside a two-field
+  `package.json` was reported as `complete` with a score of 100, and
+  `--strict-analysis` exited 0. The analysis is now `incomplete` when
+  source files in languages SafeAI cannot analyse outnumber the Python
+  files read. Any number of them is shown with the score in the terminal,
+  HTML and scorecard, in the PR comment and the coverage notes, and in the
+  new optional field `analysis_completeness.unread_source` (JSON, manifest,
+  SARIF). A scorecard with no findings says `warn`, not `pass`, when the
+  analysis is not complete. The user guide lists what counts.
+  **Upgrade note:** `--strict-analysis` now exits 2 on a project with more
+  unread source files than Python files, such as a TypeScript project, a
+  notebook collection, or a small Python service beside a larger web
+  frontend. Scan the Python folder on its own, or drop the flag for that
+  project. Exit codes without the flag, findings, scores, fingerprints and
+  baselines do not change, and the manifest contract stays at 1.4.0.
+- **The documentation no longer says SafeAI detects Mastra projects without
+  a limit.** The adapter reads `.py` files, and Mastra is a TypeScript
+  framework, so a TypeScript Mastra project is not detected.
 - **MCP tool names no longer gain capabilities from unrelated words**
   ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
   match whole words and product families instead of any substring, so
@@ -43,6 +62,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`external_apis`). With a baseline from an earlier version,
   `--fail-on-escalation` and `--fail-on-authority-change` can report these
   on unchanged files. Review them once, then refresh the baseline.
+- **MCP authentication is checked for each server**
+  ([#450](https://github.com/IkarusAILabs/SafeAI/issues/450)). `auth` on an
+  individual server was ignored. A server that sets it to `none` is now
+  reported even when the file has a top-level `auth`, and a file whose
+  servers all have their own `auth` no longer gets `MCP_AUTH_MISSING`.
+  **Upgrade note:** when only some servers have `auth`, one
+  `MCP_AUTH_MISSING` per remaining server replaces the finding for the
+  file. These, and servers with `auth` turned off, count as new findings
+  against an earlier baseline. Files with no `auth` anywhere keep the same
+  finding.
+- **Two documentation examples pinned an old action.** The developer guide
+  and the support matrix showed `IkarusAILabs/SafeAI@v2`, a tag that points
+  to a commit of 2026-09-27. They now show the README's pin. If you copied
+  `@v2` from either page, change it to a release tag or a commit SHA.
+- **Three outdated figures in the authority validation report** (cases,
+  surface-blind entries, relationship coverage) now match
+  `evaluation.json`. No benchmark result changed.
 
 ## [2.19.0] - 2026-12-28
 
