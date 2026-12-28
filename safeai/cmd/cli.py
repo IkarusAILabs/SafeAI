@@ -64,6 +64,9 @@ def _build_parser():
     scan.add_argument("--rules")
     scan.add_argument("--fail-on", default="critical", choices=["critical", "high", "medium"])
     scan.add_argument("--verbose", action="store_true")
+    scan.add_argument("--all-findings", action="store_true",
+                      help="Print one terminal entry per finding instead of grouping repeated "
+                           "governance and capability findings. Reports and gates are unaffected")
     scan.add_argument("--baseline",
                       help="Prior safeai-manifest.json (or legacy JSON report) for new/existing comparison")
     scan.add_argument("--fail-on-new", action="store_true",

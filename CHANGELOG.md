@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`safeai scan --all-findings`** prints one terminal entry per finding,
+  as earlier versions did.
+
+### Changed
+
+- **The terminal and HTML reports group repeated findings into review
+  items.** Missing governance controls (`GOV_*_MISSING`) share one entry
+  per tool, which names each control, its severity and its line. Repeated
+  capability findings (`CAP_*`) with the same message and severity share
+  one entry per file, which lists every line. Findings with a different
+  baseline or suppression status stay apart. The HTML report keeps every
+  record, with evidence, in a collapsed table. On three public repositories
+  the printed list went from 2,068 to 390 entries, 6,437 to 1,260 and
+  39,914 to 6,470. That is still too long to read in full on the larger
+  two. The evidence comes from repositories outside the C-2 study, whose
+  scanner is pinned.
+  **Upgrade note:** finding records are unchanged: rule IDs, fingerprints,
+  severity counts, scores, JSON, SARIF, manifest, baselines, suppressions,
+  gates and exit codes. A script that reads findings from the terminal
+  text should use `--json`, or pass `--all-findings`.
+
 ## [2.19.0] - 2026-12-28
 
 ### Added

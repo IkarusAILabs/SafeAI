@@ -40,8 +40,13 @@ safeai scan .
    triage signal, not a verdict.
 2. **Severity breakdown** — `critical` findings need immediate attention;
    `high` findings should be reviewed before merge.
-3. **Finding list** — each line shows severity, file location, and a short
-   message. Start from the top (worst severity) and work down.
+3. **Finding list** — each entry shows severity, file location, and a short
+   message. Entries follow the scan order, not severity.
+   Missing governance controls (`GOV_*`) share one entry per tool, which
+   names every control. Repeated capability findings (`CAP_*`) share one
+   entry per file, which lists every line. The `Review items` line gives
+   both totals. The severity counts, JSON, SARIF, manifest and gates still
+   count every finding; `--all-findings` prints each one.
 4. **Frameworks detected** — confirms SafeAI found your agent framework. If
    none appear, check that your project has Python files with framework
    imports.
@@ -90,7 +95,10 @@ safeai scan . --html report.html
    a glance.
 9. **Capability Matrix** — which tools have which capabilities and at what
    access level. Look for unexpected `write`, `mutate`, or `execute` access.
-10. **Findings by severity** — expand each severity tier. For each finding:
+10. **Findings** — review items first: missing governance controls grouped
+   per tool, repeated capability findings per file, everything else on its
+   own. Expand **All finding records, with evidence** below the table (also
+   before printing) for every record:
    - **File and line** — where the evidence was found.
    - **Evidence** — the matching source code excerpt.
    - **Remediation** — suggested fix.

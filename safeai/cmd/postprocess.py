@@ -889,7 +889,7 @@ class ScanPostProcessor:
                 write_scorecard_summary(self.scorecard, path=summary_path)
 
         from safeai.report.terminal import print_summary
-        print_summary(self.report)
+        print_summary(self.report, all_findings=getattr(self.args, "all_findings", False))
 
     def _check_rule_patterns(self, patterns):
         """Refuse or flag ``--fail-on-rule`` patterns that cannot fire.
