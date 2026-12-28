@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scan now rejects missing report output folders before it starts.** Passing
+  `--sarif`, `--json`, `--html`, `--manifest` or `--pr-comment` with a parent
+  folder that does not exist prints a one-line error naming the option and
+  folder and exits 2 instead of failing with a traceback after a full scan.
+  SafeAI still does not create the folder automatically; plain file names
+  resolve against the current folder as before.
 - **A missing `--rules` folder is now an error (exit 2)** instead of
   silently falling back to built-in rules, so CI cannot pass with custom
   rules never loaded. The one-line error names the invalid path.

@@ -134,6 +134,9 @@ class ScanPostProcessor:
             print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
                   "to load", file=sys.stderr)
             return 2
+        early = self._validate_output_paths()
+        if early is not None:
+            return early
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
@@ -167,6 +170,25 @@ class ScanPostProcessor:
         )
         self._write_outputs()
         return self._compute_exit_code()
+
+    def _validate_output_paths(self):
+        """Reject missing output parent folders before the scan runs."""
+        for option, attr in (
+            ("--sarif", "sarif"),
+            ("--json", "json_path"),
+            ("--html", "html_path"),
+            ("--manifest", "manifest_path"),
+            ("--pr-comment", "pr_comment_path"),
+        ):
+            path = getattr(self.args, attr, None)
+            if not path:
+                continue
+            parent = os.path.dirname(os.path.abspath(path))
+            if not os.path.isdir(parent):
+                print(f"safeai scan: {option} output folder does not exist: {parent}",
+                      file=sys.stderr)
+                return 2
+        return None
 
     def _configure_logging(self):
         logging.basicConfig(
