@@ -137,31 +137,6 @@
     },
     {
       "confidence": "medium",
-      "finding_id": "f03e557a54dc99972c8a443a8cacad1dc590b288d70517dddcd969da193c64fa",
-      "fingerprint": "f03e557a54dc99972c8a443a8cacad1dc590b288d70517dddcd969da193c64fa",
-      "gateability": "deterministic",
-      "location": {
-        "line_end": 1,
-        "line_start": 1,
-        "path": "mcp.json"
-      },
-      "message": "MCP transport uses insecure protocol",
-      "provenance": {
-        "analyzer": "mcp",
-        "evidence": [
-          "[\"wss\"]"
-        ],
-        "heuristic": false
-      },
-      "provenance_class": "declared",
-      "remediation": "Use HTTPS/WSS for all MCP transports.",
-      "rule_id": "MCP_TRANSPORT_INSECURE",
-      "severity": "high",
-      "status": "new",
-      "title": "MCP transport uses insecure protocol"
-    },
-    {
-      "confidence": "medium",
       "finding_id": "f5b93358abbd15d83a1fe75f02208217a8a7a383a38041f593ac3f3cbe225e2c",
       "fingerprint": "f5b93358abbd15d83a1fe75f02208217a8a7a383a38041f593ac3f3cbe225e2c",
       "gateability": "deterministic",
@@ -186,7 +161,7 @@
       "title": "Discovered MCP assets: 1"
     }
   ],
-  "generated_at": "2026-12-27T13:55:59Z",
+  "generated_at": "2026-12-28T06:24:45Z",
   "iac_correlations": {
     "agent_identity_links": [],
     "correlation_model": "authority-graph v2 (identities, grants, bindings, links; ADR-0007/0009)",
@@ -250,7 +225,7 @@
   "integrity": {
     "algorithm": "sha256",
     "canonicalization": "safeai-manifest-v1",
-    "payload_sha256": "96a6effd8d28c88c25047a0ce61b1d1743476e6eeff372d838b2008199042880",
+    "payload_sha256": "0cb862b0da11548fd04af54e1513fe35feff4a5da524381f69dd689a112e5438",
     "verified": false
   },
   "limitations": [
@@ -259,11 +234,11 @@
   "manifest_type": "safeai.kya",
   "project": {
     "name": "agent",
-    "project_id": "git-a64c83149a13043e-d4f0bc5a",
+    "project_id": "git-446c544553de90f6-d4f0bc5a",
     "repository": {
-      "branch": "feat/safeAI-baseline",
-      "commit_sha": "9c9421f516f2160a13f58262046fef2dc2d26a98",
-      "remote_fingerprint": "a64c83149a13043eae0a6c833b8fd5543a24f04a28bb36afaac609a80fc8210a",
+      "branch": "fix/baseline-gating-workflow",
+      "commit_sha": "a4729254b03a7f47edfbd0b19aaf548ea09f958d",
+      "remote_fingerprint": "446c544553de90f6756f334bfb8ae318bcf5c3e27a27837de3a458197752f20f",
       "tag": null
     },
     "source_root": "examples/baseline-gating/agent"
@@ -327,10 +302,10 @@
         "Static analysis only; dynamic/custom wrappers may reduce coverage."
       ]
     },
-    "completed_at": "2026-12-27T13:55:59Z",
+    "completed_at": "2026-12-28T06:24:45Z",
     "files_scanned": 2,
-    "scan_id": "4057f66e-6790-4d2e-9990-a775942cd26d",
-    "started_at": "2026-12-27T13:55:58Z"
+    "scan_id": "7ac50e40-84a4-4fcf-97ed-9d01d4382162",
+    "started_at": "2026-12-28T06:24:44Z"
   },
   "schema_version": "1.2",
   "separation_of_duties": {
@@ -360,7 +335,7 @@
         "with_evidence_refs": 2
       },
       "finding_provenance": {
-        "declared": 3,
+        "declared": 2,
         "detected": 2,
         "inferred": 0,
         "repo-iac-observed": 0,
@@ -406,7 +381,7 @@
           "value": null
         },
         "unknown_finding_rate": {
-          "denominator": 5,
+          "denominator": 4,
           "numerator": 0,
           "status": "measured",
           "value": 0.0
@@ -435,10 +410,10 @@
         "No policies matched; default action 'warn'."
       ]
     },
-    "risk_score": 95,
+    "risk_score": 97,
     "severity_counts": {
       "critical": 0,
-      "high": 2,
+      "high": 1,
       "info": 2,
       "low": 0,
       "medium": 1
