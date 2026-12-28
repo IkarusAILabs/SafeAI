@@ -72,6 +72,42 @@ _KNOWN_FORMAT_RE = re.compile(
 _URL_PASSWORD_RE = re.compile(r"\b([a-z][a-z0-9+.-]*://)([^\s/@:\"']*):([^\s/\"']+)@", re.IGNORECASE)
 
 
+# An HTTP credential: ``Authorization: Bearer abc...``.
+_BEARER_RE = re.compile(r"\b(Bearer\s+)([A-Za-z0-9._~+/=-]{12,})", re.IGNORECASE)
+
+# A command option, as text or as a list: ``--password abc``,
+# ``["--api-key", "abc"]``.
+_OPTION_RE = re.compile(
+    r"((?<![\w-])--?(?:[a-z0-9]+-)*(?:api-?key|token|password|passwd|pass|secret|credential)"
+    r"(?:\\?[\"']\s*,\s*\\?[\"']|\s+\\?[\"']?))(?![-$<%{])([^\s\"'\\,)]{4,})",
+    re.IGNORECASE,
+)
+
+# An environment variable: ``DB_PASS=abc``, ``"OPENAI_KEY": "abc"``. Names in
+# capitals only, and not a value that reads another variable.
+_ENV_SECRET_RE = re.compile(
+    r"(\b[A-Z][A-Z0-9_]*_(?:KEY|PASS|PWD|PAT)\\?[\"']?\s*[:=]\s*\\?[\"']?)"
+    r"(?![$<%{]|[a-z_]+[.(\[])([^\s\"'\\,})]{4,})")
+
+# HTTP basic authentication: ``auth=("user", "abc")``.
+_BASIC_AUTH_RE = re.compile(
+    r"(\bauth\s*=\s*\(\s*\\?[\"'][^\"'\n]*[\"']\s*,\s*\\?[\"'])([^\"'\\\n]+)")
+
+# A field or argument that holds a secret: ``api_key``, ``openaiApiKey``,
+# ``client_secret``, ``Authorization``. Not ``max_tokens`` or ``token_count``.
+_SECRET_KEY_RE = re.compile(
+    r"(?:^|[a-z0-9_.-])(?:api[_-]?keys?|(?:access|secret|private|signing|encryption|auth|account)[_-]?key"
+    r"|token|passwords?|passwd|passphrase|secrets?|credentials?|(?<=[_-])pass)$|^(?:pwd|authorization|cookie)$",
+    re.IGNORECASE,
+)
+_SECRET_ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*_(?:KEY|PAT|PWD)$")
+# ``${NAME}``, ``$NAME`` and ``NPM_TOKEN`` name a variable; they are not its
+# value. SafeAI's own ``credentials`` fields list such names.
+_VARIABLE_RE = re.compile(r"\$\{[^}]*\}|\$\w+|<[\w -]+>|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
+# The name of a cloud resource, also of a secret: ``arn:aws:...:secret:db-*``.
+_RESOURCE_NAME_RE = re.compile(r"arn:[a-z-]+:[a-z0-9-]+:[a-z0-9*-]*:\d*\*?:\S+")
+
+
 def mask_value(value):
     """``value`` masked for display.
 
@@ -124,9 +160,69 @@ def redact_secrets(text, full_mask=False):
     text = _MASK_REMAINDER_RE.sub(r"\1", text)
     text = _ENCODED_SECRET_RE.sub(lambda m: m.group(1) + _mask(m.group(2)), text)
     text = _KNOWN_FORMAT_RE.sub(lambda m: _mask(m.group(0)), text)
-    text = _URL_PASSWORD_RE.sub(
-        lambda m: f"{m.group(1)}{'' if full_mask else m.group(2)[:2]}{MASK}:{MASK}@", text)
+    for pattern in (_BEARER_RE, _OPTION_RE, _ENV_SECRET_RE, _BASIC_AUTH_RE):
+        text = pattern.sub(lambda m: m.group(1) + _mask(m.group(2)), text)
+    if "://" in text and "@" in text:  # the pattern is slow on long text without them
+        text = _URL_PASSWORD_RE.sub(
+            lambda m: f"{m.group(1)}{'' if full_mask else m.group(2)[:2]}{MASK}:{MASK}@", text)
     return _redact_frozen(text, full_mask)
+
+
+def redact_document(document):
+    """``document`` with every secret in it masked, at any depth.
+
+    Reports hold source code in two forms. Text, such as evidence, goes
+    through :func:`redact_secrets`. Call arguments and configuration are
+    kept as fields, where the name and the value are apart
+    (``{"api_key": "abc"}``), so a value is also masked for the name of its
+    field. Applying this to a whole report means that a new field cannot be
+    forgotten.
+
+    The input is not changed. Parts without a secret are returned as they
+    are, and masking twice changes nothing.
+    """
+    texts = {}
+
+    def _text(value):
+        if value not in texts:
+            texts[value] = value if _RESOURCE_NAME_RE.fullmatch(value) else redact_secrets(value)
+        return texts[value]
+
+    def _rebuilt(value, items):
+        unchanged = all(new is old for new, old in zip(items, value))
+        return value if unchanged else type(value)(items)
+
+    def _secret(value):
+        if isinstance(value, str):
+            if not value or MASK in value or _VARIABLE_RE.fullmatch(value):
+                return value
+            return mask_value(value)
+        # ``["ref", name]`` and ``["call", name]`` stand for code, not a value.
+        if isinstance(value, list) and value[:1] not in (["ref"], ["call"]):
+            return _rebuilt(value, [
+                _secret(item) if isinstance(item, str) else _walk(item) for item in value])
+        return _walk(value)
+
+    def _walk(value):
+        if isinstance(value, str):
+            return _text(value)
+        if isinstance(value, dict):
+            changed, result = False, {}
+            for key, item in value.items():
+                new_key = _text(key) if isinstance(key, str) else key
+                while new_key != key and (new_key in result or new_key in value):
+                    new_key += "*"  # two names that look the same once masked
+                secret = isinstance(key, str) and (
+                    _SECRET_KEY_RE.search(key) or _SECRET_ENV_NAME_RE.search(key))
+                new_item = _secret(item) if secret else _walk(item)
+                changed = changed or new_key is not key or new_item is not item
+                result[new_key] = new_item
+            return result if changed else value
+        if type(value) in (list, tuple):
+            return _rebuilt(value, [_walk(item) for item in value])
+        return value
+
+    return _walk(document)
 
 
 def _redact_frozen(text, full_mask):
@@ -154,7 +250,8 @@ def _redact_frozen(text, full_mask):
 
     redacted = _SECRET_VALUE_RE.sub(_assignment_repl, text)
     redacted = _OPAQUE_TOKEN_RE.sub(_opaque_repl, redacted)
-    redacted = _URL_USERINFO_RE.sub(_url_userinfo_repl, redacted)
+    if "://" in redacted and "@" in redacted:  # as above; the output is the same
+        redacted = _URL_USERINFO_RE.sub(_url_userinfo_repl, redacted)
     return _CLI_USERPASS_RE.sub(_cli_userpass_repl, redacted)
 
 

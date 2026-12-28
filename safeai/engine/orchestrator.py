@@ -38,6 +38,7 @@ from safeai.engine.unread_source import unread_source_type
 from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
 from safeai.frameworks import discover_parsers
 from safeai.kya.assurance import build_analysis_completeness, build_assurance_boundary
+from safeai.kya.util import redact_document
 from safeai.rules.loader import load_rules
 from safeai.scoring.engine import score_report
 from safeai.severity import SEVERITIES
@@ -785,8 +786,10 @@ class ScanOrchestrator:
         if self.baseline_report is not None:
             from safeai.analysis.capability_diff import compute_capability_diff
 
+            # A stored baseline has its secrets masked. Mask both sides, or a
+            # tool with a secret in its name would look new in every scan.
             self.report["capability_diff"] = compute_capability_diff(
-                self.report, self.baseline_report
+                redact_document(self.report), redact_document(self.baseline_report)
             )
         return self.report
 
