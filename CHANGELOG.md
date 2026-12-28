@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Pydantic AI framework adapter (`pydantic_ai`)**
+  ([#485](https://github.com/IkarusAILabs/SafeAI/issues/485)). SafeAI now
+  detects Pydantic AI agents via `pydantic_ai` AST imports, recognises tools
+  registered with `@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`,
+  and `FunctionToolset`, and attributes shell, filesystem, and HTTP calls
+  inside those tools.
 - **Python MCP server adapter (`mcp_server`)**
   ([#484](https://github.com/IkarusAILabs/SafeAI/issues/484)). SafeAI now
   detects Python MCP servers using `mcp.server` (`mcp.server.fastmcp`,
