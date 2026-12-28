@@ -15,6 +15,7 @@ from safeai.analysis.semantic import (
     resolve_symbol,
     resolve_symbol_origin,
 )
+from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
 
 
@@ -61,6 +62,7 @@ class OpenAIAgentsParser:
         relationships = []
         capabilities = []
 
+        tool_calls = ToolCalls(doc, content, scan_ctx)
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -68,7 +70,7 @@ class OpenAIAgentsParser:
             if lname.endswith("agent"):
                 agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 capabilities.append(make_capability("multi_agent", "Multi-Agent", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
-            if "tool" in lname:
+            if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
             if "handoff" in lname or "workflow" in lname:
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
