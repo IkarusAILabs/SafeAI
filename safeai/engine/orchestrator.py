@@ -34,6 +34,7 @@ from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
 from safeai.engine.unread_source import unread_source_type
+from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
 from safeai.frameworks import discover_parsers
 from safeai.kya.assurance import build_analysis_completeness, build_assurance_boundary
 from safeai.rules.loader import load_rules
@@ -763,6 +764,8 @@ class ScanOrchestrator:
             self.report,
             unread_source=self.unread_source,
             python_files_read=sum(1 for path in self.file_cache if path.lower().endswith(".py")),
+            unrecognised_tools=find_unrecognised_tool_calls(
+                self.directory, self.semantic_docs, self.report.get("tool_surface")),
         )
         self.report["assurance_boundary"] = build_assurance_boundary(self.report)
         if self.baseline_report is not None:
