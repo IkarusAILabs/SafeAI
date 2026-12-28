@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **smolagents framework adapter**
+  ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
+  `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
+  `MultiStepAgent`, `@tool` functions, `Tool` subclasses, and model
+  references, and attributes tool-body capabilities plus `CodeAgent`
+  code-execution risk.
 - **Pydantic AI framework adapter (`pydantic_ai`)**
   ([#485](https://github.com/IkarusAILabs/SafeAI/issues/485)). SafeAI now
   detects Pydantic AI agents via `pydantic_ai` AST imports, recognises tools

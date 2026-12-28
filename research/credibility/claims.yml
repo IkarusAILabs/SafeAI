@@ -84,21 +84,21 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 22 AI agent frameworks
+  quote: Detects and parses 23 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 22
+  claimed: 23
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485).
+  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 22 parsers
+  quote: Framework Detection — 23 parsers
   kind: count
   count: frameworks
-  claimed: 22
+  claimed: 23
   status: counted
-  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485).
+  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
 - id: readme-capability-categories
   source: README.md
