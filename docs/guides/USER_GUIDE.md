@@ -574,6 +574,29 @@ The rule counts files, so it can miss one TypeScript agent among many Python
 files: read the count, not only the exit code. If a scan is refused because of
 code that is not part of the agent, scan the agent's own folder.
 
+### Tools SafeAI does not recognise
+
+SafeAI recognises a tool by how a [supported framework](../reference/FRAMEWORK_SUPPORT.md)
+declares it. A project that defines tools in its own way, for example as
+classes, gets a report without them. When no framework tool was recognised
+but the code can run commands or code, the report says so in the same places
+as above, and names up to three locations:
+
+```json
+"unrecognised_tools": {"calls": 1, "files": 1, "examples": ["agent.py:8"]}
+```
+
+- **It is a warning, not a finding.** It does not say that a tool exists. The
+  status, score, exit code and `--strict-analysis` do not change.
+- **Counted:** Python calls that start a process (`subprocess`, `os.system`,
+  `asyncio.create_subprocess_shell` and similar), `exec` and `eval`.
+- **Not counted:** imports, comments and type annotations; calls in tests,
+  docs, scripts, examples, vendored and hidden folders; file, network or
+  database access; and commands sent to another service, such as a remote
+  sandbox.
+- **One recognised tool silences it,** even if other tools were missed. An MCP
+  server in the configuration does not.
+
 ---
 
 ## Suppressions & Exceptions
