@@ -161,7 +161,8 @@ def test_a_name_that_cannot_be_followed_is_not_invented(tmp_path, imported):
         "loop.ts": "export * from './loop';\nexport { NAME } from './loop';\n",
     })
     assert record["tools"] == [{"file": "a.ts", "name": None, "name_from": None, "line": 2,
-                                "form": "registration", "name_expression": "NAME"}]
+                                "form": "registration", "name_expression": "NAME",
+                                "authority": "not_determined", "access": []}]
 
 
 def test_a_constant_outside_the_scan_is_not_read(tmp_path):
@@ -235,10 +236,11 @@ def test_the_list_is_shown_wherever_the_result_is(tmp_path, capsys):
                       "--html", str(paths["r.html"]), "--manifest", str(paths["m.json"]),
                       "--sarif", str(paths["x.sarif"]))
     assert report["script_tools"]["tools"] == [
-        {"file": "agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call"}]
-    assert report["script_tools"]["authority"] == "not_determined"
+        {"file": "agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call",
+         "authority": "partly_determined", "access": [
+             {"access": "shell", "file": "agent.ts", "line": 8, "path": ["exec"]}]}]
     assert report["analysis_completeness"]["script_tools"] == {
-        "tools": 1, "files": 1, "examples": ["runShell at agent.ts:5"]}
+        "tools": 1, "files": 1, "with_access": 1, "examples": ["runShell at agent.ts:5"]}
     assert SENTENCE in capsys.readouterr().out
     for path in paths.values():
         assert "runShell" in path.read_text(encoding="utf-8"), path.name

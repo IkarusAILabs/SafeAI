@@ -35,6 +35,8 @@ _REGEX_AFTER = frozenset("(,=:[!&|?{};+-*%~^<>") | {
 #: Steps a reader may look ahead in one file, over all of its constructs. Real
 #: files need a few thousand; without a limit a hostile one could cost minutes.
 _LOOKAHEAD = 200_000
+#: Longest type argument list or class header followed, in tokens.
+MAX_HEADER = 2000
 _CLOSES = {")": "(", "]": "[", "}": "{"}
 
 
@@ -69,6 +71,10 @@ class TokenStream:
         """Use one step of this file's allowance for looking ahead."""
         self.budget -= 1
         return self.budget > 0
+
+    def renew(self):
+        """Give another reader of the same tokens a full allowance."""
+        self.budget = _LOOKAHEAD
 
     def _add(self, kind, value, line):
         self.kinds.append(kind)
@@ -207,3 +213,37 @@ def _template(source, start):
             depth[-1] -= 1
         position += 1
     return None
+
+
+def argument_starts(tokens, start):
+    """Start of every argument of the call that opens at ``start``."""
+    end = tokens.close.get(start)
+    if end is None or end == start + 1:
+        return []
+    starts, index = [start + 1], start + 1
+    while index < end:
+        if tokens.value(index) == ",":
+            starts.append(index + 1)
+            index += 1
+        else:
+            index = tokens.after(index)
+    return [index for index in starts if index < end]
+
+
+def skip_type_arguments(tokens, index):
+    """Position after ``<...>``, or ``index`` when there is none."""
+    if tokens.value(index) != "<":
+        return index
+    depth, position = 0, index
+    while position < min(len(tokens), index + MAX_HEADER) and tokens.spend():
+        value = tokens.value(position)
+        if value == "<":
+            depth += 1
+        elif value == ">":
+            depth -= 1
+            if depth == 0:
+                return position + 1
+        elif value == ";":
+            break
+        position = tokens.after(position)
+    return index

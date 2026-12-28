@@ -187,9 +187,19 @@ def script_tools_sentence(completeness):
     more = ", \u2026" if count > len(record.get("examples") or []) else ""
     return (
         f"{count} agent {_plural(count, 'tool')} found in JavaScript or TypeScript "
-        f"({', '.join(record.get('examples') or [])}{more}), for review only: what "
-        f"{'it' if count == 1 else 'they'} can do was not determined"
+        f"({', '.join(record.get('examples') or [])}{more}), for review only: {_reached(record)}"
     )
+
+
+def _reached(record):
+    """How many listed script tools were followed to a call that matters."""
+    count, reached = record["tools"], record.get("with_access") or 0
+    if not reached:
+        return f"what {'it' if count == 1 else 'they'} can do was not determined"
+    who = "it" if count == 1 else f"{reached} of them"
+    rest = "" if reached == count else ", and what the others can do was not determined"
+    return (f"calls from {who} were followed to shell, file, network or code-running access, "
+            f"which may not be all {'it' if reached == 1 else 'they'} can do{rest}")
 
 
 #: Tools named in :func:`script_tools_sentence`; the report lists them all.
@@ -210,6 +220,7 @@ def _script_tools_record(script_tools):
     return {
         "tools": len(tools),
         "files": len({tool["file"] for tool in tools}),
+        "with_access": sum(bool(tool.get("access")) for tool in tools),
         "examples": [
             f"{_one_line(tool.get('name')) or 'unnamed'} at {tool['file']}:{tool['line']}"
             for tool in tools[:_SCRIPT_TOOL_EXAMPLES]
