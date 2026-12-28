@@ -162,6 +162,7 @@ other contributors is in the
 | [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
 | [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Issue forms, labels guide matched to the real labels, SARIF upload validated in GitHub code scanning and documented (PRs #471, #472, #474) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options (PRs #489, #490, #497, #498, #506) |
 
 Your contributions help make AI safer for everyone. Thank you!
 
