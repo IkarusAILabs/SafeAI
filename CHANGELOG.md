@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Python MCP server adapter (`mcp_server`)**
+  ([#484](https://github.com/IkarusAILabs/SafeAI/issues/484)). SafeAI now
+  detects Python MCP servers using `mcp.server` (`mcp.server.fastmcp`,
+  `mcp.server.lowlevel`) or `fastmcp` via AST imports and attributes shell,
+  filesystem, and HTTP calls inside registered tools to those tools.
 - **`safeai scan --help` descriptions for core scan options**
   ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
   and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,

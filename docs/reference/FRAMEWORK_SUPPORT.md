@@ -38,6 +38,7 @@ we deliberately do not overclaim coverage.
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
 | Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
 | Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
+| MCP Server (Python) | AST imports (`mcp.server*`, `fastmcp*`) | Servers (`FastMCP`, `Server`), tools (`@mcp.tool`, `add_tool`, `Tool.from_function`, `@server.call_tool`) | Shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
 | Haystack | AST + imports | Pipelines, agents, tools, generators | RAG, external APIs, browser | Minimal | Experimental |
 | LlamaIndex | AST + imports | Agents, tools, indexes, models | RAG, databases, external APIs | Minimal | Experimental |
 | Dify | YAML/JSON + references | Workflows, agents, tools, models | Shell, databases, external APIs | Minimal | Experimental |
@@ -542,6 +543,7 @@ the community and cover the most common patterns for each framework.
 | Cursor (.cursorrules) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/free-text config parsing, tool/model extraction, capability scanning, unrestricted grants, MCP references |
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing, tool grants, capability scanning, and MCP references |
+| MCP Server (Python) | `tests/test_mcp_server_framework.py` | `tests/fixtures/mcp_server/representative/server.py` | `mcp.server.fastmcp`, `fastmcp`, and `mcp.server.lowlevel` server/tool detection and tool-body capability attribution |
 
 Thanks to @adnqcr7-code for framework detection tests (PRs #59, #61, #62, #63)
 and to @i-safonoff for the .cursorrules adapter (PR #113).
