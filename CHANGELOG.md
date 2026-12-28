@@ -56,6 +56,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a baseline does not fail. The risk score can rise, and a policy that
   blocks on a critical `PROMPT_INJECTION` blocks less often. With
   `--strict-suppressions`, delete a suppression whose finding is gone.
+- **Naming `subprocess` no longer counts as running a shell.** Imports, type
+  annotations, comments, docstrings and constants such as
+  `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
+- **`exec(` and `eval(` no longer match inside a longer name,** such as
+  `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
+  **Upgrade note** for both: findings are only removed, never added or moved,
+  so a gate that compares with a baseline does not fail. The risk score can
+  rise. With `--strict-suppressions`, delete a suppression whose finding is
+  gone.
 - **Calls are no longer reported as tools because their name contains
   "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
   matched the letters anywhere in the resolved name, so `itertools.count()`,
