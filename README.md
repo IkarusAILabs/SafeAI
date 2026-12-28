@@ -579,9 +579,9 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
-- **v2.21.0:** detected secrets are masked in every report; adapters for
-  Python MCP servers, Pydantic AI and smolagents; real severities in
-  GitHub code scanning.
+- **v2.21.0:** secrets are masked in every report, also in call arguments
+  and configuration; adapters for Python MCP servers, Pydantic AI and
+  smolagents; a review-only list of JavaScript and TypeScript tools.
 - **v2.20.0:** far fewer false findings for prompts, tools, MCP files and
   shell use; repeated findings are grouped in the terminal and HTML
   reports; a scan says when most of the source was not read.

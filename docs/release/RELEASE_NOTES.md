@@ -11,11 +11,14 @@ first.
 
 ### Act on this: secrets in stored reports
 
-SafeAI detected some hardcoded secrets but did not mask them, or masked
-only part of them. Their values could be read in the JSON, SARIF and HTML
-reports, the KYA manifest and the local registry. This affects 2.20.0 and
-earlier versions:
+SafeAI did not mask some hardcoded secrets, or masked only part of them.
+Their values could be read in the JSON, SARIF and HTML reports, the KYA
+manifest and the local registry. This affects 2.20.0 and earlier versions:
 
+- **keys and passwords passed to a call, such as
+  `ChatOpenAI(api_key="sk-...")`** (mainly in the JSON report)
+- secrets in agent configuration and commands: `--password abc`, `Bearer`
+  tokens, `DB_PASS` and similar variables, `auth=("user", "abc")`
 - JSON Web Tokens
 - temporary AWS keys (`ASIA...`)
 - private keys written on one line
@@ -25,9 +28,9 @@ earlier versions:
 - passwords that are very short or contain spaces, commas, braces or
   escaped quotes
 
-If a scan reported `DATA_LEAKAGE` for one of these, treat the secret as
+If scanned code or configuration held one of these, treat the secret as
 exposed to everyone who can open the report, including CI artifacts and
-GitHub code scanning:
+GitHub code scanning. SafeAI did not always report a finding for it.
 
 1. Replace the secret.
 2. Upgrade.
@@ -45,6 +48,12 @@ secret.
   baseline, `--fail-on high --fail-on-new` can fail once, and
   `--fail-on-escalation` and `--fail-on-authority-change` can report the
   tools as new.
+- **`CAP_filesystem` is reported less often.** It was also used for any
+  capability without a rule of its own, such as calling a model. Those
+  findings disappear, or become `CAP_browser` or the new `CAP_other`
+  (medium). A suppression or policy for `CAP_filesystem` does not cover them.
+- **`TOOL_EXCESSIVE_PERMISSIONS` reads the decorator.** `@tool(scopes=["*"])`
+  is now reported. A function with "all" in its name no longer is.
 - **A missing `--suppressions` or `--exceptions` file is an error
   (exit 2).** It used to be read as empty.
 - **A missing output folder for `--ocsf`, `--ssf-set`, `--digest-file` or
@@ -58,14 +67,20 @@ secret.
 
 Review the first result, then write a new baseline.
 
-On 40 example and test projects that use none of the three frameworks,
-findings and gate results are the same with 2.20.0 and 2.21.0.
+We compared 2.20.0 and 2.21.0 on 34 example and test projects that use none
+of the three frameworks. Gate results are the same on all of them. Findings
+are the same on 18; the other 16 lose false `CAP_filesystem` findings, and
+two of these get a `CAP_other` finding.
 
 ### What's new
 
 - **Three framework adapters:** Python MCP servers (`mcp.server`,
   `fastmcp`), Pydantic AI and smolagents. Shell, file and HTTP calls are
   linked to the tool that makes them. SafeAI now has 23 adapters.
+- **Agent tools in JavaScript and TypeScript are listed, for review only.**
+  The report gives the name, file and line of each tool it finds, and the
+  shell, file, network or code-running call it can be followed to. They do
+  not affect findings, scores or gates.
 - **Real severities in GitHub code scanning.** Alerts show Critical, High,
   Medium or Low instead of Warning.
 - **Help text for every `safeai scan` option.**
@@ -81,16 +96,15 @@ findings and gate results are the same with 2.20.0 and 2.21.0.
 
 ### Known limits
 
-- Some capabilities, such as calling a model, are still reported as
-  `CAP_filesystem`
-  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)).
+- A secret is masked for its format or for the name next to it. One with
+  neither, such as `SESSION=abc` or `connect("abc")`, can still appear in a
+  report. Treat reports as confidential.
 - Keys with a known format, such as GitHub tokens, are detected only when
   the variable has a telling name
   ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)).
-- SafeAI reads Python source. TypeScript and other languages are counted,
-  not analysed.
+- SafeAI's rules read Python source only.
 
-Thanks to Alexander683, Arxiel, drdixit, follow-prince, iamsiddharthm,
+Thanks to Adir-html, Alexander683, Arxiel, drdixit, follow-prince, iamsiddharthm,
 imanhaikal and zok213, who contributed to this release.
 
 Full detail in [CHANGELOG.md](../../CHANGELOG.md).
