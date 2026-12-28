@@ -1,6 +1,9 @@
 # Governance and Editions
 
-SafeAI is Apache-2.0, offline, and local-first. This document states what
+SafeAI is Apache-2.0, offline, and local-first. It is developed by
+[Ikarus AI Labs](https://ikaruslabs.net), a non-profit initiative. Every
+release so far is the Community Edition. The Corporate Edition is planned
+and is not available today. This document states what
 the Community Edition permanently includes, what a Corporate Edition may
 add as separate components, and the non-negotiables that protect
 contributors and users. Linked from `README.md`, `CONTRIBUTING.md`, and
