@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`safeai benchmark` exits with code 2 when `--case` matches no cases or `--corpus` is empty.**
+  Previously an unknown `--case` or an empty `--corpus` directory printed
+  `all 0 cases hold` and exited 0. It now prints a one-line error naming the
+  unmatched value and exits with code 2.
+
 ## [2.20.0] - 2026-12-28
 
 ### Added
