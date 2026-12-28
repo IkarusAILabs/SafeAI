@@ -13,7 +13,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
-    { name = "IkarusCareer", email = "info@ikaruslabs.net" },
+    { name = "Ikarus AI Labs", email = "info@ikaruslabs.net" },
 ]
 keywords = ["ai-security", "static-analysis", "llm", "agents", "mcp", "sarif"]
 classifiers = [
@@ -46,7 +46,7 @@ standalone = [
 ]
 
 [project.urls]
-Homepage = "https://safeai-analyzer.ikaruscareer.com"
+Homepage = "https://safeai-analyzer.ikaruslabs.net"
 Repository = "https://github.com/IkarusAILabs/SafeAI"
 Issues = "https://github.com/IkarusAILabs/SafeAI/issues"
 

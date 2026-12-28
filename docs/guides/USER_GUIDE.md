@@ -1,6 +1,6 @@
 # SafeAI User Guide — Early Preview
 
-> 🌐 [safeai-analyzer.ikaruscareer.com](https://safeai-analyzer.ikaruscareer.com) — project landing page
+> 🌐 [safeai-analyzer.ikaruslabs.net](https://safeai-analyzer.ikaruslabs.net) — project landing page
 
 ## Table of Contents
 

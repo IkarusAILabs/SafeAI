@@ -663,3 +663,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 ## License
 
 SafeAI is released under the Apache 2.0 License.
+
+SafeAI is developed by [Ikarus AI Labs](https://ikaruslabs.net), a
+non-profit initiative based in Cambridge, UK. A separately licensed
+commercial edition is planned; it is not available today. What stays free
+is set out in [Governance & Editions](./docs/GOVERNANCE_AND_EDITIONS.md).
