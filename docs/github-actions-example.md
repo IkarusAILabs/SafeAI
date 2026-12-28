@@ -74,7 +74,7 @@ Validated on 2026-12-28 against a synthetic CrewAI fixture in a public fork
 ([workflow run](https://github.com/npgamesbazar-sudo/SafeAI/actions/runs/52324266518)):
 the upload was accepted ("Analysis upload status is complete") and all 30
 SARIF results appeared as open Code Scanning alerts detected by `safeai`,
-with rule IDs (e.g. `CAP_FILESYSTEM`, `TOOL_MISSING_VALIDATION`,
+with rule IDs (e.g. `CAP_filesystem`, `TOOL_MISSING_VALIDATION`,
 `GOV_HEALTH_CHECK_MISSING`), messages and line numbers preserved.
 
 Known limitations observed during validation:
