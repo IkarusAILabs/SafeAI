@@ -91,3 +91,10 @@ def test_auth_findings_for_different_servers_have_different_fingerprints():
     findings = _scan({"auth": _OAUTH, "mcpServers": {"a": {"auth": "none"}, "b": {"auth": "none"}}})
     weak = [fingerprint_finding(f) for f in findings if f["rule_id"] == "MCP_AUTH_WEAK"]
     assert len(weak) == len(set(weak)) == 2
+
+
+def test_auth_evidence_names_the_server_but_not_the_auth_value():
+    findings = _scan({"auth": _OAUTH, "mcpServers": {"a": {"auth": "anonymous"}}})
+    weak = next(f for f in findings if f["rule_id"] == "MCP_AUTH_WEAK")
+    assert "server=a" in weak["evidence"]
+    assert "anonymous" not in weak["evidence"]

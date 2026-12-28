@@ -353,7 +353,7 @@ class MCPAnalyzer:
             elif is_disabled_auth(own_auth):
                 findings.append(weak(
                     f"MCP server authentication is weak or disabled: {label}",
-                    evidence=f"server={label}, auth={str(own_auth).lower()}",
+                    evidence=f"server={label}, authentication turned off",
                 ))
 
         if servers and not inheriting:
