@@ -39,6 +39,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A JSON report works as a baseline when a finding contains a secret.**
+  SafeAI recomputed each fingerprint from the report's evidence, where
+  secrets are already masked. The result could differ from the stored
+  fingerprint, so the finding was reported as new and `--fail-on-new`
+  failed on unchanged code. The stored fingerprint is now used. Reports
+  without one, and manifest baselines, work as before.
+- **`PROMPT_INJECTION` reports only text that a model reads.** Any Python
+  line with an f-string or `.format()` and the letters "input", "request" or
+  "response" was a critical finding, so log lines, exceptions and URLs made
+  up most critical findings. The string must now reach a chat message, a
+  prompt argument, a model call, or a variable or function named as a
+  prompt. In the product code of eight public projects 1,225 findings become
+  36. Text that passes through another function before it becomes a prompt is
+  no longer reported. Claude Code command files and Python files that do not
+  parse are matched as before.
+- **`PROMPT_INJECTION` has three severities.** Critical is kept for text
+  that looks user-supplied inside system instructions. The same text in
+  another prompt is medium, and any other value is low.
+  **Upgrade note** for both: findings are only removed or lowered, never
+  added or moved, and fingerprints do not change, so a gate that compares
+  with a baseline does not fail. The risk score can rise, and a policy that
+  blocks on a critical `PROMPT_INJECTION` blocks less often. With
+  `--strict-suppressions`, delete a suppression whose finding is gone.
+- **Naming `subprocess` no longer counts as running a shell.** Imports, type
+  annotations, comments, docstrings and constants such as
+  `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
+- **`exec(` and `eval(` no longer match inside a longer name,** such as
+  `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
+  **Upgrade note** for both: findings are only removed, never added or moved,
+  so a gate that compares with a baseline does not fail. The risk score can
+  rise. With `--strict-suppressions`, delete a suppression whose finding is
+  gone.
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
 - **JSON and YAML files are no longer read as MCP configuration because
   they mention "mcp".** Lockfiles, translations, compiler paths and test
   recordings each got `MCP_AUTH_MISSING`, `MCP_PERMISSIONS_MISSING` and

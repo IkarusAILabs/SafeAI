@@ -20,6 +20,7 @@ from safeai.analysis.semantic import (
     resolve_symbol,
     resolve_symbol_origin,
 )
+from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
 
 
@@ -65,6 +66,8 @@ class LangGraphParser:
         relationships = []
         capabilities = []
 
+        tool_calls = ToolCalls(doc, content, scan_ctx)
+        named_like_a_tool = False
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -73,7 +76,8 @@ class LangGraphParser:
                 edges.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
-            if "bind_tools" in lname or lname.endswith("tool"):
+            named_like_a_tool = named_like_a_tool or "bind_tools" in lname or lname.endswith("tool")
+            if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
             if "prompt" in lname:
                 prompts.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
@@ -108,7 +112,11 @@ class LangGraphParser:
         if not edges:
             edges = [{"name": x, "evidence": x} for x in re.findall(r"add_edge\(([^)]+)\)|add_conditional_edges\(([^)]+)\)", content)]
             edges = [{"name": a or b, "evidence": a or b} for a, b in edges if (a or b)]
-        if not tools:
+        if not named_like_a_tool and tool_calls.parsed:
+            # The text search below used to stand in for these, and named
+            # each one after its parameters.
+            tools.extend(tool_calls.decorated_functions())
+        elif not tools and not tool_calls.parsed:
             regex_tools = re.findall(r"bind_tools\(([^)]+)\)|tool\(([^)]+)\)", content)
             tools = [{"name": a or b, "evidence": a or b} for a, b in regex_tools if (a or b)]
         if not models:
