@@ -576,7 +576,7 @@ and to @i-safonoff for the .cursorrules adapter (PR #113).
    - Capability keywords in comments or documentation may generate findings
 
 5. **JavaScript/TypeScript support**
-   - Limited to `package.json` dependency detection
+   - Limited to `package.json` dependency detection and a review-only list of agent tools (name, file and line, not what they can do)
    - No AST-level analysis for non-Python languages
    - Unread source files are counted; when they outnumber the Python files read, the analysis is `incomplete`
 

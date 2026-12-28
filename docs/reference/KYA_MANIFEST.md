@@ -95,6 +95,11 @@ fields reads a 1.2 manifest without error.
 present only when no framework tool was recognised and the code can run
 commands or code. See "Tools SafeAI does not recognise" in `USER_GUIDE.md`.
 
+`analysis_completeness.script_tools` (`tools`, `files`, `examples`) is present
+only when agent tools were found in JavaScript or TypeScript. They are for
+review only and are not part of `tool_surface`. See "Tools in JavaScript and
+TypeScript" in `USER_GUIDE.md`.
+
 Field order in `build_manifest()` places `tool_surface` after `agents` and
 `assurance_boundary` after `summary`, immediately before `limitations`.
 Both are described in detail below.

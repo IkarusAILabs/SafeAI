@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Agent tools in JavaScript and TypeScript are listed, for review only.** A
+  report on a TypeScript agent used to name no tool at all. It now gives the
+  name, file and line of the tools it finds: Vercel AI SDK, OpenAI Agents SDK,
+  LangChain, Mastra and MCP server definitions, tool classes, and hand-written
+  tool objects. The JSON report has them under `script_tools`, the HTML report
+  as a table, and the other outputs as a count with examples. What a tool can
+  do is not determined. Findings, scores, gates, exit codes and the
+  `incomplete` status of such a project do not change. No new dependency.
+
 ## [2.21.0] - 2026-12-28
 
 ### Added

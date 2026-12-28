@@ -547,8 +547,8 @@ is safe. See `KYA_MANIFEST.md` and `LIMITATIONS.md`.
 
 ### Source code SafeAI cannot read
 
-SafeAI analyses Python source. Source files in other languages are counted,
-not read, and the count is shown with the score in the terminal, HTML and
+SafeAI analyses Python source. Its rules do not read other languages: source
+files in them are counted, and the count is shown with the score in the terminal, HTML and
 scorecard, in the PR comment, in `coverage_notes`, and in the JSON report,
 manifest and SARIF under `analysis_completeness.unread_source`:
 
@@ -574,6 +574,42 @@ files beside a Python agent are reported but do not fail the gate. Without
 The rule counts files, so it can miss one TypeScript agent among many Python
 files: read the count, not only the exit code. If a scan is refused because of
 code that is not part of the agent, scan the agent's own folder.
+
+### Tools in JavaScript and TypeScript
+
+SafeAI lists the agent tools it finds in JavaScript and TypeScript files, **for
+review only**. The HTML report shows the whole list. The terminal, PR comment,
+scorecard, manifest and SARIF give the number and up to three examples. The
+JSON report has the list under `script_tools`:
+
+```json
+"script_tools": {
+  "gateability": "review-only",
+  "authority": "not_determined",
+  "files": 12, "test_files_left_out": 3, "files_not_read": 0, "files_partly_followed": [],
+  "tools": [{"file": "src/agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call"}]
+}
+```
+
+- **What a tool can do is not determined.** This does not mean that it can do
+  nothing. Read the code at the line given.
+- **Nothing else changes.** There are no findings for these tools, and they are
+  not in the score, the tool surface, the baseline comparison or any gate. The
+  files still count as unread, so a TypeScript project stays `incomplete`.
+- **Recognised:** `tool()`, `createTool()`, `defineTool()`, `dynamicTool()` and
+  LangChain's tool constructors; `registerTool()` and `server.tool()` on an MCP
+  server; a class that extends a class whose name ends in `Tool`; and an object
+  with a name, a description, an input schema and a function to run.
+- **Not recognised:** tools given to a model as plain data
+  (`type: "function"`), low-level `tools/list` handlers, helper functions with
+  other names, and Vue and Svelte files. An empty list does not mean that the
+  project has no tools.
+- **Left out:** test code, vendored code and the folders the scan never enters.
+- **Names:** a name held in a constant is looked up, also in another file of the
+  scan. When it cannot be found, `name` is `null` and `name_expression` holds
+  the code instead. Constants from other packages are not followed.
+- `files_partly_followed` names files whose brackets do not match up for
+  SafeAI, usually because of JSX text. Tools in them may be missing.
 
 ### Tools SafeAI does not recognise
 
@@ -713,7 +749,7 @@ A: No. SafeAI detects static patterns that may lead to prompt injection. Runtime
 A: The current Early Preview focuses on Python projects. Framework detection uses Python imports and dependency manifests.
 
 **Q: Does SafeAI support JavaScript/TypeScript projects?**  
-A: No JavaScript or TypeScript source is read. SafeAI reads only the `package.json` dependencies and JSON/YAML configuration of such a project, says how many source files it left unread, and reports the analysis as `incomplete` when they outnumber the Python files read. See [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
+A: Only in part. SafeAI lists the agent tools it finds in JavaScript and TypeScript files, for review only, and does not say what they can do. Its rules do not read these files: it says how many there are, and reports the analysis as `incomplete` when unread files outnumber the Python files read. It does read the `package.json` dependencies and JSON/YAML configuration. See [Tools in JavaScript and TypeScript](#tools-in-javascript-and-typescript) and [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
 
 **Q: How are trust scores calculated?**  
 A: Each finding contributes weighted penalty points to one of 7 categories. Scores start at 100 and decrease as penalties accumulate. The formula is: `category_score = clamp(100 - sum(weighted_contributions), 0, 100)`. The overall score is the average of all category scores.
