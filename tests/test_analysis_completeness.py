@@ -61,7 +61,8 @@ def _break_parser(monkeypatch):
 def test_complete_scan_is_recorded_as_complete(project, tmp_path):
     rc, report, sarif = _scan(project, tmp_path)
     assert rc == 0
-    expected = {"status": COMPLETE, "files_collected": 1, "files_read": 1, "failures": []}
+    expected = {"status": COMPLETE, "files_collected": 1, "files_read": 1, "failures": [],
+                "unread_source": {"files": 0, "by_type": {}, "python_files_read": 1}}
     assert report["analysis_completeness"] == expected
     assert report["assurance_boundary"]["analysis_completeness"] == expected
     assert sarif["runs"][0]["properties"]["analysisCompleteness"] == expected
@@ -245,3 +246,109 @@ def test_unparsed_infrastructure_as_code_is_incomplete():
     assert (completeness["files_collected"], completeness["files_read"]) == (3, 2)
     assert completeness["failures"] == [
         {"file": "bad.tf", "stage": "iac_parsing", "component": "iac"}]
+
+
+# --- source code SafeAI cannot analyse -------------------------------------------
+
+_TS_AGENT = (
+    "import { tool } from '@langchain/core/tools';\n"
+    "import { exec } from 'child_process';\n"
+    "export const runShell = tool(async ({ cmd }) => exec(cmd), { name: 'run_shell' });\n"
+)
+
+
+@pytest.fixture
+def ts_project(tmp_path):
+    """A TypeScript agent and one file SafeAI can read."""
+    root = tmp_path / "ts"
+    root.mkdir()
+    (root / "agent.ts").write_text(_TS_AGENT, encoding="utf-8")
+    (root / "package.json").write_text('{"name":"x","version":"1.0.0"}\n', encoding="utf-8")
+    return root
+
+
+def test_strict_analysis_refuses_a_project_whose_source_was_not_read(
+        ts_project, tmp_path, capsys):
+    rc, report, sarif = _scan(ts_project, tmp_path, "--strict-analysis")
+    assert rc == 2
+    completeness = report["analysis_completeness"]
+    assert completeness["status"] == INCOMPLETE
+    assert completeness["unread_source"] == {
+        "files": 1, "by_type": {".ts": 1}, "python_files_read": 0}
+    assert sarif["runs"][0]["properties"]["analysisCompleteness"] == completeness
+    assert report["policy_decision"]["reason_codes"] == ["incomplete-analysis"]
+    assert "1 source file not analysed" in report["policy_decision"]["message"]
+    assert "1 source file not analysed" in capsys.readouterr().err
+
+
+def test_unread_source_without_the_flag_warns_and_keeps_the_exit_code(
+        ts_project, tmp_path, capsys):
+    rc, _, _ = _scan(ts_project, tmp_path)
+    assert rc == 0
+    assert "safeai: warning: analysis is incomplete" in capsys.readouterr().err
+
+
+def test_a_few_unread_files_beside_a_python_agent_are_reported_not_refused(
+        project, tmp_path, capsys):
+    # One unread file for one Python file read: not outnumbered.
+    (project / "vite.config.js").write_text("export default {}\n", encoding="utf-8")
+    rc, report, _ = _scan(project, tmp_path, "--strict-analysis")
+    assert rc == 0
+    assert report["analysis_completeness"]["status"] == COMPLETE
+    assert report["analysis_completeness"]["unread_source"]["files"] == 1
+    assert any(note.startswith("1 source file not analysed")
+               for note in report["assurance_boundary"]["coverage_notes"])
+    assert "The score covers only what was analysed: 1 source file" in capsys.readouterr().out
+    # One more and the unread source outnumbers what was read.
+    (project / "agent.ts").write_text(_TS_AGENT, encoding="utf-8")
+    rc, _, _ = _scan(project, tmp_path, "--strict-analysis")
+    assert rc == 2
+
+
+def test_an_unreadable_python_file_does_not_count_as_read(project, tmp_path):
+    _add_unreadable(project)
+    _, report, _ = _scan(project, tmp_path)
+    assert report["analysis_completeness"]["unread_source"]["python_files_read"] == 1
+
+
+def test_the_gap_is_stated_wherever_the_result_is(ts_project, tmp_path, capsys):
+    paths = {name: tmp_path / name for name in ("c.md", "s.md", "s.json", "r.html", "m.json")}
+    _scan(ts_project, tmp_path, "--pr-comment", str(paths["c.md"]),
+          "--scorecard", str(paths["s.md"]), "--scorecard-json", str(paths["s.json"]),
+          "--html", str(paths["r.html"]), "--manifest", str(paths["m.json"]))
+    assert "1 source file not analysed" in capsys.readouterr().out
+    for path in paths.values():
+        assert "1 source file not analysed" in path.read_text(encoding="utf-8"), path.name
+
+
+def test_a_scorecard_without_findings_is_not_a_pass_when_analysis_is_incomplete():
+    from safeai.scorecard import build_scorecard
+
+    report = {"findings": [], "analysis_completeness": build_analysis_completeness(
+        {"files_scanned": 1}, unread_source={".ts": 1})}
+    card = build_scorecard(report, {}, {"outcome": "pass"}, {"fail_on": "critical"})
+    assert card["safeai_security_scorecard"]["summary"]["status"] == "warn"
+    report["analysis_completeness"] = build_analysis_completeness(
+        {"files_scanned": 1}, unread_source={}, python_files_read=1)
+    card = build_scorecard(report, {}, {"outcome": "pass"}, {"fail_on": "critical"})
+    assert card["safeai_security_scorecard"]["summary"]["status"] == "pass"
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("src/agent.ts", ".ts"),
+    ("Agent.TSX", ".tsx"),
+    ("cmd/main.go", ".go"),
+    ("examples/rag.ipynb", ".ipynb"),
+    ("types/api.d.ts", None),
+    ("static/jquery.min.js", None),
+    ("vendor/lib/main.go", None),
+    ("docs/logo.svg", None),
+    ("styles/site.css", None),
+    ("run.sh", None),
+    ("README.md", None),
+    ("poetry.lock", None),
+])
+def test_which_skipped_files_are_unread_source(path, expected):
+    from safeai.engine.unread_source import unread_source_type
+
+    assert unread_source_type(path) == expected
