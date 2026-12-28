@@ -12,6 +12,7 @@ serialising it is byte-deterministic.
 """
 
 import json
+import re
 
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
@@ -31,12 +32,19 @@ TOOL_SURFACE_SCHEMA_VERSION = 1
 
 # Domain inference for MCP tool names. Data, not branches, so it stays
 # reviewable and can move to YAML later without a code change.
+#
+# Terms match whole tokens (see _tokens), never substrings: "report" must
+# not match "repo", "profile" must not match "file", and "storage" must
+# not match "rag" (issue #430). A trailing "_" marks a prefix token
+# ("git_clone" -> the token "git"), a term containing "_" is a token
+# sequence ("pull_request"), and _DOMAIN_STEMS are the only terms allowed
+# to match as a token prefix ("retrieval", "embedding").
 _DOMAIN_TERMS = (
-    ("filesystem", "Filesystem", ("file", "filesystem", "directory", "path", "fs_")),
+    ("filesystem", "Filesystem", ("file", "filename", "filepath", "filesystem", "directory", "path", "fs_")),
     ("shell", "Shell", ("shell", "exec", "command", "terminal", "subprocess", "bash")),
     ("databases", "Databases", ("sql", "query", "db_", "database", "postgres", "mysql", "sqlite", "table")),
     ("cloud", "Cloud", ("aws", "azure", "gcp", "s3", "blob", "bucket", "cloud")),
-    ("github", "GitHub", ("github", "git_", "pull_request", "repo")),
+    ("github", "GitHub", ("github", "git_", "pull_request", "repo", "repository")),
     ("slack", "Slack", ("slack", "channel")),
     ("email", "Email", ("email", "mail", "smtp")),
     ("browser", "Browser", ("browser", "playwright", "selenium", "puppeteer")),
@@ -45,6 +53,15 @@ _DOMAIN_TERMS = (
     ("external_apis", "External APIs", ("http", "https", "api_", "request", "webhook", "fetch_url")),
     ("human_approval", "Human Approval", ("approval", "approve", "confirm")),
 )
+
+_DOMAIN_STEMS = frozenset({"embed", "retriev"})
+
+# Generic verbs that only weakly imply a domain. "query" on its own is
+# treated as database access (existing behaviour, pinned by the authority
+# benchmark corpus), but provider context naming a different domain
+# overrides it: a "query" tool on a "github-reader" server is a GitHub
+# query, not evidence of a database (issue #430).
+_WEAK_DOMAIN_TERMS = frozenset({"query"})
 
 _WRITE_VERBS = ("create", "write", "update", "insert", "upsert", "add", "send", "post", "put", "patch", "upload", "publish", "set", "install")
 _MUTATE_VERBS = ("delete", "remove", "drop", "destroy", "purge", "revoke", "truncate", "overwrite", "cancel", "terminate")
@@ -63,12 +80,76 @@ def _mode_from_tool_name(text):
     return "read"
 
 
-def _domains_for(text):
-    low = str(text or "").lower()
+def _tokens(text):
+    """Split a tool name/description into lowercase word tokens.
+
+    Separators (``_``, ``-``, spaces, dots, slashes) and camelCase humps
+    are boundaries, so ``get_report``, ``getReport`` and ``get-report``
+    all tokenize to ``["get", "report"]``.
+    """
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(text or ""))
+    spaced = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", spaced)
+    return re.findall(r"[a-z0-9]+", spaced.lower())
+
+
+def _term_matches(term, tokens, token_set):
+    if term.endswith("_"):
+        return term[:-1] in token_set
+    if "_" in term:
+        parts = term.split("_")
+        width = len(parts)
+        return any(tokens[i:i + width] == parts for i in range(len(tokens) - width + 1))
+    if term in _DOMAIN_STEMS:
+        return any(token.startswith(term) for token in token_set)
+    variants = {term, term + "s", term + "es"}
+    if term.endswith("y"):
+        variants.add(term[:-1] + "ies")
+    return bool(token_set & variants)
+
+
+def _matched_terms(terms, tokens, token_set):
+    return [term for term in terms if _term_matches(term, tokens, token_set)]
+
+
+def _domains_for(text, context=""):
+    """Infer capability domains from a tool name/description.
+
+    ``context`` is the MCP server name, used only to disambiguate weak
+    generic terms (see _WEAK_DOMAIN_TERMS); it never adds a domain by
+    itself.
+    """
+    tokens = _tokens(text)
+    token_set = set(tokens)
+    context_tokens = _tokens(context)
+    context_set = set(context_tokens)
+
+    matched = {}
+    for name, label, terms in _DOMAIN_TERMS:
+        hits = _matched_terms(terms, tokens, token_set)
+        if hits:
+            matched[name] = (label, hits)
+
+    # A weak term ("query") does not imply its domain when the tool text
+    # or the server name already points at a different domain.
+    context_domains = {
+        name
+        for name, _label, terms in _DOMAIN_TERMS
+        if _matched_terms(
+            [t for t in terms if t not in _WEAK_DOMAIN_TERMS],
+            context_tokens,
+            context_set,
+        )
+    }
+    other_domains = (set(matched) | context_domains) - {"databases"}
+    if other_domains and "databases" in matched:
+        _label, hits = matched["databases"]
+        if all(hit in _WEAK_DOMAIN_TERMS for hit in hits):
+            del matched["databases"]
+
     return [
-        (name, label)
-        for name, label, terms in _DOMAIN_TERMS
-        if any(term in low for term in terms)
+        (name, matched[name][0])
+        for name, _label, _terms in _DOMAIN_TERMS
+        if name in matched
     ]
 
 
@@ -225,7 +306,7 @@ def _collect_from_mcp_assets(report, accumulators):
             for tool_name, text in tool_texts:
                 mode = _mode_from_tool_name(text)
                 modes.append(mode)
-                for domain, label in _domains_for(text):
+                for domain, label in _domains_for(text, context=name or ""):
                     acc.add(domain, label, mode, 0.8, [_evidence_entry(path, 0)])
                 acc.add(
                     f"mcp_tool:{tool_name.lower()}",
