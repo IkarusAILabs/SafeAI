@@ -372,6 +372,29 @@ These issues have been implemented by community contributors and are now part of
 | #267 | Good-first-issues index refreshed against the tracker | @chiragjangiir (PR #276) |
 | #286 | Telemetry state isolated for every test | @MarioZhang420 (PR #287) |
 | #197, #333 | Authority gates fail closed | @tyza66 (PRs #257, #258, #260, #335) |
+| #50 | Baseline gating test workflow | @vithursika (PR #431) |
+| #225 | Adversarial authority attribution fixtures | @zigma51 (PR #429) |
+| #380 | Insufficient-evidence policy outcome for fail-closed gates | @zigma51 (PR #419) |
+| #394 | Five undocumented rules added to the rules reference, with a parity test | @DAR3D3V1L (PR #405) |
+| #395 | Schema version in the JSON scan report | @DAR3D3V1L (PR #403) |
+| #430 | Capability domains no longer matched inside longer words | @shanatheundead1127-cloud (PR #437) |
+| #441 | `--version` shown in the command-line help | @qianeric-backup (PR #451) |
+| #442 | Lookalike-word tests for capability detection | @vaibhav-pyy (PR #467) |
+| #443 | Error when the `--rules` folder does not exist | @qianeric-backup (PR #452) |
+| #444 | Error when a report's output folder does not exist | @qwerty0024 (PR #470) |
+| #480 | Error when the `--suppressions` or `--exceptions` file does not exist | @Arxiel (PR #488) |
+
+### Documentation & Community
+
+| # | Issue | Contributor |
+|---|-------|-------------|
+| #49 | SARIF results validated in GitHub code scanning | @npgamesbazar-sudo (PR #474) |
+| #381 | Claims ledger extended to more documents | @zigma51 (PR #413) |
+| #396 | FAQ for common questions and troubleshooting | @zigma51 (PR #407) |
+| #399 | Plain-language guide to the five policy decisions | @zigma51 (PR #408) |
+| #446 | Labels guide matched to the real labels | @npgamesbazar-sudo (PR #472) |
+| #447 | Glossary of SafeAI terms | @Arxiel (PR #454) |
+| #448 | Issue forms for bugs, false positives and feature requests | @npgamesbazar-sudo (PR #471) |
 
 ---
 
