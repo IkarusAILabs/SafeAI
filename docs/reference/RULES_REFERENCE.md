@@ -1095,7 +1095,21 @@ def free_space(folder: str) -> int:
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
-| **Detection** | The tool's decorator line contains a permission-related keyword (`permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, `all`, `*`) together with `all`, `*`, or `admin` |
+| **Detection** | A keyword argument named `permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, or `all` on a tool decorator has a literal string value of `*`, `all`, or `admin`, either directly or in a list, tuple, or set (case-insensitive). Dynamic values are not evaluated. |
+
+**Evidence example:**
+```python
+@tool(scopes=["*"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
+
+**Safer version:**
+```python
+@tool(scopes=["calendar.read"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
 
 **Why it matters:** An unscoped or administrative permission on a tool's own declaration removes any ceiling the framework's permission model would otherwise enforce.
 

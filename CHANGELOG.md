@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tool permission findings now inspect decorator arguments.** Wildcard,
+  `all`, and `admin` permission values are detected, including in multiline
+  decorators, without flagging function names containing those words.
+
 ### Added
 
 - **Agent tools in JavaScript and TypeScript are listed, for review only.** A
