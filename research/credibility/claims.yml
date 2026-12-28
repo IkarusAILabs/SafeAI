@@ -184,10 +184,10 @@ claims:
 
 - id: readme-release-badge
   source: README.md
-  quote: latest-v2.18.0
+  quote: latest-v2.19.0
   kind: count
   count: release
-  claimed: 2.18.0
+  claimed: 2.19.0
   status: counted
   note: Badge link also points to IkarusAILabs/SafeAI (updated in #389).
 
@@ -519,14 +519,17 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.18.0'
+  quote: 'Current release: v2.19.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.18.0
+  claimed: 2.19.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.18.0'
+    until: '2026-12-28'
+    why: release v2.19.0
   - quote: 'Current release: v2.17.0'
     until: '2026-12-07'
     why: release v2.18.0

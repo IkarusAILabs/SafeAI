@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-28
+
 ### Added
 
 - **`insufficient-evidence` policy outcome for fail-closed gates**
@@ -42,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to `4 - Beta`** (#413), matching the early-preview status documented in
   `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
   visible on PyPI.
+- **Package metadata names Ikarus AI Labs** (#433). The PyPI homepage
+  linked to a domain that no longer resolves; it now opens the project
+  site. The README says who develops SafeAI and that a separately
+  licensed commercial edition is planned, not available.
 
 ### Fixed
 
