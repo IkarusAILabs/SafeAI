@@ -170,3 +170,69 @@ def test_unrelated_tool_base_class_is_not_treated_as_smolagents_tool(tmp_path):
         if entry["tool_key"] == "unknown:unattributed"
     )
     assert any(c["name"] == "shell_execution" for c in unattributed["capabilities"])
+
+
+def test_other_library_code_agent_and_model_are_ignored(tmp_path):
+    sample = tmp_path / "mixed.py"
+    sample.write_text(
+        "from smolagents import tool\n"
+        "from mylib import CodeAgent, OpenAIModel, WebSearchTool\n\n"
+        "agent = CodeAgent(model=OpenAIModel(), tools=[WebSearchTool()])\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    assert not any(f["rule_id"] == "CAP_shell" for f in report["findings"])
+    model = next(m for m in report["unified_models"] if "smolagents" in m.get("frameworks", []))
+    assert model["artifacts"]["agents"] == []
+    assert model["artifacts"]["models"] == []
+    assert not any(c["name"] in {"shell_execution", "external_apis", "browser"} for c in model["capabilities"])
+
+
+def test_code_agent_detected_across_smolagents_import_forms():
+    parser = SmolagentsParser()
+    cases = [
+        "from smolagents import CodeAgent\nagent = CodeAgent()\n",
+        "import smolagents as sa\nagent = sa.CodeAgent()\n",
+        "from smolagents.agents import CodeAgent\nagent = CodeAgent()\n",
+        "from smolagents import agents\nagent = agents.CodeAgent()\n",
+        "from smolagents import *\nagent = CodeAgent()\n",
+        "from smolagents import *\nfrom otherlib import *\nagent = CodeAgent()\n",
+        (
+            "from smolagents import tool\n\n"
+            "def main():\n"
+            "    from smolagents import CodeAgent\n"
+            "    return CodeAgent()\n"
+        ),
+        (
+            "from smolagents import tool\n\n"
+            "try:\n"
+            "    from smolagents import CodeAgent\n"
+            "except ImportError:\n"
+            "    pass\n\n"
+            "agent = CodeAgent()\n"
+        ),
+    ]
+    for content in cases:
+        parsed = parser.parse("agent.py", content)
+        assert "CodeAgent" in parsed["agents"], content
+        assert any(c["name"] == "shell_execution" for c in parsed["capabilities"]), content
+
+
+def test_star_import_does_not_attribute_other_library_or_local_code_agent():
+    parser = SmolagentsParser()
+    shadowed = (
+        "from smolagents import *\n"
+        "from mylib import CodeAgent\n"
+        "agent = CodeAgent()\n"
+    )
+    local_cls = (
+        "from smolagents import *\n"
+        "class CodeAgent:\n"
+        "    pass\n"
+        "agent = CodeAgent()\n"
+    )
+    for content in (shadowed, local_cls):
+        parsed = parser.parse("agent.py", content)
+        assert parsed["agents"] == [], content
+        assert not any(c["name"] == "shell_execution" for c in parsed["capabilities"]), content

@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
 - **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
   ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes
   inheriting from `smolagents`'s `Tool` are recognised, so unrelated `Tool`
