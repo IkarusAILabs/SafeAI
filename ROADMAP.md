@@ -950,11 +950,12 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
-- **v2.21.0** — Detected secrets masked in every report, whatever their
-  format; adapters for Python MCP servers, Pydantic AI and smolagents
+- **v2.21.0** — Secrets masked in every report, also in call arguments and
+  configuration; adapters for Python MCP servers, Pydantic AI and smolagents
   (23 in total); tool checks for `@mcp.tool` and `@agent.tool`; severities
-  in SARIF; an error for a missing suppressions or exceptions file. No new
-  signal.
+  in SARIF; an error for a missing suppressions or exceptions file; a
+  review-only list of JavaScript and TypeScript tools; `CAP_other` for
+  capabilities without a rule of their own.
 - **v2.20.0** — False findings removed from `PROMPT_INJECTION` (now with
   three severities), tool detection, MCP file detection, `CAP_shell` and
   `CAP_code_exec`; repeated findings grouped in the terminal and HTML

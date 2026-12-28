@@ -5,6 +5,7 @@ this file for a leak.
 """
 
 import html
+import json
 import subprocess
 import sys
 
@@ -12,7 +13,7 @@ import pytest
 
 from safeai.frameworks.claude_code.parser import ClaudeCodeParser
 from safeai.kya.fingerprints import compute_fingerprint
-from safeai.kya.util import redact_secrets
+from safeai.kya.util import MASK, redact_document, redact_secrets
 
 _BODY = "a1B2c3"
 _JWT = "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0In0." + _BODY * 7
@@ -50,13 +51,53 @@ OTHER_FORMATS = {
 }
 
 
-def test_no_report_contains_a_detected_secret(tmp_path):
+_KEY = "sk" + "-proj-" + _BODY * 5
+_PASSWORD = "hunter2" + "correcthorse"
+
+#: Secrets passed straight to a call. They reach a report as call arguments,
+#: where the name and the value are apart, not as text.
+CALLS = {
+    "model": f'from langchain_openai import ChatOpenAI\nllm = ChatOpenAI(api_key="{_KEY}")\n',
+    "client": f'from openai import OpenAI\nclient = OpenAI(api_key="{_KEY}")\n',
+    "agent": f'from agents import Agent\nagent = Agent(name="a", password="{_PASSWORD}")\n',
+    "crew": f'from crewai import Agent\nagent = Agent(role="r", password="{_PASSWORD}")\n',
+    "nested": ("from autogen import AssistantAgent\nagent = AssistantAgent("
+               f'"a", llm_config={{"config_list": [{{"api_key": "{_PASSWORD}"}}]}})\n'),
+    "headers": ("from agents import Agent\nagent = Agent(name=\"a\", "
+                f'headers={{"Authorization": "Bearer {_PASSWORD}"}})\n'),
+    "tool": ("from langchain.tools import Tool\n"
+             f'tool = Tool(name="t", func=f, description="d", token="{_PASSWORD}")\n'),
+    "decorator": ("from langchain.tools import tool\n\n"
+                  f'@tool(scopes=["*"], password="{_PASSWORD}")\ndef f(day: str):\n    return day\n'),
+}
+
+
+#: Secrets in configuration and commands, by the form they are written in.
+CONFIGURATION = {
+    ".mcp.json": json.dumps({"mcpServers": {"a": {
+        "command": "npx", "args": ["srv", "--api-key", _PASSWORD],
+        "env": {"DB_PASS": _PASSWORD, "OPENAI_KEY": _PASSWORD},
+        "headers": {"Authorization": f"Bearer {_PASSWORD}"}}}}),
+    "hook.py": ("import subprocess\n"
+                f'subprocess.run("deploy --password {_PASSWORD}", shell=True)\n'),
+    "basic.py": f'import requests\nrequests.get("https://x.example", auth=("bob", "{_PASSWORD}"))\n',
+}
+
+
+def test_no_report_contains_a_secret_passed_to_a_call(tmp_path):
+    files = {f"{n}.py": source for n, source in CALLS.items()} | CONFIGURATION
+    written = _scan_all_formats(tmp_path, files)
+    assert [name for name, text in written.items() if _KEY in text or _PASSWORD in text] == []
+    # The argument itself stays visible, so the report still says it is there.
+    assert f'"api_key": "sk-p{MASK}"' in written["report.json"]
+
+
+def _scan_all_formats(tmp_path, files):
+    """Scan ``files`` and return the text of every output, by name."""
     project = tmp_path / "project"
     project.mkdir()
-    for name, (line, _) in SECRETS.items():
-        (project / f"{name}.py").write_text(f"import requests\n{line}\n", encoding="utf-8")
-    (project / "CLAUDE.md").write_text(
-        "\n".join(line for line, _ in SECRETS.values()) + "\n", encoding="utf-8")
+    for name, content in files.items():
+        (project / name).write_text(content, encoding="utf-8")
     out = tmp_path / "out"
     out.mkdir()
     result = subprocess.run(
@@ -64,6 +105,8 @@ def test_no_report_contains_a_detected_secret(tmp_path):
          "--registry", str(out / "registry.db"), "--json", str(out / "report.json"),
          "--sarif", str(out / "report.sarif"), "--html", str(out / "report.html"),
          "--manifest", str(out / "manifest.json"), "--pr-comment", str(out / "comment.md"),
+         "--experimental-attestation", str(out / "attestation.json"),
+         "--ssf-set", str(out / "ssf.json"),
          "--ocsf", str(out / "events.json"), "--scorecard-md", str(out / "scorecard.md"),
          "--scorecard-json", str(out / "scorecard.json")],
         capture_output=True, text=True, encoding="utf-8", check=False)
@@ -71,6 +114,13 @@ def test_no_report_contains_a_detected_secret(tmp_path):
     written = {p.name: p.read_bytes().decode("utf-8", "replace") for p in out.iterdir()}
     assert {"report.json", "report.sarif", "report.html", "manifest.json", "registry.db"} <= set(written)
     written["terminal"] = result.stdout + result.stderr
+    return written
+
+
+def test_no_report_contains_a_detected_secret(tmp_path):
+    files = {f"{name}.py": f"import requests\n{line}\n" for name, (line, _) in SECRETS.items()}
+    files["CLAUDE.md"] = "\n".join(line for line, _ in SECRETS.values()) + "\n"
+    written = _scan_all_formats(tmp_path, files)
     for name in SECRETS:
         assert f"{name}.py" in written["report.json"], f"{name} was not reported"
     shown = [(name, where) for name, (_, secret) in SECRETS.items()
@@ -102,6 +152,10 @@ def test_masking_twice_changes_nothing(name):
     "git@github.com:org/repo.git",
     'marker = "-----BEGIN ' + 'PRIVATE KEY-----"',
     "return subprocess.run(cmd, shell=True)",
+    "deploy --password $DB_PASSWORD",
+    "deploy --token --verbose",
+    'OPENAI_KEY = os.environ["OPENAI_KEY"]',
+    "a bearer of bad news",
 ])
 def test_ordinary_text_is_left_alone(text):
     assert redact_secrets(text) == text
@@ -123,3 +177,51 @@ def test_fingerprints_of_masked_findings_stay_the_same():
     }
     for name, fingerprint in expected.items():
         assert compute_fingerprint("DATA_LEAKAGE", "a.py", 2, SECRETS[name][0]) == fingerprint, name
+
+
+def test_a_field_is_masked_for_its_name():
+    document = {"kwargs": {"api_key": "abc", "clientSecret": "a b c", "aws_secret_access_key": "x" * 20,
+                           "api_keys": ["one", "two"]}}
+    assert redact_document(document) == {"kwargs": {
+        "api_key": MASK, "clientSecret": MASK, "aws_secret_access_key": "xxxx" + MASK,
+        "api_keys": [MASK, MASK]}}
+
+
+def test_a_reference_to_a_secret_is_kept():
+    document = {"api_key": ("ref", "settings.key"), "token": ["call", "os.getenv"], "password": "${DB_PASSWORD}",
+                "credentials": ["NPM_TOKEN", "AWS_SECRET_ACCESS_KEY"],
+                "resource": "arn:aws:secretsmanager:us-east-1:123456789012:secret:payments-*",
+                "max_tokens": 100, "token_count": "12", "secret": True, "credential": None}
+    assert redact_document(document) is document
+
+
+def test_masking_a_document_leaves_the_input_alone_and_is_stable():
+    document = {"a": [{"password": "one two"}, ("x", f"key {_KEY}")], f"tool {_KEY}": 1, "same": {"b": 1}}
+    before = json.dumps(document)
+    masked = redact_document(document)
+    assert json.dumps(document) == before
+    assert _KEY not in json.dumps(masked) and "one two" not in json.dumps(masked)
+    assert masked["same"] is document["same"]
+    assert redact_document(masked) is masked
+
+
+def test_names_that_look_the_same_once_masked_are_both_kept():
+    masked = redact_document({_KEY + "1": 1, _KEY + "2": 2})
+    assert sorted(masked.values()) == [1, 2]
+
+
+def test_a_masked_baseline_shows_no_change(tmp_path):
+    """A stored baseline is masked; the code it is compared with is not."""
+    project = tmp_path / "project"
+    project.mkdir()
+    for name, source in CALLS.items():
+        (project / f"{name}.py").write_text(source, encoding="utf-8")
+    for kind in ("--json", "--manifest"):
+        baseline, second = tmp_path / f"first{kind}.json", tmp_path / f"second{kind}.json"
+        command = [sys.executable, "-m", "safeai", "scan", str(project), "--no-registry"]
+        subprocess.run([*command, kind, str(baseline)], capture_output=True, check=False)
+        subprocess.run([*command, "--baseline", str(baseline), "--json", str(second)],
+                       capture_output=True, check=False)
+        report = json.loads(second.read_text(encoding="utf-8"))
+        assert report["baseline"]["new"] == 0, kind
+        assert report["capability_diff"]["highest_change_class"] == "NO_CHANGE", kind

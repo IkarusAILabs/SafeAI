@@ -13,6 +13,7 @@ from html import escape
 
 from safeai.analysis.evidence_metrics import summary_lines
 from safeai.kya.assurance import analysis_gap
+from safeai.kya.util import redact_document
 from safeai.report import html_kit
 from safeai.report.grouping import group_findings
 from safeai.report.security_brief import (
@@ -693,6 +694,7 @@ def _joined(item, key):
 
 
 def write_html(report, path, include_architecture=True, include_mermaid=False):
+    report = redact_document(report)
     trust = report.get("trust_score", {})
     gap = analysis_gap(report.get("analysis_completeness"))
     categories = trust.get("categories", {})

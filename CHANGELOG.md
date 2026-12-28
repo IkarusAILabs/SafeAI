@@ -7,11 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **Tool permission findings now inspect decorator arguments.** Wildcard,
-  `all`, and `admin` permission values are detected, including in multiline
-  decorators, without flagging function names containing those words.
+## [2.21.0] - 2026-12-28
 
 ### Added
 
@@ -28,23 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `incomplete` status of such a project do not change. No new dependency.
 - **`CAP_other`** (medium) reports a capability that has no rule of its own,
   such as email or a cloud service, under its own name.
-
-### Fixed
-
-- **An agent that only calls a model is no longer reported as accessing files**
-  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)). A capability
-  without a rule of its own was reported as `CAP_filesystem`. How an agent is
-  built (model, memory, planner, delegation, retrieval, MCP connections) now
-  gives no capability finding; the report still lists it under the agent and in
-  the tool surface. A framework's browser capability is reported as
-  `CAP_browser`, and other access as `CAP_other`. **Findings, scores and
-  baselines can change:** false `CAP_filesystem` findings disappear, and a
-  suppression or policy on `CAP_filesystem` does not match `CAP_other`.
-
-## [2.21.0] - 2026-12-28
-
-### Added
-
 - **smolagents framework adapter**
   ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
   `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
@@ -76,7 +55,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Secrets are masked in every report, whatever their format.** SafeAI
+- **Secrets in call arguments and configuration are masked too.** The JSON
+  report showed the arguments of calls as they are in the code, so
+  `ChatOpenAI(api_key="...")` put the key in the report. Command options
+  (`--password abc`), `Bearer` tokens, variables such as `DB_PASS` in
+  `.mcp.json` and `auth=("user", "...")` could be read in the JSON, SARIF and
+  HTML reports, the manifest and the registry. The whole result is now masked
+  once, before any output is made from it. A value is also masked for the name
+  of its field. Rules, severities, fingerprints and agent IDs do not change.
+- **Tool permission findings now inspect decorator arguments.** Wildcard,
+  `all`, and `admin` permission values are detected, including in multiline
+  decorators, without flagging function names containing those words.
+- **An agent that only calls a model is no longer reported as accessing files**
+  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)). A capability
+  without a rule of its own was reported as `CAP_filesystem`. How an agent is
+  built (model, memory, planner, delegation, retrieval, MCP connections) now
+  gives no capability finding; the report still lists it under the agent and in
+  the tool surface. A framework's browser capability is reported as
+  `CAP_browser`, and other access as `CAP_other`. **Findings, scores and
+  baselines can change:** false `CAP_filesystem` findings disappear, and a
+  suppression or policy on `CAP_filesystem` does not match `CAP_other`.
+- **Detected secrets are masked in every report.** SafeAI
   detected some hardcoded secrets but showed them, in full or in part, in the
   JSON, SARIF and HTML reports, the manifest and the local registry: JSON Web
   Tokens, temporary AWS keys (`ASIA...`), private keys written on one line,
