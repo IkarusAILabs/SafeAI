@@ -1,0 +1,1 @@
+{"case": "adversarial/ambiguous_capability_providers", "category": "adversarial", "description": "Two MCP providers expose an identically named search tool; provider-scoped capabilities and destructive access modes stay isolated.", "version": "v2.6"}
