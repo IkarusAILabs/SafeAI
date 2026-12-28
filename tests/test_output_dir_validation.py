@@ -245,3 +245,221 @@ def test_scan_root_safeai_as_file_exits_2_before_scan(
     assert ".safeai" in lines[0]
     assert "a file" in lines[0]
     assert "Traceback" not in err
+
+
+def _scan_raw(project: Path, tmp_path: Path, *extra: str) -> int:
+    argv = ["scan", str(project)]
+    if "--sarif" not in extra:
+        argv.extend(["--sarif", str(tmp_path / "out.sarif")])
+    argv.extend(extra)
+    try:
+        return main(argv)
+    except SystemExit as exc:
+        return exc.code or 0
+
+
+def test_registry_dir_allows_matching_report_output(
+    clean_project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "out/registry.db",
+        "--json", "out/r.json",
+    ) == 0
+    assert (tmp_path / "out" / "registry.db").is_file()
+    assert (tmp_path / "out" / "r.json").is_file()
+
+
+def test_registry_ancestors_allow_parent_report_but_not_child(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "deep/sub/registry.db",
+        "--json", "deep/r.json",
+    ) == 0
+    assert (tmp_path / "deep" / "sub" / "registry.db").is_file()
+    assert (tmp_path / "deep" / "r.json").is_file()
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "shallow/registry.db",
+        "--json", "shallow/child/r.json",
+    ) == 2
+    assert not (tmp_path / "shallow").exists()
+    err = capsys.readouterr().err
+    assert "--json" in err
+    assert "shallow/child" in err
+    assert "Traceback" not in err
+
+
+def test_safeai_registry_env_allows_shared_missing_dir(
+    clean_project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setenv("SAFEAI_REGISTRY", str(tmp_path / "shared" / "registry.db"))
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(clean_project, tmp_path, "--json", "shared/r.json") == 0
+    assert (tmp_path / "shared" / "registry.db").is_file()
+    assert (tmp_path / "shared" / "r.json").is_file()
+
+
+def test_git_remote_project_with_registry_allows_manifest_in_safeai(
+    clean_project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    subprocess.run(["git", "init"], cwd=clean_project, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "remote", "add", "origin", "https://github.com/example/repo.git"],
+        cwd=clean_project,
+        check=True,
+        capture_output=True,
+    )
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+    monkeypatch.chdir(clean_project)
+    assert not (clean_project / ".safeai").exists()
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", ".safeai/registry.db",
+        "--manifest", ".safeai/m.json",
+    ) == 0
+    assert (clean_project / ".safeai" / "registry.db").is_file()
+    assert (clean_project / ".safeai" / "m.json").is_file()
+
+
+def test_no_registry_disables_registry_dir_exemption(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--no-registry",
+        "--registry", "out/registry.db",
+        "--json", "out/r.json",
+    ) == 2
+    assert not (tmp_path / "out").exists()
+    err = capsys.readouterr().err
+    assert "--json" in err
+    assert "out" in err
+    assert "Traceback" not in err
+
+
+def test_ci_without_explicit_registry_rejects_default_registry_dir(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+
+    target = fake_home / ".safeai" / "r.json"
+    assert _scan_raw(clean_project, tmp_path, "--json", str(target)) == 2
+    assert not (fake_home / ".safeai").exists()
+    err = capsys.readouterr().err
+    assert "--json" in err
+    assert str(fake_home / ".safeai") in err
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize("via_env", [False, True])
+def test_ci_with_explicit_registry_allows_shared_missing_dir(
+    clean_project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    via_env: bool,
+):
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.chdir(tmp_path)
+    extra = ["--json", "ci-out/r.json"]
+    if via_env:
+        monkeypatch.setenv("SAFEAI_REGISTRY", str(tmp_path / "ci-out" / "registry.db"))
+    else:
+        monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+        extra.extend(["--registry", "ci-out/registry.db"])
+
+    assert _scan_raw(clean_project, tmp_path, *extra) == 0
+    assert (tmp_path / "ci-out" / "registry.db").is_file()
+    assert (tmp_path / "ci-out" / "r.json").is_file()
+
+
+def test_unrelated_missing_dir_still_rejected_with_registry(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SAFEAI_REGISTRY", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "reg-dir/registry.db",
+        "--json", "other-dir/r.json",
+    ) == 2
+    assert not (tmp_path / "reg-dir").exists()
+    assert not (tmp_path / "other-dir").exists()
+    err = capsys.readouterr().err
+    assert "--json" in err
+    assert "other-dir" in err
+    assert "Traceback" not in err
+
+
+def test_registry_flag_takes_precedence_over_env_var(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setenv("SAFEAI_REGISTRY", str(tmp_path / "env-dir" / "registry.db"))
+    monkeypatch.chdir(tmp_path)
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "flag-dir/registry.db",
+        "--json", "env-dir/r.json",
+    ) == 2
+    assert not (tmp_path / "env-dir").exists()
+    assert not (tmp_path / "flag-dir").exists()
+    err = capsys.readouterr().err
+    assert "--json" in err
+    assert "env-dir" in err
+
+    assert _scan_raw(
+        clean_project, tmp_path,
+        "--registry", "flag-dir/registry.db",
+        "--json", "flag-dir/r.json",
+    ) == 0
+    assert (tmp_path / "flag-dir" / "registry.db").is_file()
+    assert (tmp_path / "flag-dir" / "r.json").is_file()
+    assert not (tmp_path / "env-dir").exists()

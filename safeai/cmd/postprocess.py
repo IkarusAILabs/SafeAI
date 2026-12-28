@@ -126,6 +126,36 @@ class ScanPostProcessor:
         ("--pr-comment", "pr_comment_path"),
     )
 
+    @staticmethod
+    def _is_same_or_ancestor(candidate, target):
+        """Return whether ``candidate`` equals ``target`` or is an ancestor of it."""
+        candidate = os.path.normcase(os.path.abspath(candidate))
+        target = os.path.normcase(os.path.abspath(target))
+        try:
+            return os.path.commonpath([candidate, target]) == candidate
+        except ValueError:
+            return False
+
+    def _registry_plan(self):
+        """Return ``(enabled, path, disabled_reason)`` for registry persistence."""
+        from safeai.kya import registry as kya_registry
+
+        in_ci = os.environ.get("CI", "").lower() in {"1", "true", "yes"}
+        # An explicit registry configuration (--registry or SAFEAI_REGISTRY)
+        # overrides CI auto-disable; a bare CI job never writes local state.
+        registry_explicit = bool(
+            self.args.registry or os.environ.get(kya_registry.SAFEAI_REGISTRY_ENV)
+        )
+        if self.args.no_registry:
+            return False, None, "disabled by --no-registry"
+        if in_ci and not registry_explicit:
+            return False, None, (
+                "CI environment detected; use --registry PATH or the SAFEAI_REGISTRY "
+                "environment variable to enable explicitly"
+            )
+        registry_path = self.args.registry or kya_registry.shared_registry_path()
+        return True, registry_path, None
+
     def _will_create_project_safeai_dir(self):
         """Return whether ``_resolve_identity`` will create ``<scan-root>/.safeai/``."""
         from safeai.kya.identity import _git_remote_fingerprint, load_local_config
@@ -140,13 +170,19 @@ class ScanPostProcessor:
     def _validate_output_dirs(self):
         """Ensure parent directories for requested report outputs exist.
 
-        SafeAI creates ``<scan-root>/.safeai/`` during identity resolution when
-        a project has no configured/persisted ID and no Git remote, so that
-        directory is allowed in that case even if absent yet. Returns ``2`` on
-        error, or ``None`` when all paths are usable.
+        Two directories may be created before reports are written:
+          * ``<scan-root>/.safeai/`` during identity resolution when a project
+            has no configured/persisted ID and no Git remote.
+          * The effective registry database's parent directory (and its
+            ancestors) during ``_persist_registry()`` when registry
+            persistence is enabled.
+
+        Returns ``2`` on error, or ``None`` when all paths are usable.
         """
         project_safeai = os.path.normcase(os.path.join(self.directory, ".safeai"))
         will_create_safeai = None
+        registry_parent = None
+        registry_checked = False
         for option, attr in self._OUTPUT_DIR_OPTIONS:
             path = getattr(self.args, attr, None)
             if not path:
@@ -154,11 +190,18 @@ class ScanPostProcessor:
             parent = os.path.dirname(path)
             if not parent or os.path.isdir(parent):
                 continue
-            if (not os.path.exists(parent)
-                    and os.path.normcase(os.path.abspath(parent)) == project_safeai):
-                if will_create_safeai is None:
-                    will_create_safeai = self._will_create_project_safeai_dir()
-                if will_create_safeai:
+            if not os.path.exists(parent):
+                if os.path.normcase(os.path.abspath(parent)) == project_safeai:
+                    if will_create_safeai is None:
+                        will_create_safeai = self._will_create_project_safeai_dir()
+                    if will_create_safeai:
+                        continue
+                if not registry_checked:
+                    registry_checked = True
+                    enabled, registry_path, _reason = self._registry_plan()
+                    if enabled and registry_path:
+                        registry_parent = os.path.dirname(os.path.abspath(registry_path))
+                if registry_parent and self._is_same_or_ancestor(parent, registry_parent):
                     continue
             what = "a file" if os.path.exists(parent) else "not found"
             print(f"safeai scan: {option} {parent}: {what}; create the output directory first",
@@ -790,21 +833,9 @@ class ScanPostProcessor:
         from safeai.kya import registry as kya_registry
 
         self.registry_status = {"state": "skipped", "path": None, "reason": None, "stats": None}
-        in_ci = os.environ.get("CI", "").lower() in {"1", "true", "yes"}
-        # An explicit registry configuration (--registry or SAFEAI_REGISTRY)
-        # overrides CI auto-disable; a bare CI job never writes local state.
-        registry_explicit = bool(
-            self.args.registry or os.environ.get(kya_registry.SAFEAI_REGISTRY_ENV)
-        )
-        registry_disabled = self.args.no_registry or (in_ci and not registry_explicit)
-        if in_ci and not registry_explicit and not self.args.no_registry:
-            self.registry_status["reason"] = (
-                "CI environment detected; use --registry PATH or the SAFEAI_REGISTRY "
-                "environment variable to enable explicitly"
-            )
+        enabled, registry_path, disabled_reason = self._registry_plan()
 
-        if not registry_disabled:
-            registry_path = self.args.registry or kya_registry.shared_registry_path()
+        if enabled:
             self.registry_status["path"] = registry_path
             try:
                 conn, created = kya_registry.init_registry(registry_path)
@@ -829,9 +860,7 @@ class ScanPostProcessor:
                     self.report["registry"] = self.registry_status
                     return 2
         else:
-            self.registry_status["reason"] = (
-                self.registry_status["reason"] or "disabled by --no-registry"
-            )
+            self.registry_status["reason"] = disabled_reason
 
         self.report["registry"] = self.registry_status
         return None
