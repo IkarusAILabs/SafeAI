@@ -17355,10 +17355,10 @@
           "matched": 0
         },
         "attribution": {
-          "attributable_expected": 4,
-          "attributable_matched": 4,
-          "expected": 4,
-          "matched": 4
+          "attributable_expected": 3,
+          "attributable_matched": 3,
+          "expected": 3,
+          "matched": 3
         },
         "canonical": {
           "attribution": {
@@ -17394,18 +17394,18 @@
               "unresolved": 0
             },
             "capability": {
-              "applicable": 4,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 4,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 4,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 4,
+              "true_positives": 3,
               "unresolved": 0
             },
             "capability_grant": {
@@ -17542,18 +17542,18 @@
               "unresolved": 0
             },
             "capabilities": {
-              "applicable": 4,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 4,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 4,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 4,
+              "true_positives": 3,
               "unresolved": 0
             },
             "grants": {
@@ -17589,18 +17589,18 @@
               "unresolved": 0
             },
             "relationships": {
-              "applicable": 4,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 4,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 4,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 4,
+              "true_positives": 3,
               "unresolved": 0
             },
             "statements": {
@@ -17646,8 +17646,8 @@
           }
         },
         "capabilities": {
-          "expected": 4,
-          "matched": 4
+          "expected": 3,
+          "matched": 3
         },
         "changes": {
           "expected": 0,
@@ -20537,7 +20537,7 @@
       "provenance": "migrated_from_legacy"
     }
   ],
-  "digest": "fb62e30a546562aa7f3166b9ee48fe3c877ea94b5f7c536f0648c42982fa8143",
+  "digest": "8ffa0c014ea078cc1e5ac376f9c2f0008da1ba476330da11ab88f3cbde323cbe",
   "lane_a": {
     "eligible": false,
     "gates": [
@@ -20557,7 +20557,7 @@
         "name": "attribution_accuracy",
         "passed": false,
         "threshold": 0.95,
-        "value": 0.5563
+        "value": 0.5532
       },
       {
         "name": "false_escalation_rate",
@@ -20586,11 +20586,11 @@
   "metrics": {
     "attribution": {
       "attributable_accuracy": 1.0,
-      "attributable_expected": 79,
-      "attributable_matched": 79,
-      "end_to_end": 0.5563,
-      "expected": 142,
-      "matched": 79
+      "attributable_expected": 78,
+      "attributable_matched": 78,
+      "end_to_end": 0.5532,
+      "expected": 141,
+      "matched": 78
     },
     "canonical": {
       "attribution_levels": {
@@ -20625,18 +20625,18 @@
           "unresolved": 0
         },
         "capability": {
-          "applicable": 142,
+          "applicable": 141,
           "contradicted": 0,
-          "correct": 79,
-          "coverage": 0.5563,
+          "correct": 78,
+          "coverage": 0.5532,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 79,
+          "resolvable": 78,
           "status": "measured",
-          "true_positives": 79,
+          "true_positives": 78,
           "unresolved": 63
         },
         "capability_grant": {
@@ -20747,18 +20747,18 @@
           "unresolved": 0
         },
         "capabilities": {
-          "applicable": 142,
+          "applicable": 141,
           "contradicted": 0,
-          "correct": 142,
+          "correct": 141,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 79,
+          "resolvable": 78,
           "status": "measured",
-          "true_positives": 142,
+          "true_positives": 141,
           "unresolved": 0
         },
         "grants": {
@@ -20792,18 +20792,18 @@
           "unresolved": 0
         },
         "relationships": {
-          "applicable": 105,
+          "applicable": 104,
           "contradicted": 0,
-          "correct": 100,
-          "coverage": 0.9524,
+          "correct": 99,
+          "coverage": 0.9519,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 100,
+          "resolvable": 99,
           "status": "measured",
-          "true_positives": 100,
+          "true_positives": 99,
           "unresolved": 5
         },
         "statements": {
@@ -20929,12 +20929,12 @@
         },
         {
           "class": "authority_attribution",
-          "coverage": 0.5563,
+          "coverage": 0.5532,
           "coverage_floor": 0.9,
-          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (79/142) resolution coverage 0.5563 below PROPOSED floor 0.9",
-          "precision": 0.5563,
+          "extra": "legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (78/141) resolution coverage 0.5532 below PROPOSED floor 0.9",
+          "precision": 0.5532,
           "precision_target": 0.95,
-          "recall": 0.5563,
+          "recall": 0.5532,
           "recall_target": 0.9,
           "status": "LANE-B"
         },
