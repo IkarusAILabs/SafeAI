@@ -9,11 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **smolagents framework adapter**
+  ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
+  `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
+  `MultiStepAgent`, `@tool` functions, `Tool` subclasses, and model
+  references, and attributes tool-body capabilities plus `CodeAgent`
+  code-execution risk.
+- **Pydantic AI framework adapter (`pydantic_ai`)**
+  ([#485](https://github.com/IkarusAILabs/SafeAI/issues/485)). SafeAI now
+  detects Pydantic AI agents via `pydantic_ai` AST imports, recognises tools
+  registered with `@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`,
+  and `FunctionToolset`, and attributes shell, filesystem, and HTTP calls
+  inside those tools.
+- **Python MCP server adapter (`mcp_server`)**
+  ([#484](https://github.com/IkarusAILabs/SafeAI/issues/484)). SafeAI now
+  detects Python MCP servers using `mcp.server` (`mcp.server.fastmcp`,
+  `mcp.server.lowlevel`) or `fastmcp` via AST imports and attributes shell,
+  filesystem, and HTTP calls inside registered tools to those tools.
 - **`safeai scan --help` descriptions for core scan options**
   ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
   and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,
   `--fail-on`, and `--verbose`, along with a regression test ensuring every
   `scan` argument defines help text.
+- **Severity in SARIF reports**
+  ([#483](https://github.com/IkarusAILabs/SafeAI/issues/483)). Each result has
+  a `level` and each rule a `security-severity`, so GitHub code scanning shows
+  Critical, High, Medium or Low instead of **Warning** for every alert. A rule
+  with findings of several severities gets the highest one. Findings, scores
+  and exit codes do not change.
 
 ### Fixed
 
@@ -34,6 +57,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that did not exist was read as empty, so the scan ran without it and said
   nothing. The scan now stops before it starts, with exit code 2. The default
   files under `.safeai/` remain optional.
+- **`import logging, subprocess` no longer counts as running a shell** when
+  only `logging` is used. Using any module from the same import line kept the
+  line as a high `CAP_shell` finding. An import stays reported when it is the
+  only sign of a call, as in `import logging, subprocess as sp` with
+  `sp.run()`. Findings are only removed, so a gate that compares with a
+  baseline does not fail. With `--strict-suppressions`, delete a suppression
+  whose finding is gone.
 
 ## [2.20.0] - 2026-12-28
 
