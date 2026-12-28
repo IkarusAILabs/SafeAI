@@ -29,6 +29,7 @@ Risk bands reuse the documented HTML gauge bands
 """
 
 from safeai.analysis.evidence_metrics import summary_lines
+from safeai.kya.assurance import unread_source_sentence
 
 SCHEMA_VERSION = 1
 
@@ -412,6 +413,9 @@ def build_coverage(report):
         unparsed = sorted(set(files.get("unparsed") or []))
         if unparsed:
             lines.append(f"IaC files skipped (unparseable): {len(unparsed)}")
+    unread = unread_source_sentence(report.get("analysis_completeness"))
+    if unread:
+        lines.append(f"Unread source code: {unread}")
     boundary = report.get("assurance_boundary") or {}
     inferred = boundary.get("inferred_value_count") or 0
     lines.append(f"Inferred values in this scan: {inferred}")

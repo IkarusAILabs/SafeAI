@@ -33,7 +33,7 @@
 | LangChain | `langchain` | LangChain framework | Python imports |
 | LangGraph | `langgraph` | LangGraph framework | Python imports |
 | LlamaIndex | `llamaindex` | LlamaIndex framework | Python imports |
-| Mastra | `mastra` | Mastra framework | Python imports |
+| Mastra | `mastra` | Mastra framework | Python files only; TypeScript projects are not detected |
 | Microsoft Agent | `microsoft_agent_framework` | Microsoft Agent Framework | Python imports |
 | n8n | `n8n` | n8n workflow | JSON workflow files |
 | OpenAI Agents | `openai_agents` | OpenAI Agents SDK | Python imports |
