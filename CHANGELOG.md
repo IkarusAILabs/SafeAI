@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`safeai scan --csv PATH`** writes findings as a flat CSV report
+  (`rule_id,severity,file,line,message,risk_category,remediation`) for
+  spreadsheet and SIEM-ingest workflows.
 - **`safeai scan --all-findings`** prints one terminal entry per finding,
   as earlier versions did.
 

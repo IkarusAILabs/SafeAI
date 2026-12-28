@@ -832,6 +832,10 @@ class ScanPostProcessor:
             mapped_report["report_schema_version"] = REPORT_SCHEMA_VERSION
             write_json(mapped_report, self.args.json_path)
 
+        if getattr(self.args, "csv_path", None):
+            from safeai.report.csv_report import write_csv
+            write_csv(self.report, self.args.csv_path)
+
         if self.args.html_path:
             from safeai.report.html import write_html
             write_html(
