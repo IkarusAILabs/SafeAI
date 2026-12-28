@@ -25,6 +25,7 @@ from safeai.analyzers.mcp.compatibility import (
     server_own_auth,
 )
 from safeai.analyzers.mcp.secrets import find_hardcoded_secrets, mask_hardcoded_secrets
+from safeai.analyzers.mcp.structure import defines_mcp, text_defines_mcp
 from safeai.analyzers.mcp.validators import validate_mcp_schema
 
 # --- Tool-description poisoning patterns (LLM01) ---------------------------
@@ -210,17 +211,21 @@ class MCPAnalyzer:
         return None
 
     def _looks_like_mcp(self, path, content, data):
-        if _is_ci_workflow(path) and not _is_mcp_config(path, data):
-            # A workflow that only mentions MCP is not an MCP configuration.
-            return False
-        low = content.lower()
-        if "mcp" in low:
+        low = str(path).lower()
+        if low.endswith(_MCP_CONFIG_NAMES):
             return True
-        if isinstance(data, dict):
-            keys = {str(k).lower() for k in data}
-            if "mcp" in keys or ("servers" in keys and "tools" in keys):
-                return True
-        return bool(path.lower().endswith(("mcp.json", "mcp.yaml", "mcp.yml")))
+        if not low.endswith((".json", ".yaml", ".yml")):
+            return "mcp" in content.lower()
+        if _is_ci_workflow(path):
+            # A step's inputs can look like a server entry; only the
+            # top-level keys of a workflow count.
+            return _is_mcp_config(path, data)
+        if "mcp" not in content.lower():
+            keys = {str(k).lower() for k in data} if isinstance(data, dict) else set()
+            return "servers" in keys and "tools" in keys
+        if data is None:
+            return text_defines_mcp(content)
+        return defines_mcp(data)
 
     def _resolve_command(self, command, args, file_cache):
         """Statically resolve a local MCP server command.
@@ -519,9 +524,9 @@ class MCPAnalyzer:
                 # Walk the parsed file, not a serialisation of it: the old
                 # regex over json.dumps could never match a key/value pair
                 # (#391). Only key paths are kept; values never reach evidence.
-                # Only in files that are MCP configurations by structure:
-                # _looks_like_mcp also accepts any JSON/YAML mentioning
-                # "mcp" (a CI workflow with an "mcp-compat" job, say).
+                # Only in files whose name or top-level keys are an MCP
+                # configuration: _looks_like_mcp also accepts a definition
+                # nested inside a file that is mostly about something else.
                 secret_paths = find_hardcoded_secrets(data) if _is_mcp_config(path, data) else []
                 if secret_paths:
                     shown = ", ".join(secret_paths[:5])
