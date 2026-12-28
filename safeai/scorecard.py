@@ -101,6 +101,7 @@ _CATEGORY_MAP = [
     ("CAP_docker", "Tool and capability risk"),
     ("CAP_kubernetes", "Tool and capability risk"),
     ("CAP_gcp", "Tool and capability risk"),
+    ("CAP_other", "Tool and capability risk"),
     ("CAP_redis", "Tool and capability risk"),
     ("CAP_s3", "Tool and capability risk"),
     ("CAP_slack", "Tool and capability risk"),
