@@ -162,6 +162,22 @@ def unread_source_sentence(completeness):
     )
 
 
+def unrecognised_tools_sentence(completeness):
+    """One sentence on execution no recognised tool accounts for, or ``""``."""
+    record = (completeness or {}).get("unrecognised_tools") or {}
+    calls = record.get("calls") or 0
+    if not calls:
+        return ""
+    files = record.get("files") or 0
+    more = ", \u2026" if calls > len(record.get("examples") or []) else ""
+    return (
+        f"no agent tool was recognised, but {calls} {_plural(calls, 'call')} in "
+        f"{files} {_plural(files, 'file')} can run commands or code "
+        f"({', '.join(record.get('examples') or [])}{more}); if this project defines "
+        "its own tools, they are missing from the tool list"
+    )
+
+
 def analysis_gap(completeness):
     """What a score or status must be qualified with, or ``""`` for no gap."""
     if not completeness:
@@ -172,10 +188,14 @@ def analysis_gap(completeness):
     unread = unread_source_sentence(completeness)
     if unread:
         parts.append(unread)
+    unrecognised = unrecognised_tools_sentence(completeness)
+    if unrecognised:
+        parts.append(unrecognised)
     return "; ".join(parts)
 
 
-def build_analysis_completeness(report, unread_source=None, python_files_read=0):
+def build_analysis_completeness(report, unread_source=None, python_files_read=0,
+                                unrecognised_tools=None):
     """Say whether every collected file was read and analysed.
 
     ``complete`` means no stage failed on any file and unread source code
@@ -193,6 +213,10 @@ def build_analysis_completeness(report, unread_source=None, python_files_read=0)
     come from the scan. They are recorded under ``unread_source`` whatever
     the status, so a smaller gap is stated too. A caller that passes no
     ``unread_source`` did not measure it, and the field is left out.
+
+    ``unrecognised_tools`` (see :mod:`safeai.engine.unrecognised_tools`) is
+    recorded when the scan passes one. It never changes the status: the
+    files were read, and the calls may belong to no agent.
 
     Infrastructure-as-code files (Terraform, Kubernetes RBAC,
     CloudFormation, Serverless, Helm) are read by the IaC collectors, not
@@ -255,6 +279,8 @@ def build_analysis_completeness(report, unread_source=None, python_files_read=0)
     }
     if unread_record is not None:
         completeness["unread_source"] = unread_record
+    if unrecognised_tools:
+        completeness["unrecognised_tools"] = unrecognised_tools
     return completeness
 
 
@@ -269,6 +295,9 @@ def _completeness_notes(report):
     unread = unread_source_sentence(completeness)
     if unread:
         notes.append(unread)
+    unrecognised = unrecognised_tools_sentence(completeness)
+    if unrecognised:
+        notes.append(unrecognised)
     by_stage = {}
     for failure in completeness["failures"]:
         by_stage.setdefault(failure["stage"], []).append(failure)
