@@ -36,3 +36,15 @@ def test_module_short_version_command():
     )
     assert result.returncode == 0
     assert result.stdout.strip() == safeai.__version__
+
+
+def test_help_lists_version_option():
+    result = subprocess.run(
+        [sys.executable, "-m", "safeai", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "-V, --version" in result.stdout
+    assert "Show SafeAI version and exit" in result.stdout

@@ -1,0 +1,78 @@
+{
+  "case": "adversarial/shared_tool_multi_agent",
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "crew.py defines three CrewAI agents (Reviewer, Approver, Auditor) sharing one Tool implementation save_audit_log that opens a file in append mode ('a'). Its filesystem write access is attributed once to tool:save-audit-log. The scanner cannot yet tell the three CrewAI agents apart (all collapse to crewai:Agent), so the agent_uses_tool link is recorded with resolvable: false to document that limit."
+  },
+  "notes": "Three CrewAI agents share a single write tool implementation; the capability is attributed once to tool:save-audit-log without duplicating tool entries. The scanner cannot yet distinguish the three agents, so agent_uses_tool is marked resolvable: false.",
+  "agents": [
+    {
+      "framework": "crewai",
+      "name": "Agent"
+    }
+  ],
+  "tools": [
+    {
+      "tool_key": "tool:save-audit-log",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "write"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "CAP_file_write",
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [],
+  "evidence_refs": [
+    "crew.py"
+  ],
+  "uncertainty": [],
+  "canonical": {
+    "agents": [
+      {
+        "id": "crewai:Agent",
+        "framework": "crewai",
+        "name": "Agent"
+      }
+    ],
+    "tools": [
+      {
+        "id": "save_audit_log",
+        "name": "save_audit_log",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "save_audit_log",
+        "capability": "filesystem_access",
+        "access_mode": "write",
+        "attribution": "attributed"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "agent_uses_tool",
+        "agent": "crewai:Agent",
+        "tool": "save_audit_log",
+        "resolvable": false
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "save_audit_log",
+        "capability": "filesystem_access",
+        "access_mode": "write",
+        "resolvable": true
+      }
+    ],
+    "unknown_expectations": []
+  }
+}

@@ -135,16 +135,64 @@ def _iac_files(report):
     return read, unparsed
 
 
-def build_analysis_completeness(report):
+def _unread_source_is_material(unread):
+    """True when unread source files outnumber the Python files read.
+
+    A few JavaScript files beside a Python agent do not make its analysis
+    incomplete; a TypeScript project with two Python scripts is one SafeAI
+    has not analysed.
+    """
+    return unread["files"] > unread["python_files_read"]
+
+
+def unread_source_sentence(completeness):
+    """One sentence on source code left unread, or ``""`` when there is none."""
+    unread = (completeness or {}).get("unread_source") or {}
+    count = unread.get("files") or 0
+    if not count:
+        return ""
+    types = sorted((unread.get("by_type") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+    listed = ", ".join(f"{extension} {n}" for extension, n in types[:4])
+    more = ", \u2026" if len(types) > 4 else ""
+    read = unread.get("python_files_read") or 0
+    return (
+        f"{count} source {_plural(count, 'file')} not analysed: SafeAI does not read "
+        f"{'this file type' if len(types) == 1 else 'these file types'} ({listed}{more}); "
+        f"{read} Python {_plural(read, 'file')} read"
+    )
+
+
+def analysis_gap(completeness):
+    """What a score or status must be qualified with, or ``""`` for no gap."""
+    if not completeness:
+        return ""
+    parts = []
+    if completeness.get("status") != COMPLETE:
+        parts.append(f"analysis is {completeness.get('status')}")
+    unread = unread_source_sentence(completeness)
+    if unread:
+        parts.append(unread)
+    return "; ".join(parts)
+
+
+def build_analysis_completeness(report, unread_source=None, python_files_read=0):
     """Say whether every collected file was read and analysed.
 
-    ``complete`` means no stage failed on any file. It does not mean the
+    ``complete`` means no stage failed on any file and unread source code
+    does not outnumber the Python files read. It does not mean the
     analysis found everything: files of unsupported types are skipped by
     design (``skipped_files``), and static analysis has the limits the
     assurance boundary lists. ``incomplete`` means a file could not be
-    read, a parser, component extractor or analyser plugin raised, or a
-    configuration file could not be parsed. ``nothing_analysed`` means no
-    file was read at all, so an absence of findings says nothing.
+    read, a parser, component extractor or analyser plugin raised, a
+    configuration file could not be parsed, or more source files were left
+    unread, in languages SafeAI cannot analyse, than Python files were
+    read. ``nothing_analysed`` means no file was read at all, so an
+    absence of findings says nothing.
+
+    ``unread_source`` (``extension -> count``) and ``python_files_read``
+    come from the scan. They are recorded under ``unread_source`` whatever
+    the status, so a smaller gap is stated too. A caller that passes no
+    ``unread_source`` did not measure it, and the field is left out.
 
     Infrastructure-as-code files (Terraform, Kubernetes RBAC,
     CloudFormation, Serverless, Helm) are read by the IaC collectors, not
@@ -183,13 +231,20 @@ def build_analysis_completeness(report):
 
     collected = int(report.get("files_scanned") or 0) + len(iac_read) + len(iac_unparsed)
     files_read = max(collected - len(unread) - len(iac_unparsed), 0)
+    unread_record = None
+    if unread_source is not None:
+        unread_record = {
+            "files": sum(unread_source.values()),
+            "by_type": dict(sorted(unread_source.items())),
+            "python_files_read": python_files_read,
+        }
     if files_read == 0:
         status = NOTHING_ANALYSED
-    elif failures:
+    elif failures or (unread_record and _unread_source_is_material(unread_record)):
         status = INCOMPLETE
     else:
         status = COMPLETE
-    return {
+    completeness = {
         "status": status,
         "files_collected": collected,
         "files_read": files_read,
@@ -198,6 +253,9 @@ def build_analysis_completeness(report):
             for path, stage, component in sorted(failures)
         ],
     }
+    if unread_record is not None:
+        completeness["unread_source"] = unread_record
+    return completeness
 
 
 def _completeness_notes(report):
@@ -208,6 +266,9 @@ def _completeness_notes(report):
             "no file was read, so nothing was analysed; an absence of findings "
             "says nothing about this project"
         )
+    unread = unread_source_sentence(completeness)
+    if unread:
+        notes.append(unread)
     by_stage = {}
     for failure in completeness["failures"]:
         by_stage.setdefault(failure["stage"], []).append(failure)
@@ -363,9 +424,9 @@ def build_assurance_boundary(report):
     inferred_count, inferred_tools = _inferred_capabilities(report)
 
     coverage_notes = []
+    coverage_notes.extend(_completeness_notes(report))
     coverage_notes.extend(_skipped_notes(report))
     coverage_notes.extend(_parse_failure_notes(report))
-    coverage_notes.extend(_completeness_notes(report))
     coverage_notes.extend(_inference_notes(report, inferred_count, inferred_tools))
     coverage_notes.extend(_attribution_notes(report))
     coverage_notes.extend(_mcp_assurance_notes(report))

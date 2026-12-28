@@ -166,7 +166,7 @@ usage: safeai scan [-h] [--sarif SARIF] [--json JSON_PATH]
 | `--registry` | string | shared | Override registry database path (default: `SAFEAI_REGISTRY` env var or `~/.safeai/registry.db`) |
 | `--no-registry` | flag | off | Do not persist scan state to local registry |
 | `--strict-registry` | flag | off | Fail scan on registry persistence errors |
-| `--strict-analysis` | flag | off | Exit 2 when the analysis is incomplete (unreadable file, failed parser, extractor or analyser plugin, or no file read). See `analysis_completeness` in the JSON report |
+| `--strict-analysis` | flag | off | Exit 2 when the analysis is incomplete (unreadable file, failed parser, extractor or analyser plugin, no file read, or more unread source files than Python files read). See [Source code SafeAI cannot read](#source-code-safeai-cannot-read) and `analysis_completeness` in the JSON report |
 | `--pr-comment` | string | — | Write a reviewer-facing Markdown summary of capability escalations to this path. SafeAI never posts it anywhere. |
 | `--pr-comment-stdout` | flag | off | Print the PR comment Markdown to stdout, in addition to or instead of writing it to a file |
 | `--fail-on-escalation` | choice | — | Fail the scan when a capability escalation at or above `critical`, `high`, or `medium` is detected. Requires `--baseline`; this is a separate axis from `--fail-on`/`--fail-on-new`, which gate on findings rather than capability escalations. |
@@ -544,6 +544,36 @@ as an instrument-accuracy statement, not a pass/fail judgment — it tells you
 how much to trust the rest of the report, not whether the scanned project
 is safe. See `KYA_MANIFEST.md` and `LIMITATIONS.md`.
 
+### Source code SafeAI cannot read
+
+SafeAI analyses Python source. Source files in other languages are counted,
+not read, and the count is shown with the score in the terminal, HTML and
+scorecard, in the PR comment, in `coverage_notes`, and in the JSON report,
+manifest and SARIF under `analysis_completeness.unread_source`:
+
+```json
+"unread_source": {"files": 3, "by_type": {".ts": 3}, "python_files_read": 0}
+```
+
+**The rule:** the analysis is `incomplete`, and `--strict-analysis` exits 2,
+when unread source files outnumber the Python files read. A few JavaScript
+files beside a Python agent are reported but do not fail the gate. Without
+`--strict-analysis` the exit code does not change.
+
+- **Counted:** JavaScript, TypeScript, Vue, Svelte, Go, Rust, Java, Kotlin,
+  Scala, Clojure, C#, F#, Visual Basic, Ruby, PHP, Swift, Dart, Elixir, Lua,
+  Perl, R, Julia, C and C++, and Python in `.ipynb`, `.pyw` and `.pyx` files.
+- **Not counted:** documents, images, styles, markup, lock files, SQL and shell
+  scripts; type declarations (`.d.ts`) and minified files (`.min.js`);
+  settings of JavaScript tools (`eslint.config.js`, `vite.config.ts`); and code
+  below `vendor`, `vendored`, `third_party` or `bower_components`. Folders the
+  scan never enters, such as `node_modules`, `dist` and `build`, are not
+  counted either.
+
+The rule counts files, so it can miss one TypeScript agent among many Python
+files: read the count, not only the exit code. If a scan is refused because of
+code that is not part of the agent, scan the agent's own folder.
+
 ---
 
 ## Suppressions & Exceptions
@@ -659,7 +689,7 @@ A: No. SafeAI detects static patterns that may lead to prompt injection. Runtime
 A: The current Early Preview focuses on Python projects. Framework detection uses Python imports and dependency manifests.
 
 **Q: Does SafeAI support JavaScript/TypeScript projects?**  
-A: Limited support via `package.json` dependency detection and JSON/YAML configuration scanning.
+A: No JavaScript or TypeScript source is read. SafeAI reads only the `package.json` dependencies and JSON/YAML configuration of such a project, says how many source files it left unread, and reports the analysis as `incomplete` when they outnumber the Python files read. See [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
 
 **Q: How are trust scores calculated?**  
 A: Each finding contributes weighted penalty points to one of 7 categories. Scores start at 100 and decrease as penalties accumulate. The formula is: `category_score = clamp(100 - sum(weighted_contributions), 0, 100)`. The overall score is the average of all category scores.

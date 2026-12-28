@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from html import escape
 
 from safeai.analysis.evidence_metrics import summary_lines
+from safeai.kya.assurance import analysis_gap
 from safeai.report import html_kit
 from safeai.report.grouping import group_findings
 from safeai.report.security_brief import (
@@ -667,6 +668,7 @@ def _joined(item, key):
 
 def write_html(report, path, include_architecture=True, include_mermaid=False):
     trust = report.get("trust_score", {})
+    gap = analysis_gap(report.get("analysis_completeness"))
     categories = trust.get("categories", {})
     counts = report.get("counts", {})
     frameworks = report.get("detected_frameworks", [])
@@ -717,7 +719,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
 
     body = f"""
     <section class='hero'>
-      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), accent='#0f766e')}
+      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), gap and f'Covers only what was analysed: {gap}', accent='#0f766e')}
       {html_kit.kpi("Files Scanned", report.get('files_scanned', 0), accent='#2563eb')}
       {html_kit.kpi("Findings", len(findings), accent='#dc2626')}
       {html_kit.kpi("Frameworks", escape(', '.join(frameworks) if frameworks else 'None'), f"{len(report.get('mcp_assets', []))} MCP assets", accent='#7c3aed')}

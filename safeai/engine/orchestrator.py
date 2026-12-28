@@ -33,6 +33,7 @@ from safeai.analysis.project_graph import build_project_graph
 from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
+from safeai.engine.unread_source import unread_source_type
 from safeai.frameworks import discover_parsers
 from safeai.kya.assurance import build_analysis_completeness, build_assurance_boundary
 from safeai.rules.loader import load_rules
@@ -117,13 +118,17 @@ def _is_canonical_manifest_path(path, root):
     return rel.replace("\\", "/") in _EXCLUDED_FILES
 
 
-def collect_files(root, skipped=None, excluded_paths=None):
+def collect_files(root, skipped=None, excluded_paths=None, unread_source=None):
     """Collect scannable files, pruning excluded directories and oversized files.
 
     ``skipped`` is an optional dict that accumulates ``reason -> count`` for
     files the walk declined to read. It feeds the assurance boundary, which
     has to state honestly what the scan did not look at. Passing nothing
     keeps the historical single-return behaviour.
+
+    ``unread_source`` is an optional dict that accumulates ``extension ->
+    count`` for the skipped files that are source code SafeAI cannot
+    analyse (see :mod:`safeai.engine.unread_source`).
     """
     files = []
     counters = skipped if skipped is not None else {}
@@ -160,6 +165,9 @@ def collect_files(root, skipped=None, excluded_paths=None):
             ):
                 extension = os.path.splitext(f)[1].lower() or "(no extension)"
                 note(f"unsupported file type {extension}")
+                source_type = unread_source_type(os.path.relpath(full, root))
+                if unread_source is not None and source_type:
+                    unread_source[source_type] = unread_source.get(source_type, 0) + 1
                 continue
             try:
                 if os.path.getsize(full) > MAX_FILE_BYTES:
@@ -268,6 +276,7 @@ class ScanOrchestrator:
         self.mcp_ide_scopes = mcp_ide_scopes
 
         self.skipped_files = {}
+        self.unread_source = {}
         self.files = []
         self.rules = []
         self.dependencies = set()
@@ -302,7 +311,8 @@ class ScanOrchestrator:
     def prepare(self):
         """Stage 1: resolve the root, collect files, load rules/deps/parsers."""
         self.files = collect_files(
-            self.directory, skipped=self.skipped_files, excluded_paths=self.excluded_paths
+            self.directory, skipped=self.skipped_files, excluded_paths=self.excluded_paths,
+            unread_source=self.unread_source,
         )
         logger.info("Collected %d scannable files in %s", len(self.files), self.directory)
         self.rules, _ = load_rules(self.rules_dir, scan_root=self.directory)
@@ -749,7 +759,11 @@ class ScanOrchestrator:
         self._relativize_report()
         # Assurance boundary (v1.4): what this scan did and did not verify.
         # Derived from the run itself, never a fixed disclaimer string.
-        self.report["analysis_completeness"] = build_analysis_completeness(self.report)
+        self.report["analysis_completeness"] = build_analysis_completeness(
+            self.report,
+            unread_source=self.unread_source,
+            python_files_read=sum(1 for path in self.file_cache if path.lower().endswith(".py")),
+        )
         self.report["assurance_boundary"] = build_assurance_boundary(self.report)
         if self.baseline_report is not None:
             from safeai.analysis.capability_diff import compute_capability_diff

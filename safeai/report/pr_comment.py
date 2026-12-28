@@ -24,7 +24,7 @@ import re
 import sys
 
 from safeai.analysis.tool_identity import display_name
-from safeai.kya.assurance import BOUNDARY_SENTENCE
+from safeai.kya.assurance import BOUNDARY_SENTENCE, analysis_gap
 from safeai.severity import ESCALATION_SEVERITIES
 
 #: Mentions that would notify a user or team if left raw in a PR comment.
@@ -443,7 +443,10 @@ def _footer(report):
             f" {inferred} access mode{'' if inferred == 1 else 's'} in this scan "
             "were inferred rather than declared."
         )
-    return f"_{sentence}_"
+    # On the same line, so the comment's line cap still holds.
+    gap = analysis_gap(report.get("analysis_completeness"))
+    prefix = f"**Not everything was analysed:** {sanitize_pr_text(gap)}. " if gap else ""
+    return f"{prefix}_{sentence}_"
 
 
 def _truncate(lines, total_blocks, shown_blocks):
