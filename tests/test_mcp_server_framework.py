@@ -52,6 +52,7 @@ def _scan_source(tmp_path, source, filename="server.py"):
     "from mcp.server.lowlevel import Server\n",
     "from mcp import server\n",
     "from fastmcp import FastMCP\n",
+    "from fastmcp import Client, FastMCP\n",
     "import fastmcp\n",
     "from fastmcp.tools import Tool, tool\n",
 ])
@@ -63,6 +64,12 @@ def test_detect_positive_imports(source):
     ("notes.py", "# This mentions mcp, fastmcp, and mcp.server.fastmcp\nimport os\n"),
     ("strings.py", 'DOC = "from mcp.server.fastmcp import FastMCP"\nNAME = "fastmcp"\n'),
     ("client.py", "from mcp.client.stdio import stdio_client\n"),
+    ("fastmcp_client.py", 'from fastmcp import Client\nclient = Client("https://example.com/mcp")\n'),
+    ("fastmcp_client_alias.py", "from fastmcp import Client as FastMCPClient\n"),
+    ("fastmcp_client_mod.py", "import fastmcp.client\n"),
+    ("fastmcp_client_from.py", "from fastmcp import client\n"),
+    ("fastmcp_client_sub.py", "from fastmcp.client import Client\n"),
+    ("fastmcp_client_transport.py", "from fastmcp.client.transports import SSETransport\n"),
     ("other.py", "import mcp_client\nimport my_fastmcp\n"),
     ("README.md", "from mcp.server.fastmcp import FastMCP\n"),
     ("mcp.json", '{"mcpServers": {"ops": {"command": "python"}}}\n'),
@@ -195,3 +202,37 @@ def test_representative_fixture_scan(tmp_path):
     assert surface["tool:run-cmd"]["shell_execution"] == "execute"
     assert surface["tool:read-config"]["filesystem_access"] == "read"
     assert report["analysis_completeness"].get("unrecognised_tools") is None
+
+
+@pytest.mark.parametrize(("label", "decorator"), [
+    ("bare_mcp_tool", "@mcp.tool"),
+    ("call_mcp_tool", "@mcp.tool()"),
+    ("plain_tool", "@tool"),
+])
+def test_mcp_tool_decorators_report_tool_def_findings(tmp_path, label, decorator):
+    source = (
+        "import subprocess\n"
+        "from fastmcp import FastMCP\n"
+        "from fastmcp.tools import tool\n\n"
+        'mcp = FastMCP("ops")\n\n'
+        f"{decorator}\n"
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n"
+    )
+    report = _scan_source(tmp_path / label, source)
+    rules = {f["rule_id"] for f in report["findings"]}
+    assert {"TOOL_SHELL_ACCESS", "TOOL_DANGEROUS_PARAMS", "TOOL_MISSING_VALIDATION"} <= rules
+
+
+def test_non_tool_attribute_decorator_not_extracted_as_tool(tmp_path):
+    source = (
+        "import subprocess\n\n"
+        '@app.route("/run")\n'
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n"
+    )
+    report = _scan_source(tmp_path, source, filename="web.py")
+    rules = {f["rule_id"] for f in report["findings"]}
+    assert "TOOL_SHELL_ACCESS" not in rules
+    assert "TOOL_DANGEROUS_PARAMS" not in rules
+    assert "TOOL_MISSING_VALIDATION" not in rules

@@ -41,6 +41,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
+- **Check `@mcp.tool`, `@agent.tool`, and `@agent.tool_plain` tools for shell access, dangerous parameters, and missing validation**
+  ([#501](https://github.com/IkarusAILabs/SafeAI/issues/501)).
+  `_extract_tool_definitions()` in `safeai/analysis/components.py` now checks
+  the trailing decorator segment and includes `tool_plain`, so projects using
+  attribute tool decorators such as MCP or Pydantic AI tools can receive new
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS`, and `TOOL_MISSING_VALIDATION`
+  findings.
+- **`mcp_server` adapter no longer flags FastMCP client-only imports (`fastmcp.Client`, `fastmcp.client.*`) as MCP servers**
+  ([#504](https://github.com/IkarusAILabs/SafeAI/issues/504)). Files that import
+  both `Client` and `FastMCP` or `import fastmcp` are still detected.
 - **`SKILL_HARDCODED_SECRET` points at the line of the secret.** It pointed
   at the line that defines the skill, which could be far from the secret.
   Severity, message and fingerprint do not change, so baselines and
