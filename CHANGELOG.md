@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`MCP_TRANSPORT_INSECURE` no longer fires on `wss`-only transports.**
+  The rule treated only `https` as encrypted, although its own
+  remediation recommends HTTPS/WSS. Lists that mix `wss` with a plaintext
+  transport, such as `["ws", "wss"]`, are still flagged.
 - **GitHub Actions workflows no longer break analysis or read as MCP
   configuration.** YAML 1.1 reads a workflow's `on:` key as `True`, which
   crashed the model-configuration extractor: every repository with a
