@@ -15,6 +15,7 @@ from safeai.analysis.semantic import (
     resolve_symbol,
     resolve_symbol_origin,
 )
+from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
 
 
@@ -59,6 +60,7 @@ class LangChainParser:
         relationships = []
         capabilities = []
 
+        tool_calls = ToolCalls(doc, content, scan_ctx)
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -70,7 +72,7 @@ class LangChainParser:
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 capabilities.append(make_capability("planner_chain", "Planner", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
                 planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
-            if "tool" in lname:
+            if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
             if "prompt" in lname:
                 prompts.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
@@ -96,7 +98,7 @@ class LangChainParser:
                     "evidence": workflow.get("name"),
                 })
 
-        if not tools:
+        if not tools and not tool_calls.parsed:
             tools = [{"name": t, "evidence": t} for t in re.findall(r"\bTool\(|\btool\(", content)]
         if not prompts:
             prompts = [{"name": p, "evidence": p} for p in re.findall(r"PromptTemplate|ChatPromptTemplate", content)]

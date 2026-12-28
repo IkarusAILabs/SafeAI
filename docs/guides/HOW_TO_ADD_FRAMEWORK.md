@@ -86,6 +86,7 @@ def parse(self, path, content, scan_ctx=None):
     workflows = []
     capabilities = []
 
+    tool_calls = ToolCalls(doc, content, scan_ctx)
     for call in doc.calls:
         resolved = resolve_symbol(doc, call["name"])
         origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -94,7 +95,7 @@ def parse(self, path, content, scan_ctx=None):
         if lname.endswith("agent"):
             agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {})})
 
-        if "tool" in lname:
+        if tool_calls.is_tool(call):  # safeai.analysis.tool_calls; the letters "tool" also match itertools
             tools.append({"name": call["name"], "line": call.get("line")})
 
         if "run" in lname or "execute" in lname:

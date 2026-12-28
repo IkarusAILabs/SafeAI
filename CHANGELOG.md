@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`safeai scan --all-findings`** prints one terminal entry per finding,
   as earlier versions did.
+- **A warning when a project can run commands but no tool was recognised.**
+  An agent whose shell tool is written as its own class was reported with an
+  empty tool list and nothing to say that tools could be missing. The
+  terminal, HTML, scorecard, PR comment and coverage notes now say so and
+  name up to three locations, also in the new optional field
+  `analysis_completeness.unrecognised_tools` (JSON, manifest, SARIF).
+  Findings, scores, status, exit codes and `--strict-analysis` do not change.
 
 ### Changed
 
@@ -44,6 +51,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a gate that compares with a baseline does not fail. The risk score can
   rise. With `--strict-suppressions`, delete a suppression whose finding is
   gone.
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
+- **JSON and YAML files are no longer read as MCP configuration because
+  they mention "mcp".** Lockfiles, translations, compiler paths and test
+  recordings each got `MCP_AUTH_MISSING`, `MCP_PERMISSIONS_MISSING` and
+  `MCP_SCHEMA_REQUIRED`. A file now counts when it defines servers or
+  tools, at any depth and whatever its name, or is named like
+  `mcp.json`. `docs/reference/MCP_SECURITY.md` lists the shapes. Files of
+  other types, and CI workflows, are treated as before. On LibreChat,
+  findings went from 3,319 to 791, and on OpenHands from 450 to 394. No
+  finding was added except the count of MCP files. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** removed findings do not fail a gate that compares with
+  an earlier baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry. A format
+  SafeAI does not recognise
+  is no longer picked up by a mention alone: name the file `*mcp.json` or
+  `*mcp.yaml` to have it checked.
 - **A missing `--rules` folder is now an error (exit 2)** instead of
   silently falling back to built-in rules, so CI cannot pass with custom
   rules never loaded. The one-line error names the invalid path.
