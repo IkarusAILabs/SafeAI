@@ -235,8 +235,8 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
   grants, `.mcp.json`, slash commands, subagent definitions, and lifecycle hooks
 - **Google ADK** — detects ADK agent, workflow, tool, and model patterns
 - **Mastra** — reads `.py` files only. Mastra is a TypeScript framework and
-  SafeAI does not read TypeScript, so a Mastra project written in TypeScript is
-  not detected
+  SafeAI's rules do not read TypeScript, so a Mastra project written in
+  TypeScript is not detected as Mastra. Its tools are listed for review only
 - **Haystack** — detects Haystack pipelines, agents, tools, and retrievers
 - **LlamaIndex** — detects agents, tools, indexes, and model references
 - **Dify** — detects Dify workflow and agent configuration files

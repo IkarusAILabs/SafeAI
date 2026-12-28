@@ -484,6 +484,27 @@ def _tool_surface_section(report):
     </table>"""
 
 
+def _script_tools_section(report):
+    """List the agent tools found in JavaScript and TypeScript source."""
+    tools = (report.get("script_tools") or {}).get("tools")
+    if not tools:
+        return ""
+    rows = []
+    for tool in tools:
+        name = tool.get("name")
+        shown = f"<code>{escape(name)}</code>" if name else "<span class='muted'>name not found</span>"
+        if not name and tool.get("name_expression"):
+            shown += f" <code>{escape(tool['name_expression'])}</code>"
+        rows.append(f"<tr><td>{shown}</td><td>{escape(tool['file'])}:{tool['line']}</td></tr>")
+    return f"""
+    <h2>JavaScript and TypeScript Tools</h2>
+    <p class='muted'>For review only. SafeAI found where these tools are defined; what they can do was not determined. They are not in the score, the findings or any gate.</p>
+    <table>
+      <thead><tr><th>Tool</th><th>Defined at</th></tr></thead>
+      <tbody>{''.join(rows)}</tbody>
+    </table>"""
+
+
 def _assurance_section(report):
     """Render the assurance boundary: what this scan did and did not verify."""
     boundary = report.get("assurance_boundary")
@@ -820,6 +841,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
     {_kya_section(report)}
 
     {_tool_surface_section(report)}
+    {_script_tools_section(report)}
     """
 
     html = html_kit.page(
