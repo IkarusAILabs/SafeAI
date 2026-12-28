@@ -2,8 +2,9 @@
 
 SafeAI's rules read Python. An agent written in TypeScript used to get a
 report without any tool. This module lists where such an agent defines its
-tools: name, file and line. It does not say what a tool can do, creates no
-finding, and changes no score, gate, status or exit code. The files stay
+tools: name, file and line, and the shell, file, network and code-running calls
+their code can be followed to (:mod:`safeai.engine.script_reach`). It creates
+no finding, and changes no score, gate, status or exit code. The files stay
 counted as unread source (:mod:`safeai.engine.unread_source`), because the
 rules still do not read them.
 
@@ -33,7 +34,16 @@ import os
 import posixpath
 import re
 
-from safeai.analysis.script_tokens import NAME, STRING, TEMPLATE, TokenStream
+from safeai.analysis.script_tokens import (
+    MAX_HEADER,
+    NAME,
+    STRING,
+    TEMPLATE,
+    TokenStream,
+    argument_starts,
+    skip_type_arguments,
+)
+from safeai.engine.script_reach import ReachFinder, tool_ranges
 
 SCRIPT_EXTENSIONS = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 MAX_SCRIPT_BYTES = 2 * 1024 * 1024
@@ -57,8 +67,6 @@ _TEST_CODE = re.compile(
     r"(^|/)(tests?|__tests__|e2e|integration-tests|__mocks__|mocks?|__fixtures__|fixtures?|test-utils)/"
     r"|\.(test|vitest|spec|test-d|stories)\.[a-z]+$", re.IGNORECASE)
 
-#: Longest type argument list or class header followed, in tokens.
-_MAX_HEADER = 2000
 #: Files and names visited to resolve one constant.
 _MAX_LOOKUPS = 60
 
@@ -130,40 +138,6 @@ def _runs(tokens, record):
     return any(_is_function(tokens, record.values[key]) for key in _RUN_KEYS & set(record.values))
 
 
-def _arguments(tokens, start):
-    """Start of every argument of the call that opens at ``start``."""
-    end = tokens.close.get(start)
-    if end is None or end == start + 1:
-        return []
-    starts, index = [start + 1], start + 1
-    while index < end:
-        if tokens.value(index) == ",":
-            starts.append(index + 1)
-            index += 1
-        else:
-            index = tokens.after(index)
-    return [index for index in starts if index < end]
-
-
-def _skip_type_arguments(tokens, index):
-    """Position after ``<...>``, or ``index`` when there is none."""
-    if tokens.value(index) != "<":
-        return index
-    depth, position = 0, index
-    while position < min(len(tokens), index + _MAX_HEADER) and tokens.spend():
-        value = tokens.value(position)
-        if value == "<":
-            depth += 1
-        elif value == ">":
-            depth -= 1
-            if depth == 0:
-                return position + 1
-        elif value == ";":
-            break
-        position = tokens.after(position)
-    return index
-
-
 class _File:
     """What one source file says about names: constants, imports, re-exports."""
 
@@ -205,7 +179,7 @@ class _File:
 
     def _members(self, tokens, name, opening, separator):
         """``enum Names { Shell = "shell" }`` and ``const Names = { Shell: "shell" }``."""
-        for start in _arguments(tokens, opening):
+        for start in argument_starts(tokens, opening):
             text = _literal(tokens, start + 2)
             if text is not None and tokens.value(start + 1) == separator:
                 self.constants[f"{name}.{tokens.value(start)}"] = text
@@ -216,7 +190,7 @@ class _File:
         if tokens.values[end + 1:end + 4] != ["=", "require", "("] or (
                 tokens.kind(end + 4) != STRING):
             return
-        for start in _arguments(tokens, opening):
+        for start in argument_starts(tokens, opening):
             renamed = tokens.value(start + 1) == ":"
             local = tokens.value(start + 2 if renamed else start)
             self.imports[local] = (tokens.value(end + 4)[1:-1], tokens.value(start))
@@ -240,7 +214,7 @@ class _File:
             source = tokens.value(end + 2)[1:-1]
         elif tokens.value(index) == "import":
             return
-        for start in _arguments(tokens, position):
+        for start in argument_starts(tokens, position):
             if tokens.value(start) == "type" and tokens.kind(start + 1) == NAME:
                 start += 1
             original = tokens.value(start)
@@ -291,11 +265,12 @@ class _Finder:
                 self._call(index)
         return [self.found[line] for line in sorted(self.found)]
 
-    def _add(self, index, form, name):
+    def _add(self, index, form, name, bodies=()):
         name, origin = name
         self.found.setdefault((self.tokens.lines[index], index), {
             "name": name, "name_from": origin,
-            "line": self.tokens.lines[index], "form": form})
+            "line": self.tokens.lines[index], "form": form,
+            "ranges": tool_ranges(self.tokens, bodies)})
 
     def _name(self, index):
         """``(name, where it came from)``; a constant is resolved later."""
@@ -336,12 +311,12 @@ class _Finder:
         value, previous = tokens.value(index), tokens.value(index - 1)
         if previous == "function":
             return
-        opening = _skip_type_arguments(tokens, index + 1)
+        opening = skip_type_arguments(tokens, index + 1)
         if tokens.value(opening) != "(" or opening not in tokens.close:
             return
         if tokens.value(tokens.close[opening] + 1) == "{":
             return  # a method called ``tool``
-        arguments = _arguments(tokens, opening)
+        arguments = argument_starts(tokens, opening)
         if not arguments:
             return
         start = index
@@ -369,7 +344,7 @@ class _Finder:
             return
         runs = _is_function(tokens, arguments[-1]) or tokens.kind(arguments[-1]) == NAME
         if runs and (name[1] == "literal" or (value == "registerTool" and len(arguments) > 2)):
-            self._add(start, "registration", name)
+            self._add(start, "registration", name, arguments[-1:])
 
     def _factory(self, start, value, arguments, is_method):
         tokens = self.tokens
@@ -378,7 +353,7 @@ class _Finder:
         if opening is None:
             if value == "tool" and not is_method and self.imports_tool and len(
                     arguments) == 2 and function_first:
-                self._add(start, "call", self._name_from_position(start))
+                self._add(start, "call", self._name_from_position(start), arguments[:1])
             return
         record = _Object(tokens, opening)
         if not record.spread and record.shorthand_only and tokens.value(
@@ -396,7 +371,10 @@ class _Finder:
         name = self._name(record.values.get("name", record.values.get("id")))
         if name[0] is None:
             name = self._name_from_position(start)
-        self._add(start, "call", name)
+        bodies = [record.values[key] for key in sorted(_RUN_KEYS & set(record.values))]
+        if opening != arguments[0]:
+            bodies.append(arguments[0])
+        self._add(start, "call", name, bodies)
 
     def _object(self, index):
         tokens = self.tokens
@@ -407,7 +385,8 @@ class _Finder:
             return
         if ({"name", "description"} <= set(record.values)
                 and record.has(_SCHEMA_KEYS) and _runs(tokens, record)):
-            self._add(index, "object", self._name(record.values["name"]))
+            self._add(index, "object", self._name(record.values["name"]), [
+                record.values[key] for key in sorted(_RUN_KEYS & set(record.values))])
         elif _literal(tokens, record.values.get("type", -1)) == "function":
             function = record.values.get("function", index)
             if tokens.value(function) == "{":
@@ -418,7 +397,7 @@ class _Finder:
             self._data(index, record)
         elif "functionDeclarations" in record.values:
             opening = record.values["functionDeclarations"]
-            for start in _arguments(tokens, opening) if tokens.value(opening) == "[" else ():
+            for start in argument_starts(tokens, opening) if tokens.value(opening) == "[" else ():
                 if tokens.value(start) == "{":
                     self._data(start, _Object(tokens, start))
 
@@ -444,7 +423,7 @@ class _Finder:
         name = tokens.value(index + 1) if tokens.value(index + 1) != "extends" else None
         position = index + 1
         if name:
-            position = _skip_type_arguments(tokens, index + 2)
+            position = skip_type_arguments(tokens, index + 2)
         if tokens.value(position) != "extends":
             return
         base = position + 1
@@ -452,14 +431,15 @@ class _Finder:
             base += 2
         if not _TOOL_BASE.search(tokens.value(base)):
             return
-        body, limit = base + 1, base + _MAX_HEADER
+        body, limit = base + 1, base + MAX_HEADER
         while body < min(len(tokens), limit) and tokens.value(body) != "{" and tokens.spend():
             body = tokens.after(body) if tokens.value(body) == "(" else body + 1
             if tokens.value(body) == "<":
-                body = max(_skip_type_arguments(tokens, body), body + 1)
+                body = max(skip_type_arguments(tokens, body), body + 1)
         start = index - 1 if tokens.value(index - 1) in ("export", "default") else index
         found = self._class_name(body) if body in tokens.close else (None, None)
-        self._add(start, "class", found if found[0] else (name, "class") if name else (None, None))
+        self._add(start, "class", found if found[0] else (name, "class") if name else (None, None),
+                  [body] if body in tokens.close else ())
 
     def _class_name(self, body):
         """``name = "x"``, ``static readonly Name = X`` or ``this.name = "x"``."""
@@ -514,7 +494,7 @@ class _Project:
             self.files[relative] = _File(TokenStream(source)) if source is not None else None
         return self.files[relative]
 
-    def _resolve(self, importer, source):
+    def resolve(self, importer, source):
         """The scanned file a relative import names. Packages are not followed."""
         if not source.startswith("."):
             return None
@@ -543,9 +523,9 @@ class _Project:
             return self.constant(relative, names.aliases[base] + dot + member, seen)
         if base in names.imports:
             source, original = names.imports[base]
-            return self.constant(self._resolve(relative, source), original + dot + member, seen)
+            return self.constant(self.resolve(relative, source), original + dot + member, seen)
         for source in names.star_exports:
-            found = self.constant(self._resolve(relative, source), name, seen)
+            found = self.constant(self.resolve(relative, source), name, seen)
             if found is not None:
                 return found
         return None
@@ -562,6 +542,7 @@ def find_script_tools(root, relative_paths):
     if not paths:
         return None
     project = _Project(root, paths)
+    reach = ReachFinder(project.read, project.resolve)
     tools, partly, tests = [], [], 0
     for relative in paths:
         if is_test_code(relative):
@@ -574,17 +555,23 @@ def find_script_tools(root, relative_paths):
         project.files[relative] = names = _File(tokens)
         if tokens.unmatched:
             partly.append(relative)
-        for tool in _Finder(tokens, names).run():
+        found = _Finder(tokens, names).run()
+        if found:
+            reach.add(relative, tokens)
+        for tool in found:
             if tool["name_from"] == "constant":
                 expression = tool["name"]
                 tool["name"] = project.constant(relative, expression)
                 if tool["name"] is None:
                     tool["name_from"] = None
                     tool["name_expression"] = expression
-            tools.append({"file": relative, **tool})
+            access = reach.find(relative, tool.pop("ranges"))
+            tools.append({"file": relative, **tool,
+                          "authority": "partly_determined" if access else "not_determined",
+                          "access": access})
     return {
         "gateability": "review-only",
-        "authority": "not_determined",
+        "call_limit_reached": reach.exhausted,
         "files": len(paths),
         "test_files_left_out": tests,
         "files_not_read": len(project.unreadable),

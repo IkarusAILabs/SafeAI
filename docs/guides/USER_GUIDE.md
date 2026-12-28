@@ -585,14 +585,29 @@ JSON report has the list under `script_tools`:
 ```json
 "script_tools": {
   "gateability": "review-only",
-  "authority": "not_determined",
+  "call_limit_reached": false,
   "files": 12, "test_files_left_out": 3, "files_not_read": 0, "files_partly_followed": [],
-  "tools": [{"file": "src/agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call"}]
+  "tools": [{"file": "src/agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call",
+             "authority": "partly_determined",
+             "access": [{"access": "shell", "file": "src/run.ts", "line": 12, "path": ["runInFolder", "execSync"]}]}]
 }
 ```
 
-- **What a tool can do is not determined.** This does not mean that it can do
-  nothing. Read the code at the line given.
+- **What a tool can do is shown only where its calls lead to it.** `access`
+  gives the kind (`shell`, `code`, `file_read`, `file_write`, `file_delete`,
+  `network`), the place of the call and the `path` of calls from the tool to
+  it. One place is given for each kind. SafeAI follows at most three calls,
+  also into other files of the scan.
+- **`not_determined` does not mean that a tool can do nothing.** Most tools get
+  this result. Read the code at the line given. A tool with `access` may do
+  more than is shown.
+- **Not followed:** methods of objects (`service.run()`), functions handed over
+  when the program starts, code inside packages, other packages of the same
+  repository, and calls inside template literals. A method that only prepares
+  or previews a tool call is not counted either.
+- `call_limit_reached` is `true` when a very large scan, or a tool that calls
+  very many functions, reached a limit of SafeAI. Results can then be missing
+  for that reason.
 - **Nothing else changes.** There are no findings for these tools, and they are
   not in the score, the tool surface, the baseline comparison or any gate. The
   files still count as unread, so a TypeScript project stays `incomplete`.
@@ -751,7 +766,7 @@ A: No. SafeAI detects static patterns that may lead to prompt injection. Runtime
 A: The current Early Preview focuses on Python projects. Framework detection uses Python imports and dependency manifests.
 
 **Q: Does SafeAI support JavaScript/TypeScript projects?**  
-A: Only in part. SafeAI lists the agent tools it finds in JavaScript and TypeScript files, for review only, and does not say what they can do. Its rules do not read these files: it says how many there are, and reports the analysis as `incomplete` when unread files outnumber the Python files read. It does read the `package.json` dependencies and JSON/YAML configuration. See [Tools in JavaScript and TypeScript](#tools-in-javascript-and-typescript) and [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
+A: Only in part. SafeAI lists the agent tools it finds in JavaScript and TypeScript files, for review only, and shows shell, file, network and code-running calls where it can follow them. Its rules do not read these files: it says how many there are, and reports the analysis as `incomplete` when unread files outnumber the Python files read. It does read the `package.json` dependencies and JSON/YAML configuration. See [Tools in JavaScript and TypeScript](#tools-in-javascript-and-typescript) and [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
 
 **Q: How are trust scores calculated?**  
 A: Each finding contributes weighted penalty points to one of 7 categories. Scores start at 100 and decrease as penalties accumulate. The formula is: `category_score = clamp(100 - sum(weighted_contributions), 0, 100)`. The overall score is the average of all category scores.

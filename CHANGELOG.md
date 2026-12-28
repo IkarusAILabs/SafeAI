@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   LangChain, Mastra and MCP server definitions, tool classes, hand-written
   tool objects, and tools given to a model as plain data (`type: "function"`,
   `functionDeclarations`, `input_schema`). The JSON report has them under `script_tools`, the HTML report
-  as a table, and the other outputs as a count with examples. What a tool can
-  do is not determined. Findings, scores, gates, exit codes and the
+  as a table, and the other outputs as a count with examples. Where the calls of
+  a tool can be followed, at most three deep, to a shell, file, network or
+  code-running call, the tool shows that call and the path to it; otherwise
+  what it can do is reported as not determined. Findings, scores, gates, exit codes and the
   `incomplete` status of such a project do not change. No new dependency.
 
 ## [2.21.0] - 2026-12-28
