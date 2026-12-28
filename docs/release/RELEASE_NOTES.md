@@ -3,6 +3,94 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.20.0 (2026-12-28)
+
+**Far fewer false findings, and scans that say what they did not read.**
+No new signal. Some gates can fail or pass differently on unchanged code,
+so read *Upgrading* first.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **`--strict-analysis` exits 2** when source files in languages SafeAI
+  cannot read outnumber the Python files, as in a TypeScript project. Such
+  a scan used to read as complete. Scan the Python folder on its own, or
+  drop the flag.
+- **`MCP_AUTH_MISSING` is reported for each server.** When only some
+  servers in a file have `auth`, each of the others counts as new against
+  an older baseline.
+- **Some MCP tools gain a capability they should have had,** such as
+  `redis_set` (`databases`). `--fail-on-escalation` and
+  `--fail-on-authority-change` can report it once.
+- **Some real tools are found for the first time,** so `--fail-on-new` can
+  report their `GOV_*_MISSING` findings once.
+- **A missing `--rules` folder is an error (exit 2).** It used to fall back
+  to the built-in rules without saying so.
+- **A missing output folder is an error (exit 2) before the scan starts.**
+  A report path such as `--json out/report.json` without `out/` used to
+  end in a traceback after the scan (exit 1).
+- **`--strict-suppressions` exits 1** for a suppression whose finding is
+  gone. Delete that entry.
+
+Review the first result, then write a new baseline.
+
+### Upgrading: gates that can pass where they failed
+
+- **`PROMPT_INJECTION` is no longer always critical.** Critical is kept for
+  text that looks user-supplied inside system instructions. In other
+  prompts it is medium, and other values are low. A policy that blocks on
+  a critical finding blocks less often.
+- **Risk scores can rise** because false findings no longer count.
+
+### Fewer false findings
+
+The same code scanned with 2.19.0 and 2.20.0:
+
+| Project | All findings | Critical | Entries in the terminal |
+|---|---|---|---|
+| browser-use | 2,068 → 1,922 | 16 → 11 | 380 |
+| LangGraph | 6,437 → 4,142 | 96 → 7 | 924 |
+| OpenAI Agents SDK | 39,914 → 15,585 | 250 → 17 | 3,796 |
+| LibreChat | 3,319 → 787 | 12 → 11 | 290 |
+
+2.19.0 printed one entry per finding. LibreChat is mostly TypeScript, so
+its scan now says `incomplete`. On LangGraph `--fail-on-new` fails once,
+for tools that were not found before.
+
+- **`PROMPT_INJECTION`** needs the text to reach a model. Log lines,
+  exceptions and URLs no longer count.
+- **Tools** are recognised by their definition, not by the letters "tool"
+  in a name.
+- **MCP configuration** is recognised by its structure, not by a mention
+  of "mcp".
+- **`CAP_shell` and `CAP_code_exec`** ignore imports, type annotations,
+  constants and longer names such as `literal_eval(`.
+
+### What's new
+
+- **Grouped reports.** The terminal and HTML reports list repeated
+  findings once. `--all-findings` prints them all. JSON, SARIF, manifest
+  and gates are unchanged by this.
+- **A warning when a project can run commands but no tool was
+  recognised,** so an empty tool list is not read as "no tools".
+
+### Fixed
+
+- A `--json` report works as a baseline when a finding contains a secret.
+  `--fail-on-new` could fail on unchanged code.
+- MCP tool names no longer gain capabilities from unrelated words:
+  `get_report` is not `github`.
+
+### Known limits
+
+- SafeAI reads Python source. TypeScript and other languages are counted,
+  not analysed.
+- Prompt text that passes through another function or file before it
+  reaches a model is not reported.
+- A large repository still produces more findings than one person can
+  review.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.19.0 (2026-12-28)
 
 **Gates that say when they could not decide, and authority that no longer
