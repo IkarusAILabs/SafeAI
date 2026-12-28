@@ -1,0 +1,39 @@
+name: False positive
+description: SafeAI flagged something that isn't a real risk
+title: "[False positive]: "
+labels: ["false-positive"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a false positive — these reports directly
+        improve SafeAI's accuracy. Please remove passwords, API keys and
+        private code from anything you paste here; a small made-up example
+        that triggers the same finding is ideal.
+  - type: input
+    id: rule-or-capability
+    attributes:
+      label: Rule ID or capability
+      description: The rule ID (e.g. `CAP_SHELL_EXEC`) or capability SafeAI reported.
+    validations:
+      required: true
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Smallest code or config that triggers it
+      description: The minimal snippet SafeAI flags. Remove anything private first.
+    validations:
+      required: true
+  - type: textarea
+    id: why-not-a-risk
+    attributes:
+      label: Why isn't this a real risk?
+      description: What does this code actually do, and why is it safe?
+    validations:
+      required: true
+  - type: input
+    id: safeai-version
+    attributes:
+      label: SafeAI version
+      description: Output of `safeai --version`.
+      placeholder: "e.g. 2.19.0"
