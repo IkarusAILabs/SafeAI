@@ -13,6 +13,8 @@ _SERVER_CLASSES = frozenset({"FastMCP", "Server"})
 
 
 def _is_mcp_server_import(imported):
+    if imported in ("fastmcp.Client", "fastmcp.client") or imported.startswith("fastmcp.client."):
+        return False
     return imported in ("mcp.server", "fastmcp") or imported.startswith(("mcp.server.", "fastmcp."))
 
 
