@@ -8,6 +8,7 @@ findings share one entry (see ``safeai.report.grouping``).
 
 import re
 
+from safeai.kya.assurance import analysis_gap
 from safeai.report.grouping import group_findings
 
 # ANSI escape (CSI, e.g. \x1b[2J) and OSC (\x1b]...\x07 / \x1b]...\x1b\\)
@@ -85,6 +86,9 @@ def print_summary(report, all_findings=False):
                 print("Highest escalation:", _sanitize(highest))
     if report.get("trust_score"):
         print("Overall AI Risk Score:", _sanitize(report["trust_score"].get("overall_ai_risk_score")))
+        gap = analysis_gap(report.get("analysis_completeness"))
+        if gap:
+            print(f"  The score covers only what was analysed: {_sanitize(gap)}")
 
     # --- KYA (Know Your Agent) summary ---
     kya_agents = report.get("kya_agents")

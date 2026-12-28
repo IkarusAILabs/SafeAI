@@ -12,6 +12,7 @@ import os
 import sys
 
 from safeai.engine.scan import run_scan
+from safeai.kya.assurance import unread_source_sentence
 
 # Rule-ID prefixes behind each ``--fail-on-category`` name. The parser's
 # choices are these keys (``cli.py``), so a category cannot be accepted
@@ -316,6 +317,26 @@ class ScanPostProcessor:
         )
         return 2
 
+    def _incomplete_analysis_facts(self):
+        """Why the analysis is not complete, in one line; ``""`` when it is."""
+        completeness = self.report.get("analysis_completeness") or {}
+        status = completeness.get("status")
+        if not completeness or status == "complete":
+            return ""
+        failures = completeness.get("failures") or []
+        read = completeness.get("files_read", 0)
+        parts = [f"{read} of {completeness.get('files_collected', 0)} collected files read"]
+        unread = unread_source_sentence(completeness)
+        if unread:
+            parts.append(unread)
+        parts.extend(f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5])
+        if len(failures) > 5:
+            parts.append(f"and {len(failures) - 5} more")
+        return (
+            f"analysis is {status} ({'; '.join(parts)}). "
+            "See analysis_completeness and diagnostics in the JSON report."
+        )
+
     def _check_strict_analysis(self):
         """Record ``insufficient-evidence`` for ``--strict-analysis`` before outputs.
 
@@ -325,29 +346,19 @@ class ScanPostProcessor:
         and ``--strict-analysis`` is enabled.
         """
         completeness = self.report.get("analysis_completeness") or {}
-        status = completeness.get("status")
-        if not (completeness and status != "complete"):
+        facts = self._incomplete_analysis_facts()
+        if not facts:
             return
-        failures = completeness.get("failures") or []
-        detail = "; ".join(
-            f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5]
-        )
-        more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
-        facts = (
-            f"analysis is {status} "
-            f"({completeness.get('files_read', 0)} of "
-            f"{completeness.get('files_collected', 0)} collected files read"
-            + (f"; {detail}{more}" if detail else "")
-            + "). See analysis_completeness and diagnostics in the JSON report."
-        )
         if getattr(self.args, "strict_analysis", False):
             self.strict_analysis_code = 2
             self.strict_analysis_error = f"safeai: error: --strict-analysis: {facts}"
             read = completeness.get("files_read", 0)
             collected = completeness.get("files_collected", 0)
+            unread = unread_source_sentence(completeness)
             self._record_insufficient_evidence(
                 "incomplete-analysis",
-                f"Analysis is {status} ({read} of {collected} collected files read).",
+                f"Analysis is {completeness['status']} ({read} of {collected} collected files read"
+                + (f"; {unread}" if unread else "") + ").",
                 detail=facts,
             )
 
@@ -996,21 +1007,8 @@ class ScanPostProcessor:
         if self.strict_analysis_code is not None:
             print(self.strict_analysis_error, file=sys.stderr)
             return self.strict_analysis_code
-        completeness = self.report.get("analysis_completeness") or {}
-        status = completeness.get("status")
-        if completeness and status != "complete":
-            failures = completeness.get("failures") or []
-            detail = "; ".join(
-                f"{f['file'] or f['component']} ({f['stage']})" for f in failures[:5]
-            )
-            more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
-            facts = (
-                f"analysis is {status} "
-                f"({completeness.get('files_read', 0)} of "
-                f"{completeness.get('files_collected', 0)} collected files read"
-                + (f"; {detail}{more}" if detail else "")
-                + "). See analysis_completeness and diagnostics in the JSON report."
-            )
+        facts = self._incomplete_analysis_facts()
+        if facts:
             print(f"safeai: warning: {facts} The exit code does not reflect this; "
                   "pass --strict-analysis to fail an incomplete scan.", file=sys.stderr)
 
