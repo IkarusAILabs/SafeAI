@@ -38,6 +38,7 @@ import os
 import sys
 
 from safeai.cmd.postprocess import FAIL_ON_CATEGORY_PREFIXES, ScanPostProcessor
+from safeai.version import SAFEAI_VERSION
 
 _POLICY_PROFILES = ("developer", "strict-ci", "mcp", "rag", "production-agent")
 
@@ -51,6 +52,10 @@ def _add_ssf_claim_options(parser):
 
 def _build_parser():
     parser = argparse.ArgumentParser(prog="safeai")
+    parser.add_argument(
+        "-V", "--version", action="version", version=SAFEAI_VERSION,
+        help="Show SafeAI version and exit",
+    )
     sub = parser.add_subparsers(dest="command")
 
     scan = sub.add_parser("scan", help="Statically scan a directory for AI agent capabilities and risks")
