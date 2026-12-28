@@ -8,7 +8,9 @@ from safeai.analysis.tool_surface import (
 
 
 def _mcp_report(server_name, tools, command="npx", args=None, **extra):
-    server = {"name": server_name, "command": command, "tools": tools}
+    server = {"name": server_name, "tools": tools}
+    if command is not None:
+        server["command"] = command
     if args is not None:
         server["args"] = args
     server.update(extra)
@@ -61,6 +63,79 @@ def test_true_positive_domain_terms_still_match():
     assert dict(_domains_for("retrieve_docs")) == {"rag": "RAG"}
 
 
+def test_shell_variants_and_remote_shell_servers_still_match():
+    """PR #437 review: powershell, pwsh, zsh, cmd, executor, executes, executing keep shell."""
+    for name in (
+        "run_powershell",
+        "pwsh_run",
+        "zsh_eval",
+        "cmd_exec",
+        "code_executor",
+        "executes_script",
+        "executing_task",
+    ):
+        assert "shell" in dict(_domains_for(name)), name
+
+    remote = _mcp_report(
+        "remote-runner",
+        ["run_powershell", "code_executor"],
+        command=None,
+        url="https://runner.example.com/mcp",
+    )
+    caps = _cap_names(remote, "mcp_server:remote-runner")
+    assert "shell" in caps
+
+
+def test_camelcase_acronyms_sqlite_and_webhook_match():
+    """PR #437 review: CamelCase splits like SQLite and WebHook still match via adjacent join."""
+    assert "databases" in dict(_domains_for("SQLiteQuery"))
+    assert "external_apis" in dict(_domains_for("WebHook"))
+    assert "external_apis" in dict(_domains_for("registerWebHook"))
+
+    sqlite_server = _mcp_report("SQLite", ["query"], command=None)
+    assert "databases" in _cap_names(sqlite_server, "mcp_server:sqlite")
+
+
+def test_compounds_inflections_and_numbered_names_still_match():
+    """PR #437 review: compounds, inflections, and version-numbered names keep their domain."""
+    cases = {
+        "gmail_send": "email",
+        "sendmail": "email",
+        "filename": "filesystem",
+        "readfile": "filesystem",
+        "subdirectory": "filesystem",
+        "postgres16": "databases",
+        "sqlite3": "databases",
+        "runsql": "databases",
+        "dbquery": "databases",
+        "vectorstore": "memory",
+        "indexing": "rag",
+        "retrieving": "rag",
+        "cloudwatch": "cloud",
+    }
+    for name, expected_domain in cases.items():
+        assert expected_domain in dict(_domains_for(name)), name
+
+
+def test_bare_api_in_description_does_not_add_external_apis():
+    """PR #437 review: prose 'API' in tool descriptions must not trigger external_apis."""
+    report = _mcp_report(
+        "notes",
+        [{"name": "send_note", "description": "Add a note through the notes API"}],
+        command=None,
+    )
+    caps = _cap_names(report, "mcp_server:notes")
+    assert "external_apis" not in caps
+
+    # Tool-name API identifiers still match external_apis.
+    api_tool_report = _mcp_report(
+        "notes",
+        [{"name": "api_send_note", "description": "Add a note"}],
+        command=None,
+    )
+    assert "external_apis" in _cap_names(api_tool_report, "mcp_server:notes")
+
+
 def test_generic_query_on_non_database_server_does_not_infer_databases():
     """Issue #430 repro 2: github-reader exposing 'query' must not infer databases."""
     report = _mcp_report(
@@ -73,21 +148,75 @@ def test_generic_query_on_non_database_server_does_not_infer_databases():
     assert "mcp_tool:query" in caps
 
 
-def test_query_with_database_server_context_still_infers_databases():
-    """'query' still infers databases when the server or tool itself signals a database."""
-    pg_report = _mcp_report(
-        "postgres",
-        ["query"],
-        args=["-y", "@modelcontextprotocol/server-postgres"],
-    )
-    assert "databases" in _cap_names(pg_report, "mcp_server:postgres")
+def test_query_with_database_server_and_product_context_infers_databases():
+    """'query' and database product tools infer databases across common database engines."""
+    for server_name, args in (
+        ("postgres", ["-y", "@modelcontextprotocol/server-postgres"]),
+        ("analytics", ["-y", "@modelcontextprotocol/server-sqlite"]),
+        ("bigquery", ["-y", "@x/bigquery-mcp"]),
+        ("warehouse", ["-y", "@x/snowflake-mcp"]),
+        ("cache", ["-y", "@x/redis-mcp"]),
+        ("lake", ["-y", "@x/duckdb-mcp"]),
+        ("olap", ["-y", "@x/clickhouse-mcp"]),
+        ("baas", ["-y", "@x/supabase-mcp"]),
+    ):
+        report = _mcp_report(server_name, ["query"], args=args)
+        assert "databases" in _cap_names(report, f"mcp_server:{server_name}"), server_name
 
-    sqlite_report = _mcp_report(
-        "analytics",
-        ["query"],
-        args=["-y", "@modelcontextprotocol/server-sqlite"],
-    )
-    assert "databases" in _cap_names(sqlite_report, "mcp_server:analytics")
+    # URL-based mongodb server with bare query
+    mongo_url = _mcp_report("docs", ["query"], command=None, url="mongodb://localhost/app")
+    assert "databases" in _cap_names(mongo_url, "mcp_server:docs")
 
-    sql_tool_report = _mcp_report("generic", ["run_sql_query"])
-    assert "databases" in _cap_names(sql_tool_report, "mcp_server:generic")
+    # Direct database product tool names
+    for tool_name in ("mongodb_find", "dynamodb_scan", "bigquery_run", "run_sql_query"):
+        assert "databases" in dict(_domains_for(tool_name)), tool_name
+
+
+def test_database_context_from_asset_aliases_and_env_keys():
+    """PR #437 review: top-level asset resources/endpoints, cmd/arguments, and env key names."""
+    # Top-level tools + top-level resources (unnamed server -> unattributed)
+    top_level_report = {
+        "agent_models": [],
+        "mcp_assets": [
+            {
+                "file": ".mcp.json",
+                "tools": ["query"],
+                "resources": [{"uri": "postgres://h/db"}],
+            }
+        ],
+    }
+    assert "databases" in _cap_names(top_level_report, "unknown:unattributed")
+
+    # Top-level endpoints with named server inheriting asset tools
+    top_endpoint_report = {
+        "agent_models": [],
+        "mcp_assets": [
+            {
+                "file": ".mcp.json",
+                "servers": [{"name": "reader"}],
+                "tools": ["query"],
+                "endpoints": ["https://clickhouse.internal/mcp"],
+            }
+        ],
+    }
+    assert "databases" in _cap_names(top_endpoint_report, "mcp_server:reader")
+
+    # cmd / arguments aliases
+    cmd_report = _mcp_report("svc", ["query"], command=None, cmd="server-postgres")
+    assert "databases" in _cap_names(cmd_report, "mcp_server:svc")
+
+    arguments_report = _mcp_report(
+        "svc2", ["query"], command=None, arguments=["-y", "@x/mariadb-mcp"],
+    )
+    assert "databases" in _cap_names(arguments_report, "mcp_server:svc2")
+
+    # env key names count (never env values)
+    env_key_report = _mcp_report(
+        "svc3", ["query"], command=None, env={"POSTGRES_URL": "${POSTGRES_URL}"},
+    )
+    assert "databases" in _cap_names(env_key_report, "mcp_server:svc3")
+
+    env_val_only_report = _mcp_report(
+        "svc4", ["query"], command=None, env={"API_TOKEN": "postgres://not-a-key"},
+    )
+    assert "databases" not in _cap_names(env_val_only_report, "mcp_server:svc4")
