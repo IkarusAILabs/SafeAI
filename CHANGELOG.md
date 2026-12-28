@@ -62,6 +62,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`external_apis`). With a baseline from an earlier version,
   `--fail-on-escalation` and `--fail-on-authority-change` can report these
   on unchanged files. Review them once, then refresh the baseline.
+- **Two documentation examples pinned an old action.** The developer guide
+  and the support matrix showed `IkarusAILabs/SafeAI@v2`, a tag that points
+  to a commit of 2026-09-27. They now show the README's pin. If you copied
+  `@v2` from either page, change it to a release tag or a commit SHA.
+- **Three outdated figures in the authority validation report** (cases,
+  surface-blind entries, relationship coverage) now match
+  `evaluation.json`. No benchmark result changed.
 
 ## [2.19.0] - 2026-12-28
 
