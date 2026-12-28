@@ -16,11 +16,16 @@ Forms recognised:
   ``server.tool("name", fn)``;
 - a class that extends a class whose name ends in ``Tool``;
 - an object literal with a name, a description, an input schema and a
-  function to run, in a file that mentions tools.
+  function to run, in a file that mentions tools;
+- plain data that a model API takes as a tool: ``{type: "function", ...}``
+  (OpenAI), ``functionDeclarations: [{...}]`` (Google) and
+  ``{name, input_schema}`` (Anthropic). Code that converts tools from one
+  API to another writes the same objects with a copied name
+  (``name: tool.name``). They define nothing, so the name has to be a string
+  or refer to a constant.
 
-Not recognised: tools given to a model as plain data
-(``{type: "function", ...}``), low-level ``tools/list`` handlers, and helpers
-with names of their own. Test code is left out. Nothing is executed.
+Not recognised: low-level ``tools/list`` handlers, and helpers with names of
+their own. Test code is left out. Nothing is executed.
 """
 
 import bisect
@@ -38,16 +43,19 @@ _FACTORIES = frozenset({
     "DynamicTool", "DynamicStructuredTool", "StructuredTool", "FunctionTool",
 })
 _SCHEMA_KEYS = frozenset({"inputSchema", "parameters", "schema", "input_schema", "input"})
+_DATA_SCHEMA_KEYS = frozenset({
+    "parameters", "input_schema", "inputSchema", "parametersJsonSchema"})
 _RUN_KEYS = frozenset({"execute", "handler", "run", "invoke", "func", "call", "_call"})
 _TOOL_BASE = re.compile(r"(^|[a-z])Tool$")
 
 #: Files worth tokenising: the word, and one of the forms above.
 _CANDIDATE = re.compile(
     r"[tT]ool\s*[<(]|\bextends\s[^{]{0,300}Tool\b"
-    r"|\b(?:inputSchema|parameters|schema|input_schema|input)\b")
+    r"|\b(?:inputSchema|parameters|schema|input_schema|input|functionDeclarations)\b"
+    r"|[\"']function[\"']")
 _TEST_CODE = re.compile(
-    r"(^|/)(tests?|__tests__|e2e|integration-tests|__mocks__|mocks?|fixtures?|test-utils)/"
-    r"|\.(test|spec|test-d|stories)\.[a-z]+$", re.IGNORECASE)
+    r"(^|/)(tests?|__tests__|e2e|integration-tests|__mocks__|mocks?|__fixtures__|fixtures?|test-utils)/"
+    r"|\.(test|vitest|spec|test-d|stories)\.[a-z]+$", re.IGNORECASE)
 
 #: Longest type argument list or class header followed, in tokens.
 _MAX_HEADER = 2000
@@ -172,6 +180,8 @@ class _File:
                 continue
             if value == "const":
                 self._constant(tokens, index)
+            elif value == "enum" and tokens.value(index + 2) == "{":
+                self._members(tokens, tokens.value(index + 1), index + 2, "=")
             elif value in ("import", "export"):
                 self._module(tokens, index)
 
@@ -188,8 +198,17 @@ class _File:
         text = _literal(tokens, position + 1)
         if text is not None:
             self.constants[name] = text
+        elif tokens.value(position + 1) == "{":
+            self._members(tokens, name, position + 1, ":")
         elif tokens.kind(position + 1) == NAME and tokens.value(position + 2) in (";", "export", "const"):
             self.aliases[name] = tokens.value(position + 1)
+
+    def _members(self, tokens, name, opening, separator):
+        """``enum Names { Shell = "shell" }`` and ``const Names = { Shell: "shell" }``."""
+        for start in _arguments(tokens, opening):
+            text = _literal(tokens, start + 2)
+            if text is not None and tokens.value(start + 1) == separator:
+                self.constants[f"{name}.{tokens.value(start)}"] = text
 
     def _require(self, tokens, opening):
         """``const { tool } = require("package")``."""
@@ -384,10 +403,39 @@ class _Finder:
         if index in self.described or tokens.close.get(index, index) - index < 9:
             return
         record = _Object(tokens, index)
-        if record.shorthand_only or not {"name", "description"} <= set(record.values):
+        if record.shorthand_only:
             return
-        if record.has(_SCHEMA_KEYS) and _runs(tokens, record):
+        if ({"name", "description"} <= set(record.values)
+                and record.has(_SCHEMA_KEYS) and _runs(tokens, record)):
             self._add(index, "object", self._name(record.values["name"]))
+        elif _literal(tokens, record.values.get("type", -1)) == "function":
+            function = record.values.get("function", index)
+            if tokens.value(function) == "{":
+                self._data(index, _Object(tokens, function))
+            else:
+                self._add_data(index, self._name(function))
+        elif "input_schema" in record.values:
+            self._data(index, record)
+        elif "functionDeclarations" in record.values:
+            opening = record.values["functionDeclarations"]
+            for start in _arguments(tokens, opening) if tokens.value(opening) == "[" else ():
+                if tokens.value(start) == "{":
+                    self._data(start, _Object(tokens, start))
+
+    def _data(self, index, record):
+        """A tool as data: a name, and a description or the input it takes."""
+        if "name" in record.values and ("description" in record.values
+                                        or record.has(_DATA_SCHEMA_KEYS)):
+            self._add_data(index, self._name(record.values["name"]))
+
+    def _add_data(self, index, name):
+        text, origin = name
+        if origin == "constant" and not (
+                text in self.names.constants or text[0].isupper()
+                or text.partition(".")[0] in self.names.imports):
+            return  # ``tool.name``: copied from a tool defined elsewhere
+        if text:
+            self._add(index, "data", name)
 
     def _class(self, index):
         tokens = self.tokens
@@ -489,11 +537,13 @@ class _Project:
             return None
         if name in names.constants:
             return names.constants[name]
-        if name in names.aliases and names.aliases[name] != name:
-            return self.constant(relative, names.aliases[name], seen)
-        if name in names.imports:
-            source, original = names.imports[name]
-            return self.constant(self._resolve(relative, source), original, seen)
+        # ``Names.Shell`` is looked up where ``Names`` comes from.
+        base, dot, member = name.partition(".")
+        if base in names.aliases and names.aliases[base] != base:
+            return self.constant(relative, names.aliases[base] + dot + member, seen)
+        if base in names.imports:
+            source, original = names.imports[base]
+            return self.constant(self._resolve(relative, source), original + dot + member, seen)
         for source in names.star_exports:
             found = self.constant(self._resolve(relative, source), name, seen)
             if found is not None:

@@ -71,6 +71,21 @@ def _tools(tmp_path, source, name="agent.ts"):
     pytest.param("const tools = [{\n  name: 'read',\n  description: 'd',\n  input_schema: {},\n"
                  "  run: async (x) => x,\n}];",
                  ("read", 1, "object"), id="object"),
+    pytest.param("tools = [{\n  type: 'function',\n  function: { name: 'ls', description: 'd', "
+                 "parameters: {} },\n}];",
+                 ("ls", 1, "data"), id="openai-chat-data"),
+    pytest.param("const tools = [{ type: 'function' as const, name: 'ls', parameters: {} }];",
+                 ("ls", 1, "data"), id="openai-responses-data"),
+    pytest.param("const tools = [{ functionDeclarations: [\n  { name: 'add', description: 'd' },\n] }];",
+                 ("add", 2, "data"), id="google-data"),
+    pytest.param("const tools = [{ name: 'read', description: 'd', input_schema: {} }];",
+                 ("read", 1, "data"), id="anthropic-data"),
+    pytest.param("enum Names { LS = 'ls' }\nconst lsTool = { type: 'function', group: G,\n"
+                 "  function: { name: Names.LS, description: 'd' } };",
+                 ("ls", 2, "data"), id="data-named-by-enum"),
+    pytest.param("import { Compare } from 'tool-package';\n"
+                 "const tools = [{ type: 'function', group, order: 1, function: Compare }];",
+                 (None, 2, "data"), id="data-defined-elsewhere"),
 ])
 def test_each_form_is_listed(tmp_path, source, expected):
     assert _tools(tmp_path, source) == [expected]
@@ -92,6 +107,13 @@ def test_each_form_is_listed(tmp_path, source, expected):
     "class ToolBar extends Toolbar { name = 'x'; }\n",
     "form.push({ name: 'a', description: 'tool (b)', schema: s, label: 'c' });\n",
     "server.registerTool(existingTool);\n",
+    "tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: 'd', parameters } }));\n",
+    "tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.schema }));\n",
+    "const out = { type: 'function', name, description: 'one tool', parameters: schema };\n",
+    "const toolCall = { type: 'function', id: '1', function: { name: 'ls', arguments: '{}' } };\n",
+    "const tool_choice = { type: 'function', function: { name: 'ls' }, mode: 'required' };\n",
+    "type Tool = { type: 'function'; function: { name: string; description: string; parameters: object } };\n",
+    "type Tool = { type: 'function', name: string, description: string, parameters: object };\n",
 ])
 def test_a_lookalike_is_not_a_tool(tmp_path, source):
     assert _tools(tmp_path, source) == []
@@ -115,6 +137,21 @@ def test_a_name_is_followed_to_another_file(tmp_path):
         ("run_shell_command", "constant")]
 
 
+@pytest.mark.parametrize("names", [
+    "export enum Names {\n  // the shell\n  Shell = 'run_shell',\n  Read = 'read',\n}\n",
+    "export const Names = { Shell: 'run_shell', Read: 'read' } as const;\n",
+])
+def test_a_member_name_is_followed_to_another_file(tmp_path, names):
+    record = _find(tmp_path, {
+        "tools/shell.ts": "import { Names as N } from '../names';\n"
+                          "export const shellTool: Tool = {\n  type: 'function',\n"
+                          "  function: { name: N.Shell, description: 'd', parameters: {} },\n};\n",
+        "names.ts": names,
+    })
+    assert [(t["name"], t["line"], t["name_from"]) for t in record["tools"]] == [
+        ("run_shell", 2, "constant")]
+
+
 @pytest.mark.parametrize("imported", ["./missing", "some-package", "../../outside", "./loop"])
 def test_a_name_that_cannot_be_followed_is_not_invented(tmp_path, imported):
     record = _find(tmp_path, {
@@ -136,7 +173,8 @@ def test_a_constant_outside_the_scan_is_not_read(tmp_path):
 
 
 @pytest.mark.parametrize("path", [
-    "src/agent.test.ts", "src/__tests__/agent.ts", "tests/agent.ts", "e2e/agent.js"])
+    "src/agent.test.ts", "src/__tests__/agent.ts", "tests/agent.ts", "e2e/agent.js",
+    "src/__fixtures__/agent.ts", "src/agent.vitest.ts"])
 def test_test_code_is_left_out_and_counted(tmp_path, path):
     record = _find(tmp_path, {path: AI_SDK})
     assert record["tools"] == [] and record["test_files_left_out"] == 1
