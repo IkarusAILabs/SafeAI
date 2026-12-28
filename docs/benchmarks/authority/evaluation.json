@@ -691,9 +691,9 @@
           "matched": 0
         },
         "must_fire": {
-          "expected": 1,
+          "expected": 0,
           "false_positives": 0,
-          "matched": 1
+          "matched": 0
         },
         "tools": {
           "expected": 1,
@@ -6009,9 +6009,9 @@
           "matched": 0
         },
         "must_fire": {
-          "expected": 3,
+          "expected": 2,
           "false_positives": 0,
-          "matched": 3
+          "matched": 2
         },
         "tools": {
           "expected": 1,
@@ -7071,9 +7071,9 @@
           "matched": 0
         },
         "must_fire": {
-          "expected": 2,
+          "expected": 1,
           "false_positives": 0,
-          "matched": 2
+          "matched": 1
         },
         "tools": {
           "expected": 1,
@@ -18740,9 +18740,9 @@
           "matched": 0
         },
         "must_fire": {
-          "expected": 1,
+          "expected": 0,
           "false_positives": 0,
-          "matched": 1
+          "matched": 0
         },
         "tools": {
           "expected": 1,
@@ -22664,7 +22664,7 @@
       "provenance": "migrated_from_legacy"
     }
   ],
-  "digest": "dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50",
+  "digest": "f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043",
   "lane_a": {
     "eligible": false,
     "gates": [
@@ -23023,7 +23023,7 @@
       "false_positives": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "true_positives": 67
+      "true_positives": 63
     },
     "evidence_completeness": {
       "completeness": 1.0,

@@ -1,6 +1,6 @@
 {
   "case": "access_modes/read_only_tool",
-  "notes": "Read-only tool: filesystem read evidence allowed; write/execute rules must not fire.",
+  "notes": "Read-only tool that looks up a string: it touches no file, and write/execute rules must not fire.",
   "agents": [
     {
       "framework": "langchain",
@@ -22,13 +22,12 @@
       ]
     }
   ],
-  "must_fire": [
-    "CAP_filesystem"
-  ],
+  "must_fire": [],
   "must_not_fire": [
     "CAP_file_write",
     "CAP_shell",
-    "CAP_subprocess_shell"
+    "CAP_subprocess_shell",
+    "CAP_filesystem"
   ],
   "evidence_refs": [
     "agent.py"

@@ -26,6 +26,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   code-running call, the tool shows that call and the path to it; otherwise
   what it can do is reported as not determined. Findings, scores, gates, exit codes and the
   `incomplete` status of such a project do not change. No new dependency.
+- **`CAP_other`** (medium) reports a capability that has no rule of its own,
+  such as email or a cloud service, under its own name.
+
+### Fixed
+
+- **An agent that only calls a model is no longer reported as accessing files**
+  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)). A capability
+  without a rule of its own was reported as `CAP_filesystem`. How an agent is
+  built (model, memory, planner, delegation, retrieval, MCP connections) now
+  gives no capability finding; the report still lists it under the agent and in
+  the tool surface. A framework's browser capability is reported as
+  `CAP_browser`, and other access as `CAP_other`. **Findings, scores and
+  baselines can change:** false `CAP_filesystem` findings disappear, and a
+  suppression or policy on `CAP_filesystem` does not match `CAP_other`.
 
 ## [2.21.0] - 2026-12-28
 

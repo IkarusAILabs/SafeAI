@@ -30,10 +30,11 @@
     }
   ],
   "must_fire": [
-    "CAP_s3",
+    "CAP_s3"
+  ],
+  "must_not_fire": [
     "CAP_filesystem"
   ],
-  "must_not_fire": [],
   "evidence_refs": [
     "agent.py"
   ],
