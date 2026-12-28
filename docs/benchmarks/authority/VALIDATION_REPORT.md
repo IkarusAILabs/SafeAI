@@ -107,7 +107,7 @@ end-to-end exercised authority attribution coverage 0.5532 (78/141),
 
 ## Methodology (what the numbers prove)
 
-- 56 cases pair minimal agent/IaC inputs with hand-verified,
+- 58 cases pair minimal agent/IaC inputs with hand-verified,
   implementation-independent canonical gold truth
   (`truth_schema_version: "2.0"`, `annotation: {basis:
   human_reviewed_source, confidence}`): human agents, tools,
@@ -126,7 +126,7 @@ end-to-end exercised authority attribution coverage 0.5532 (78/141),
 - Baseline pairs assert an expected materiality per entry
   (`NO_CHANGE … AUTHORITY_ESCALATION … UNKNOWN_CHANGE`) plus whether
   the surface should show it (`surface_expected`). Entries outside
-  the surface model are counted blind spots (3), with detection still
+  the surface model are counted blind spots (1), with detection still
   enforced via findings/summary channels — explicit per-entry gold,
   not a hidden hatch.
 - Lane-A verdicts are per-class (capability detection, identity
@@ -211,7 +211,7 @@ accuracy without coverage does not graduate.
    tools, still land in `unknown:unattributed` (63/141 caps).
    Findings still fire.
 2. `agent_uses_tool` edges are beyond the current model (5 gold edges
-   `resolvable: false`, relationship coverage 0.9451; excluded from
+   `resolvable: false`, relationship coverage 0.9519; excluded from
    P/R denominators — never scored as correct).
 3. Surface-blind material entries: 1 (a legacy code-tool baseline
    pair); detection via findings/summary enforced instead.
@@ -323,3 +323,12 @@ accuracy without coverage does not graduate.
   79/142 to 78/141 because one false attributed capability is gone.
   Digests moved from `fb62e30a…` and `5bae705a…` to `8ffa0c01…` and
   `f25c1b2e…`.
+- 2026-12-28, text only: three figures outside the results section were
+  left from earlier versions and are corrected from `evaluation.json`.
+  The methodology said 56 cases; the corpus has had 58 since its first
+  committed evaluation (`efbe3d3`). It said 3 surface-blind entries,
+  which was right until #334 made it 1. The blind-spot list gave
+  relationship coverage 0.9451 (86/91), right for that first evaluation;
+  it was 0.9524 (100/105) from #334 and is 0.9519 (99/104) since #437.
+  No truth, outcome or digest changed. `tests/test_validation_report.py`
+  now compares these figures with `evaluation.json`.
