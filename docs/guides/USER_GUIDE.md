@@ -605,8 +605,9 @@ JSON report has the list under `script_tools`:
   when the program starts, code inside packages, other packages of the same
   repository, and calls inside template literals. A method that only prepares
   or previews a tool call is not counted either.
-- `call_limit_reached` is `true` when a very large scan, or a tool that calls very many functions, reached a limit
-  of SafeAI. Results can then be missing for that reason.
+- `call_limit_reached` is `true` when a very large scan, or a tool that calls
+  very many functions, reached a limit of SafeAI. Results can then be missing
+  for that reason.
 - **Nothing else changes.** There are no findings for these tools, and they are
   not in the score, the tool surface, the baseline comparison or any gate. The
   files still count as unread, so a TypeScript project stays `incomplete`.

@@ -33,8 +33,9 @@ from safeai.analysis.script_tokens import (
 )
 
 MAX_CALLS = 3
-#: Functions visited for one tool, and calls looked at in one scan. Real
-#: projects stay far below; the second bounds what a hostile one can cost.
+#: Functions visited for one tool, and calls looked at in one scan. Of 1,622
+#: tools in 12 projects one reached the first: it runs a whole agent. The
+#: second bounds what a hostile project can cost.
 _MAX_VISITS = 400
 _MAX_STEPS = 3_000_000
 _FILES_KEPT = 400
