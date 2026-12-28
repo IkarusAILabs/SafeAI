@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that did not exist was read as empty, so the scan ran without it and said
   nothing. The scan now stops before it starts, with exit code 2. The default
   files under `.safeai/` remain optional.
+- **`import logging, subprocess` no longer counts as running a shell** when
+  only `logging` is used. Using any module from the same import line kept the
+  line as a high `CAP_shell` finding. An import stays reported when it is the
+  only sign of a call, as in `import logging, subprocess as sp` with
+  `sp.run()`. Findings are only removed, so a gate that compares with a
+  baseline does not fail. With `--strict-suppressions`, delete a suppression
+  whose finding is gone.
 
 ## [2.20.0] - 2026-12-28
 
