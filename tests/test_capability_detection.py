@@ -55,9 +55,56 @@ def test_s3_boto3():
     assert any(f["rule_id"] == "CAP_s3" for f in findings)
 
 
+def test_s3_boto3_double_quotes():
+    findings = _run_analyzer('import boto3\ns3 = boto3.client("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
 def test_s3_resource():
     findings = _run_analyzer("from boto3 import resource\ns3 = resource('s3')\n")
     assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_boto3_resource():
+    findings = _run_analyzer('import boto3\ns3 = boto3.resource("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_service_name_kwarg():
+    findings = _run_analyzer('import boto3\ns3 = boto3.client(service_name="s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_service_name_kwarg_after_other_args():
+    findings = _run_analyzer(
+        'import boto3\ns3 = boto3.client(region_name="us-east-1", service_name=\'s3\')\n'
+    )
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_session_client():
+    findings = _run_analyzer('import boto3\ns3 = boto3.Session().client("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_client_class_and_methods():
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("client = S3Client()\n"))
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("s3.put_object(Bucket='b', Key='k')\n"))
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("s3.get_object(Bucket='b', Key='k')\n"))
+
+
+def test_boto3_non_s3_services_are_not_reported_as_s3():
+    for code in (
+        'import boto3\nclient = boto3.client("bedrock-runtime")\n',
+        'import boto3\nddb = boto3.resource("dynamodb")\n',
+        'import boto3\nses = boto3.client("ses")\n',
+        'import boto3\nsm = boto3.client("secretsmanager")\n',
+        "import boto3\n",
+        "from boto3 import client\n",
+        "import boto3\nclient = boto3.client(service)\n",
+    ):
+        findings = _run_analyzer(code)
+        assert all(f["rule_id"] != "CAP_s3" for f in findings), f"unexpected CAP_s3 for: {code!r}"
 
 
 def test_slack_sdk():

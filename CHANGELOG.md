@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`CAP_s3` no longer flags every `boto3` import as S3 access**
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)). Bare
+  `import boto3` / `from boto3` statements and calls for other AWS services
+  such as `bedrock-runtime`, `dynamodb`, `ses`, or `secretsmanager` no longer
+  trigger `CAP_s3`, while S3 clients/resources (`client("s3")`,
+  `resource("s3")`, `service_name="s3"`, `boto3.Session().client("s3")`,
+  `S3Client`, `s3.put*`, `s3.get*`) remain detected.
 - **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
 - **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
   ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes
