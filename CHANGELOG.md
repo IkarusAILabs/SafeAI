@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A missing `--rules` folder is now an error (exit 2)** instead of
+  silently falling back to built-in rules, so CI cannot pass with custom
+  rules never loaded. The one-line error names the invalid path.
 - **MCP tool names no longer gain capabilities from unrelated words**
   ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
   match whole words and product families instead of any substring, so

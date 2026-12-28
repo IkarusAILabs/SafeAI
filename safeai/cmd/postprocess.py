@@ -128,6 +128,11 @@ class ScanPostProcessor:
             print(f"safeai scan: {self.args.directory}: {what}; give the project directory "
                   "to scan", file=sys.stderr)
             return 2
+        if getattr(self.args, "rules", None) and not os.path.isdir(self.args.rules):
+            what = "a file" if os.path.exists(self.args.rules) else "not found"
+            print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
+                  "to load", file=sys.stderr)
+            return 2
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
