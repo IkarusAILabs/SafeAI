@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sys
 
-SAFEAI_VERSION = "2.19.0"
+SAFEAI_VERSION = "2.20.0"
 VERSION_FLAGS = ("--version", "-V")
 
 
