@@ -1,0 +1,51 @@
+name: Bug report
+description: Report something that doesn't work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please remove passwords, API keys and
+        private code from anything you paste here. For a security
+        vulnerability, please follow [SECURITY.md](https://github.com/IkarusAILabs/SafeAI/blob/main/SECURITY.md)
+        instead of opening a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did SafeAI do?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      description: The exact command, with any secrets or private paths removed.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: safeai-version
+    attributes:
+      label: SafeAI version
+      description: Output of `safeai --version`.
+      placeholder: "e.g. 2.19.0"
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      placeholder: "e.g. 3.12"
+  - type: input
+    id: operating-system
+    attributes:
+      label: Operating system
+      placeholder: "e.g. Ubuntu 24.04, macOS 15, Windows 11"
