@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`safeai scan --help` descriptions for core scan options**
+  ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
+  and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,
+  `--fail-on`, and `--verbose`, along with a regression test ensuring every
+  `scan` argument defines help text.
+
 ### Fixed
 
 - **A mistyped `--suppressions` or `--exceptions` path is an error.** A file
