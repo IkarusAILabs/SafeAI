@@ -490,6 +490,27 @@ client = storage.Client()
 
 ---
 
+### CAP_other
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_other` |
+| **Name** | Other Capability |
+| **Description** | Capability without a rule of its own, such as email or a cloud service |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
+
+**Evidence example:** an n8n workflow with an email node gives `Capability discovered: email`.
+
+**Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
+
+**Recommendation:** Check what the capability can reach, and limit its credentials and approval to what the agent needs.
+
+---
+
 ### CAP_browser_playwright
 
 | Field | Value |

@@ -105,12 +105,32 @@ RULE_BY_CAP = {
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
     "jira": "CAP_jira",
+    "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
     "browser_selenium": "CAP_browser_selenium",
     "browser_use": "CAP_browser_use",
     "gcp": "CAP_gcp",
     "package_manager": "CAP_package_manager",
 }
+
+#: How an agent is built, not what it may touch. These are listed in the tool
+#: surface and the agent record, and get no finding of their own.
+DESCRIPTIVE_CAPABILITIES = frozenset({
+    "cloud_model", "delegation", "external_model_api", "human_approval", "mcp",
+    "mcp_integration", "memory", "multi_agent", "multi_agent_or_delegation", "planner",
+    "planner_chain", "planner_kernel", "rag",
+})
+#: A capability with neither a rule nor an entry above: shown as what it is.
+OTHER_RULE = "CAP_other"
+
+
+def capability_rule(name):
+    """The rule for a capability a framework parser found, or ``None`` for no finding."""
+    name = str(name).lower()
+    if name in DESCRIPTIVE_CAPABILITIES:
+        return None
+    return RULE_BY_CAP.get(name) or RULE_BY_CAP.get(name.split("_", 1)[0], OTHER_RULE)
+
 
 CATEGORY_BY_CAP = {
     "shell": "Shell",
@@ -210,9 +230,9 @@ class CapabilityAnalyzer:
             path = entry["path"]
             cap_name = entry["cap_name"]
             cap_category = entry["cap_category"]
-            normalized = cap_name.split("_", 1)[0] if "_" in cap_name else cap_name
-            normalized = normalized if normalized in RULE_BY_CAP else cap_name
-            rule_id = RULE_BY_CAP.get(normalized, "CAP_filesystem")
+            rule_id = capability_rule(cap_name)
+            if rule_id is None:
+                continue
             rule = rule_map.get(rule_id, {})
             key = (path, cap_name, cap_category)
             if key in seen:
@@ -296,7 +316,7 @@ class CapabilityAnalyzer:
                         if key in seen:
                             continue
                         seen.add(key)
-                        rule_id = RULE_BY_CAP.get(cap, "CAP_filesystem")
+                        rule_id = RULE_BY_CAP[cap]
                         rule = rule_map.get(rule_id, {})
                         findings.append(_finding(
                             rule_id,
