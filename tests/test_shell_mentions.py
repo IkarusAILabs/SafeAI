@@ -23,6 +23,10 @@ def _lines(source, rule_id, path="app.py"):
     "# subprocess.run(command)\nVALUE = 1\n",
     '"""Wraps subprocess.run()."""\n\n\ndef f():\n    """Uses os.system."""\n',
     "from .subprocess_terminal import Terminal\n",
+    # Another module on the same line is used; subprocess is not.
+    "import logging, subprocess\n\nlogging.info('x')\n",
+    "import subprocess, sys as system\n\nsystem.exit(0)\n",
+    "from asyncio import sleep, subprocess\n\nOUT = subprocess.PIPE\nsleep(1)\n",
     # A type beside a call that has nothing to do with it.
     "import subprocess\n\n\ndef f(p: Annotated[subprocess.Popen, Field(gt=0)]):\n    return p\n",
 ])
@@ -44,6 +48,12 @@ def test_a_mention_is_not_reported(source):
     ("from tools.subprocess import go\n\ngo('ls')\n", [1]),
     ("from subprocess import *\n\nrun(['ls'])\n", [1]),
     ("def f():\n    import subprocess as sp\n    return sp.run(['ls'])\n", [2]),
+    # Several modules on one line.
+    ("import logging, subprocess\n\nlogging.info('x')\nsubprocess.run(['ls'])\n", [4]),
+    ("import logging, subprocess as sp\n\nlogging.info('x')\nsp.run(['ls'])\n", [1]),
+    ("import logging, tools.subprocess as go\n\ngo.start('ls')\n", [1]),
+    ("from asyncio import sleep, subprocess as sp\n\nsp.create(['ls'])\n", [1]),
+    ("from tools.subprocess import a, subprocess\n\na('ls')\n", [1]),
     # Handed on instead of called.
     ("import subprocess\n\nRUN = partial(subprocess.run, check=True)\n", [3]),
     ("import subprocess\n\nrun = getattr(subprocess, 'run')\n", [3]),
