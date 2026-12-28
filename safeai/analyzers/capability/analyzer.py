@@ -11,6 +11,7 @@ Operates in two passes:
 import ast
 import re
 
+from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
 
 CAP_PATTERNS = {
@@ -18,7 +19,8 @@ CAP_PATTERNS = {
     "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
-    "code_exec": re.compile(r"exec\(|eval\(", re.IGNORECASE),
+    # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
+    "code_exec": re.compile(r"(?<!\w)(?:exec|eval)\(", re.IGNORECASE),
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),
     "kubernetes": re.compile(r"import kubernetes|from kubernetes|kubectl|kube_config|KubeConfig|k8s", re.IGNORECASE),
     "redis": re.compile(r"import redis|from redis|Redis\(|redis\.StrictRedis|redis\.Redis", re.IGNORECASE),
@@ -247,6 +249,9 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
+                shell = CAP_PATTERNS["shell"]
+                mentions = (starts_no_process(content, shell)
+                            if path.endswith(".py") and shell.search(content) else frozenset())
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
@@ -285,7 +290,7 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
-                        if not pattern.search(line):
+                        if not pattern.search(line) or (cap == "shell" and i in mentions):
                             continue
                         key = (path, cap, i)
                         if key in seen:
