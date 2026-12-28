@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A mistyped `--suppressions` or `--exceptions` path is an error.** A file
+  that did not exist was read as empty, so the scan ran without it and said
+  nothing. The scan now stops before it starts, with exit code 2. The default
+  files under `.safeai/` remain optional.
 - **A JSON report works as a baseline when a finding contains a secret.**
   SafeAI recomputed each fingerprint from the report's evidence, where
   secrets are already masked. The result could differ from the stored
