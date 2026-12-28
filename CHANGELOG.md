@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mcp_server` adapter no longer flags FastMCP client-only imports (`fastmcp.Client`, `fastmcp.client.*`) as MCP servers**
   ([#504](https://github.com/IkarusAILabs/SafeAI/issues/504)). Files that import
   both `Client` and `FastMCP` or `import fastmcp` are still detected.
+- **`SKILL_HARDCODED_SECRET` points at the line of the secret.** It pointed
+  at the line that defines the skill, which could be far from the secret.
+  Severity, message and fingerprint do not change, so baselines and
+  suppressions still match. The fingerprint is still computed from the line
+  of the skill.
 - **`safeai scan` validates output directories for `--ocsf`, `--ssf-set`, `--digest-file`, and `--experimental-attestation` before scanning.**
   Missing or non-directory parent paths now print a one-line error and exit
   with code 2 before the scan starts instead of failing with a traceback
