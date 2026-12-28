@@ -164,6 +164,60 @@ class TestToolDefAnalyzer:
             findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
             assert len(findings) == 1
 
+    def test_tool_shell_access_ignores_docstring_and_comments(self):
+        with tempfile.TemporaryDirectory() as td:
+            code = (
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def add(a: int, b: int) -> int:\n"
+                '    """Add two numbers. Never uses subprocess or os.system."""\n'
+                "    # Does not call popen either\n"
+                "    return a + b\n"
+            )
+            _write(td, "tools.py", code)
+            report = run_scan(td)
+            findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+            assert findings == []
+
+    def test_tool_shell_access_resolves_imported_and_aliased_calls(self):
+        cases = [
+            (
+                "from os import system\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str) -> int:\n"
+                '    """Run a saved job."""\n'
+                "    return system(name)\n"
+            ),
+            (
+                "from subprocess import run\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str):\n"
+                "    return run([name])\n"
+            ),
+            (
+                "import subprocess as sp\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str):\n"
+                "    return sp.run([name])\n"
+            ),
+            (
+                "import asyncio\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "async def run_job(name: str):\n"
+                "    return await asyncio.create_subprocess_shell(name)\n"
+            ),
+        ]
+        for code in cases:
+            with tempfile.TemporaryDirectory() as td:
+                _write(td, "tools.py", code)
+                report = run_scan(td)
+                findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+                assert len(findings) == 1, f"expected TOOL_SHELL_ACCESS for:\n{code}"
+
     def test_tool_dangerous_params(self):
         with tempfile.TemporaryDirectory() as td:
             code = (

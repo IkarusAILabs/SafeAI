@@ -10,10 +10,26 @@ Examines tool function bodies in Python code for security risks:
 import ast
 import re
 
-from safeai.analysis.semantic import _name_of
+from safeai.analysis.semantic import _name_of, build_semantic_document, resolve_symbol
 from safeai.analyzers import register_analyzer
 
-_SHELL_RE = re.compile(r"subprocess|os\.system|popen|os\.popen|shell\s*=\s*True", re.IGNORECASE)
+_SHELL_CALL_PREFIXES = (
+    "subprocess.",
+    "os.exec",
+    "os.spawn",
+    "asyncio.create_subprocess_",
+)
+_SHELL_CALL_EXACT = frozenset({
+    "os.system",
+    "os.popen",
+    "pty.spawn",
+})
+_SHELL_METHOD_NAMES = frozenset({
+    "create_subprocess_shell",
+    "create_subprocess_exec",
+    "subprocess_shell",
+    "subprocess_exec",
+})
 _EXEC_RE = re.compile(r"\bexec\(|\beval\(|os\.system", re.IGNORECASE)
 _WRITE_RE = re.compile(r"\bopen\([^)]*[\"'](?:w|a|x|r\+)[bt+]?[\"']", re.IGNORECASE)
 _DELETE_RE = re.compile(r"\bos\.(remove|unlink|rmdir|removedirs|rename|replace)\b", re.IGNORECASE)
@@ -105,8 +121,9 @@ class ToolDefAnalyzer:
                 ))
 
             # --- Shell access ---
-            func_source = ast.get_source_segment(content, func_node) or ""
-            if _SHELL_RE.search(func_source):
+            doc = build_semantic_document(path, content)
+            if self._has_shell_call(func_node, doc):
+                func_source = ast.get_source_segment(content, func_node) or ""
                 findings.append(_base_finding(
                     "TOOL_SHELL_ACCESS",
                     rule_map.get("TOOL_SHELL_ACCESS", {}),
@@ -133,6 +150,47 @@ class ToolDefAnalyzer:
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _has_shell_call(func_node, doc):
+        """Return True if the tool body invokes a shell or subprocess call."""
+        local_imports = {}
+        local_from_imports = {}
+        for stmt in func_node.body:
+            for node in ast.walk(stmt):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        local = alias.asname or alias.name.split(".")[0]
+                        local_imports[local] = alias.name
+                elif isinstance(node, ast.ImportFrom):
+                    base = node.module or ""
+                    for alias in node.names:
+                        local = alias.asname or alias.name
+                        local_from_imports[local] = f"{base}.{alias.name}" if base else alias.name
+
+        for stmt in func_node.body:
+            for node in ast.walk(stmt):
+                if not isinstance(node, ast.Call):
+                    continue
+                cname = _name_of(node.func)
+                if not cname:
+                    continue
+                if cname in local_from_imports:
+                    resolved = local_from_imports[cname]
+                else:
+                    first = cname.split(".", 1)[0]
+                    if first in local_imports:
+                        resolved = f"{local_imports[first]}{cname[len(first):]}"
+                    else:
+                        resolved = resolve_symbol(doc, cname) or cname
+                low = resolved.lower()
+                if (
+                    low in _SHELL_CALL_EXACT
+                    or any(low.startswith(prefix) for prefix in _SHELL_CALL_PREFIXES)
+                    or low.rsplit(".", 1)[-1] in _SHELL_METHOD_NAMES
+                ):
+                    return True
+        return False
 
     @staticmethod
     def _has_input_validation(func_node):

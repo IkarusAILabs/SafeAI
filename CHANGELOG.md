@@ -53,6 +53,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`TOOL_SHELL_ACCESS` now inspects resolved AST calls instead of raw function text**
+  ([#518](https://github.com/IkarusAILabs/SafeAI/issues/518)). Docstrings or
+  comments mentioning words such as `subprocess` no longer trigger false
+  positives, while imported and aliased shell calls (`from os import system`,
+  `from subprocess import run`, `import subprocess as sp`,
+  `asyncio.create_subprocess_shell`, etc.) are detected.
 - **Secrets are masked in every report, whatever their format.** SafeAI
   detected some hardcoded secrets but showed them, in full or in part, in the
   JSON, SARIF and HTML reports, the manifest and the local registry: JSON Web
