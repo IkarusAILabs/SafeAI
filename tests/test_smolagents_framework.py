@@ -92,6 +92,86 @@ def test_comment_or_string_mentioning_smolagents_is_not_detected():
     assert not parser.detect("smolagents_helper.py", "import smolagents_helper\n")
 
 
+def test_smolagents_tool_subclass_attributes_shell_and_clears_warning(tmp_path):
+    sample = tmp_path / "class_tool.py"
+    sample.write_text(
+        "import subprocess\n"
+        "from smolagents import Tool, ToolCallingAgent\n\n"
+        "class RunCmd(Tool):\n"
+        '    name = "run_cmd"\n'
+        '    description = "Run a command."\n'
+        '    inputs = {"cmd": {"type": "string", "description": "Command"}}\n'
+        '    output_type = "string"\n\n'
+        "    def forward(self, cmd: str) -> str:\n"
+        "        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n\n"
+        "agent = ToolCallingAgent(tools=[RunCmd()], model=None)\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    assert "smolagents" in report["detected_frameworks"]
+    run_cmd_surface = next(
+        entry for entry in report["tool_surface"]
+        if (entry.get("tool") or {}).get("name") == "run_cmd"
+    )
+    assert any(c["name"] == "shell_execution" for c in run_cmd_surface["capabilities"])
+    assert report["analysis_completeness"].get("unrecognised_tools") is None
+
+
+def test_smolagents_tool_subclass_without_name_uses_class_name(tmp_path):
+    sample = tmp_path / "unnamed_tool.py"
+    sample.write_text(
+        "import subprocess\n"
+        "import smolagents as sa\n\n"
+        "class ShellRunner(sa.Tool):\n"
+        "    def forward(self, cmd: str) -> str:\n"
+        "        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n\n"
+        "agent = sa.ToolCallingAgent(tools=[ShellRunner()], model=None)\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    surface = next(
+        entry for entry in report["tool_surface"]
+        if (entry.get("tool") or {}).get("name") == "ShellRunner"
+    )
+    assert any(c["name"] == "shell_execution" for c in surface["capabilities"])
+    assert report["analysis_completeness"].get("unrecognised_tools") is None
+
+
+def test_unrelated_tool_base_class_is_not_treated_as_smolagents_tool(tmp_path):
+    sample = tmp_path / "other_tool.py"
+    sample.write_text(
+        "import subprocess\n"
+        "from smolagents import ToolCallingAgent, tool\n"
+        "from mylib import Tool\n\n"
+        "@tool\n"
+        "def ping() -> str:\n"
+        '    """Ping."""\n'
+        '    return "ok"\n\n'
+        "class Helper(Tool):\n"
+        '    name = "helper"\n\n'
+        "    def forward(self, cmd: str) -> str:\n"
+        "        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n\n"
+        "agent = ToolCallingAgent(tools=[ping], model=None)\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    tool_names = [
+        (entry.get("tool") or {}).get("name")
+        for entry in report["tool_surface"]
+        if entry["tool_key"] != "unknown:unattributed"
+    ]
+    assert "helper" not in tool_names
+    assert "Helper" not in tool_names
+    unattributed = next(
+        entry for entry in report["tool_surface"]
+        if entry["tool_key"] == "unknown:unattributed"
+    )
+    assert any(c["name"] == "shell_execution" for c in unattributed["capabilities"])
+
+
 def test_other_library_code_agent_and_model_are_ignored(tmp_path):
     sample = tmp_path / "mixed.py"
     sample.write_text(
