@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **GitHub Actions workflows no longer break analysis or read as MCP
+  configuration.** YAML 1.1 reads a workflow's `on:` key as `True`, which
+  crashed the model-configuration extractor: every repository with a
+  workflow was reported as incompletely analysed, and `--strict-analysis`
+  exited 2. A workflow that only mentions MCP also received
+  `MCP_AUTH_MISSING` and similar findings. Structured MCP configuration is
+  still reported.
 - **Authority in a helper function was dropped without a trace.** When a
   tool called a helper in the same file, a shell, file or HTTP call in
   that helper was in most frameworks reported neither for the tool nor as
