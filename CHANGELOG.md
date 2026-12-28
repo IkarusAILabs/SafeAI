@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A missing `--rules` folder is now an error (exit 2)** instead of
+  silently falling back to built-in rules, so CI cannot pass with custom
+  rules never loaded. The one-line error names the invalid path.
 - **A scan no longer reads as complete when most of the source was never
   read.** A TypeScript agent with a shell tool beside a two-field
   `package.json` was reported as `complete` with a score of 100, and
