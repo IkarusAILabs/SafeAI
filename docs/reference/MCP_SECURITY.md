@@ -29,6 +29,27 @@ MCP is a significant security surface because:
 
 SafeAI performs static analysis of MCP configurations found in your project. It identifies:
 
+### Which Files Count as MCP Configuration
+
+A file named like `mcp.json`, `mcp.yaml` or `team-mcp.yml` always counts.
+Any other JSON or YAML file counts when it mentions MCP and defines servers
+or tools, at any depth and whatever its name:
+
+- `mcpServers`, `mcp_servers`, `mcp.servers`, `context_servers` or `mcps`
+- an `mcp` block with servers, tools, endpoints or permissions
+- `servers` whose entries have a `command` or a URL, or `servers` beside `tools`
+- a server entry on its own: a transport with a `command` or URL, or a
+  `command` with `args` that mention MCP
+- `*_server_params` blocks and hosted tools of `type: mcp`
+- a registry `server.json`, an `mcp_config` bundle, a Kubernetes
+  `kind: MCPServer`, or a Smithery `startCommand`
+- a list of tools with input schemas or descriptions
+
+A mention alone does not count, for example in a lockfile, a translation or
+a compiler path. Neither does a commented-out server. In a GitHub Actions
+workflow only the top-level keys count. If SafeAI misses your format, name
+the file `*mcp.json` or `*mcp.yaml` and it will be checked.
+
 ### MCP Assets
 
 | Asset | Detection Method | Description |
