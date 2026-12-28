@@ -30,6 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gates and exit codes. A script that reads findings from the terminal
   text should use `--json`, or pass `--all-findings`.
 
+### Fixed
+
+- **MCP tool names no longer gain capabilities from unrelated words**
+  ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
+  match whole words and product families instead of any substring, so
+  `get_report` is no longer `github` and `read_storage` is no longer `rag`.
+  A bare `query` tool implies `databases` only when its server names a
+  database. More database products are recognised.
+  **Upgrade note:** some tools gain a capability they should have had, for
+  example `redis_set` (`databases`), `gitStatus` (`github`) and `call-api`
+  (`external_apis`). With a baseline from an earlier version,
+  `--fail-on-escalation` and `--fail-on-authority-change` can report these
+  on unchanged files. Review them once, then refresh the baseline.
+
 ## [2.19.0] - 2026-12-28
 
 ### Added

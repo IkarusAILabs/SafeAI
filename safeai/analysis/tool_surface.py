@@ -11,6 +11,7 @@ new parsing, no file access, no execution — and is fully sorted so that
 serialising it is byte-deterministic.
 """
 
+import itertools
 import json
 import re
 
@@ -44,29 +45,27 @@ _TRAILING_DIGITS_RE = re.compile(r"^([a-z]{2,})\d+$")
 # reviewable and can move to YAML later without a code change.
 # Multi-word entries (containing "_") match contiguous token sequences;
 # single-word entries match whole tokens (including adjacent-token joins so
-# CamelCase acronyms like SQLite / WebHook still match).
+# CamelCase acronyms like SQLite / WebHook still match). These terms apply to
+# tool names and descriptions alike.
 _DOMAIN_TERMS = (
     ("filesystem", "Filesystem", (
         "file", "files", "filepath", "filepaths", "filename", "filenames",
         "filesystem", "readfile", "writefile", "editfile", "deletefile",
         "listfiles", "openfile", "savefile", "copyfile", "movefile",
-        "directory", "directories", "subdirectory", "subdirectories",
-        "mkdir", "readdir", "path", "paths", "fs",
+        "directory", "subdirectory",
+        "path", "paths", "filesystems",
     )),
     ("shell", "Shell", (
-        "shell", "shells", "powershell", "pwsh", "bash", "zsh", "cmd",
+        "shell", "shells", "powershell", "bash",
         "exec", "execute", "executes", "executing", "executed", "execution",
-        "executor", "executors", "command", "commands", "terminal",
+        "executor", "executors", "command", "commands", "commandline", "terminal",
         "terminals", "subprocess", "subprocesses",
     )),
     ("databases", "Databases", (
-        "sql", "runsql", "db", "dbquery", "database", "databases", "table",
-        "tables", "postgres", "postgresql", "pg", "psql", "mysql", "mariadb",
-        "sqlite", "mssql", "sqlserver", "tsql", "nosql", "bigquery",
-        "snowflake", "mongodb", "mongo", "redis", "duckdb", "clickhouse",
-        "dynamodb", "supabase", "cockroachdb", "cassandra", "neo4j", "oracle",
-        "redshift", "firestore", "influxdb", "elasticsearch", "opensearch",
-        "spanner", "athena", "trino", "presto",
+        "sql", "runsql", "dbquery", "database", "databases", "table",
+        "tables", "datatable", "datatables", "airtable", "postgres",
+        "postgresql", "psql", "mysql", "sqlite", "mssql", "sqlserver",
+        "tsql", "nosql", "bigquery",
     )),
     ("cloud", "Cloud", (
         "aws", "azure", "gcp", "s3", "blob", "blobs", "bucket", "buckets",
@@ -74,42 +73,92 @@ _DOMAIN_TERMS = (
         "cloudsql",
     )),
     ("github", "GitHub", (
-        "github", "git", "pull_request", "pull_requests",
-        "repo", "repos", "repository", "repositories",
+        "github", "repo", "repos", "repository", "repositories",
     )),
     ("slack", "Slack", ("slack", "channel", "channels")),
     ("email", "Email", (
-        "email", "emails", "mail", "mails", "mailer", "mailbox",
-        "sendmail", "gmail", "webmail", "smtp", "imap",
+        "email", "emails", "emailed", "emailing", "mail", "mails", "mailer", "mailbox",
+        "sendmail", "gmail", "webmail", "smtp",
     )),
     ("browser", "Browser", ("browser", "browsers", "playwright", "selenium", "puppeteer")),
     ("memory", "Memory", (
-        "memory", "memories", "embed", "embeds", "embedded", "embedding",
+        "memory", "embed", "embeds", "embedded", "embedding",
         "embeddings", "vector", "vectors", "vectorstore", "vectorstores",
-        "recall", "recalls",
+        "recall", "recalls", "recalled", "recalling",
     )),
     ("rag", "RAG", (
         "rag", "retrieve", "retrieves", "retrieved", "retrieving",
         "retrieval", "retriever", "retrievers", "index", "indexes",
-        "indices", "indexed", "indexing", "reindex", "reindexing",
+        "indexed", "indexing", "reindex", "reindexing",
         "knowledge",
     )),
     ("external_apis", "External APIs", (
         "http", "https", "request", "requests",
-        "webhook", "webhooks", "fetch_url", "fetch_urls",
+        "webhook", "webhooks",
     )),
     ("human_approval", "Human Approval", (
         "approval", "approvals", "approve", "approved", "approves",
-        "approving", "confirm", "confirms", "confirmed", "confirming",
-        "confirmation",
+        "confirm", "confirms", "confirmed", "confirming",
+        "confirmation", "confirmations", "disapprove", "disapproval",
     )),
 )
 
-# Identifier-only terms that carry high false-positive risk in prose
-# descriptions (e.g. "Add a note through the notes API"), so they are matched
-# only against the tool name.
+# Product families whose names extend a distinctive stem (cloudflare,
+# browserbase, mailgun) or end in one (pgvector, execsql, dockerfile). Each
+# entry is (prefixes, suffixes). Listing every product would keep missing some.
+_DOMAIN_AFFIXES = {
+    "filesystem": ((), ("file", "files")),
+    "shell": (("shell", "bash", "exec"), ()),
+    "databases": (("sql", "mysql", "postgres", "database"), ("sql",)),
+    "cloud": (("cloud", "awscli"), ()),
+    "github": (("github",), ()),
+    "slack": (("slack",), ()),
+    "email": (("mail",), ("mail",)),
+    "browser": (("browser",), ()),
+    "memory": (("memory", "vector"), ("vector",)),
+    "rag": (("knowledge",), ()),
+    "external_apis": (("http",), ()),
+}
+
+# Ordinary words that only look like members of the families above.
+_AFFIX_EXCEPTIONS = frozenset((
+    "profile", "profiles", "executive", "executives", "shellfish", "slacks",
+    "cloudy", "knowledgeable", "blackmail", "imdb", "tmdb", "adb", "gdb",
+))
+
+# Terms matched against the tool name only. In a description they are too often
+# ordinary words ("the notes API", "in the db", "recent git activity"), and a
+# domain read from prose fails baseline gates on unchanged files.
 _TOOL_NAME_DOMAIN_TERMS = {
-    "external_apis": ("api", "apis"),
+    "filesystem": ("fs", "mkdir", "readdir", "directories", "subdirectories"),
+    "shell": ("cmd", "pwsh", "zsh"),
+    "databases": (
+        "db", "pg", "mariadb", "mongodb", "mongo", "redis", "clickhouse",
+        "supabase", "cassandra", "neo4j", "oracle", "snowflake", "redshift",
+        "firestore", "elasticsearch", "opensearch", "spanner", "athena",
+        "trino", "presto",
+    ),
+    "github": ("git", "pull_request", "pull_requests"),
+    "email": ("imap",),
+    "memory": ("memories",),
+    "rag": ("indices",),
+    "external_apis": ("api", "apis", "fetch_url", "fetch_urls"),
+    "human_approval": ("approving",),
+}
+
+# Suffixes matched against the tool name only (couchdb_get, githubapi_call).
+_TOOL_NAME_DOMAIN_SUFFIXES = {
+    "databases": ("db",),
+    "external_apis": ("api",),
+}
+
+# Database products that count only as server context for a generic tool: their
+# names are too ambiguous, or their tools too varied, to infer from alone.
+_CONTEXT_PROVIDER_TERMS = {
+    "databases": (
+        "databricks", "neon", "planetscale", "turso", "couchbase", "prisma",
+        "motherduck", "singlestore",
+    ),
 }
 
 # Generic tool terms that only imply a domain when the surrounding server /
@@ -141,21 +190,25 @@ def _strip_trailing_digits(token):
     return match.group(1) if match else token
 
 
-def _tokens_of(text):
+def _tokens_of(text, prose=False):
     """Return ``(tokens, token_set)`` for an identifier or prose string.
 
     ``token_set`` includes raw tokens, digit-stripped variants (``postgres16``
     -> ``postgres``, preserving short names like ``s3``), and adjacent-token
     joins so CamelCase splits such as ``SQLite`` (``sq`` + ``lite``) and
-    ``WebHook`` (``web`` + ``hook``) still match whole terms.
+    ``WebHook`` (``web`` + ``hook``) still match whole terms. With ``prose``,
+    tokens join only inside one word, so separate words never form a term.
     """
-    raw = [t.lower() for t in _TOKEN_SPLIT_RE.split(str(text or "")) if t]
-    norm = [_strip_trailing_digits(t) for t in raw]
-    token_set = set(raw) | set(norm)
-    for seq in (raw, norm):
-        for i in range(len(seq) - 1):
-            token_set.add(seq[i] + seq[i + 1])
-    return norm, token_set
+    text = str(text or "")
+    tokens, token_set = [], set()
+    for chunk in re.split(r"[^A-Za-z0-9]+", text) if prose else (text,):
+        raw = [t.lower() for t in _TOKEN_SPLIT_RE.split(chunk) if t]
+        norm = [_strip_trailing_digits(t) for t in raw]
+        token_set.update(raw, norm)
+        for seq in (raw, norm):
+            token_set.update(a + b for a, b in itertools.pairwise(seq))
+        tokens.extend(norm)
+    return tokens, token_set
 
 
 def _matches_terms(tokens, token_set, terms):
@@ -168,6 +221,27 @@ def _matches_terms(tokens, token_set, terms):
         elif term in token_set:
             return True
     return False
+
+
+def _matches_affixes(tokens, prefixes, suffixes):
+    """Whether a single token starts or ends with one of the given stems."""
+    return any(
+        token not in _AFFIX_EXCEPTIONS
+        and (token.startswith(prefixes) or token.endswith(suffixes))
+        for token in tokens
+    )
+
+
+def _matches_domain(domain, terms, tokens, token_set, is_name):
+    """Whether tokens imply ``domain``; ``is_name`` adds identifier-only terms."""
+    if _matches_terms(tokens, token_set, terms):
+        return True
+    if _matches_affixes(tokens, *_DOMAIN_AFFIXES.get(domain, ((), ()))):
+        return True
+    return is_name and (
+        _matches_terms(tokens, token_set, _TOOL_NAME_DOMAIN_TERMS.get(domain, ()))
+        or _matches_affixes(tokens, (), _TOOL_NAME_DOMAIN_SUFFIXES.get(domain, ()))
+    )
 
 
 def _append_resources(parts, resources):
@@ -224,31 +298,37 @@ def _server_context_text(name, payload, asset=None, include_asset=False):
 
 
 def _domains_for(text, context=None, tool_name=None):
-    tokens, token_set = _tokens_of(text)
-    if tool_name is not None:
-        name_tokens, name_set = _tokens_of(tool_name)
-    else:
-        raw_text = str(text or "").strip()
-        head = raw_text.split(None, 1)[0] if raw_text else ""
-        name_tokens, name_set = _tokens_of(head)
-    ctx_tokens, ctx_set = _tokens_of(context) if context else ([], set())
+    """Infer ``(domain, label)`` pairs from a tool's name and description.
+
+    ``text`` is the name followed by the description; without ``tool_name``
+    its first word is taken as the name. ``context`` describes the server and
+    only disambiguates generic terms such as ``query``.
+    """
+    text = str(text or "").strip()
+    if tool_name is None:
+        tool_name = text.split(None, 1)[0] if text else ""
+    name_tokens, name_set = _tokens_of(tool_name)
+    description = text.removeprefix(tool_name)
+    desc_tokens, desc_set = _tokens_of(description, prose=True)
+    ctx_tokens, ctx_set = _tokens_of(context)
     matched = []
-    for name, label, terms in _DOMAIN_TERMS:
-        if _matches_terms(tokens, token_set, terms):
-            matched.append((name, label))
-            continue
-        name_terms = _TOOL_NAME_DOMAIN_TERMS.get(name)
-        if name_terms and _matches_terms(name_tokens, name_set, name_terms):
-            matched.append((name, label))
-            continue
-        ctx_terms = _CONTEXT_DOMAIN_TERMS.get(name)
+    for domain, label, terms in _DOMAIN_TERMS:
         if (
-            ctx_terms
-            and _matches_terms(tokens, token_set, ctx_terms)
-            and ctx_tokens
-            and _matches_terms(ctx_tokens, ctx_set, terms)
+            _matches_domain(domain, terms, name_tokens, name_set, True)
+            or _matches_domain(domain, terms, desc_tokens, desc_set, False)
         ):
-            matched.append((name, label))
+            matched.append((domain, label))
+            continue
+        generic = _CONTEXT_DOMAIN_TERMS.get(domain)
+        if (
+            generic
+            and _matches_terms(name_tokens + desc_tokens, name_set | desc_set, generic)
+            and (
+                _matches_domain(domain, terms, ctx_tokens, ctx_set, True)
+                or _matches_terms(ctx_tokens, ctx_set, _CONTEXT_PROVIDER_TERMS.get(domain, ()))
+            )
+        ):
+            matched.append((domain, label))
     return matched
 
 

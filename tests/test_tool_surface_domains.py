@@ -220,3 +220,63 @@ def test_database_context_from_asset_aliases_and_env_keys():
         "svc4", ["query"], command=None, env={"API_TOKEN": "postgres://not-a-key"},
     )
     assert "databases" not in _cap_names(env_val_only_report, "mcp_server:svc4")
+
+
+def test_ordinary_words_in_descriptions_do_not_add_domains():
+    """PR #437 review: identifier-only terms must not match a description."""
+    for description in (
+        "Add a note to the user record in the db",
+        "Send a digest of recent git activity",
+        "Open it with the cmd key",
+        "Load the pg document",
+        "Ask the oracle",
+        "List every spanner in the toolbox",
+        "Set the tempo to presto",
+        "Summarise a pull request",
+        "Show the notes API",
+        "Fix the web hook",
+    ):
+        got = {domain for domain, _ in _domains_for(f"do_it {description}", tool_name="do_it")}
+        # "request" is a general term and matched before this change too.
+        assert got <= ({"external_apis"} if "request" in description else set()), description
+
+
+def test_product_families_keep_their_domain():
+    """PR #437 review: products named after a domain stem are still detected."""
+    cases = {
+        "cloudflare_list_workers": "cloud",
+        "cloudinary_upload": "cloud",
+        "awscli_run": "cloud",
+        "airtable_list_records": "databases",
+        "mysqldump": "databases",
+        "sqlcmd": "databases",
+        "execsql": "databases",
+        "couchdb_get": "databases",
+        "browserbase_session_create": "browser",
+        "browserless_run": "browser",
+        "mailgun_send": "email",
+        "mailchimp_list": "email",
+        "pgvector_search": "memory",
+        "knowledgebase_search": "rag",
+        "commandline_run": "shell",
+        "dockerfile_lint": "filesystem",
+        "githubapi_call": "github",
+        "slackbot_post": "slack",
+        "httpx_get": "external_apis",
+    }
+    for name, expected_domain in cases.items():
+        assert expected_domain in dict(_domains_for(name)), name
+    assert "shell" in dict(_domains_for("execsql"))
+    for name in ("get_profile", "list_executives", "imdb_search", "is_portable"):
+        assert _domains_for(name) == [], name
+
+
+def test_query_on_named_database_providers_infers_databases():
+    """PR #437 review: ambiguous product names count as context, not on their own."""
+    for provider in (
+        "databricks", "neon", "planetscale", "turso", "timescaledb", "libsql",
+        "couchbase", "prisma", "motherduck", "airtable",
+    ):
+        report = _mcp_report(provider, ["query"], command=None)
+        assert "databases" in _cap_names(report, f"mcp_server:{provider}"), provider
+    assert _domains_for("neon_sign_on") == []
