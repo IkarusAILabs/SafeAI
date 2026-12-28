@@ -84,21 +84,21 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 20 AI agent frameworks
+  quote: Detects and parses 21 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 20
+  claimed: 21
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20).
+  note: Read 20 until smolagents adapter (#486).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 20 parsers
+  quote: Framework Detection — 21 parsers
   kind: count
   count: frameworks
-  claimed: 20
+  claimed: 21
   status: counted
-  note: Read 16 until 2026-11-08.
+  note: Read 20 until smolagents adapter (#486).
 
 - id: readme-capability-categories
   source: README.md
@@ -509,9 +509,10 @@ claims:
   retrieved: '2026-11-08'
   quote: SafeAI currently detects and analyzes 20 AI agent frameworks and platforms
   kind: count
-  status: counted
+  status: stale
   count: frameworks
   claimed: 20
+  note: Site still reads 20 after adding smolagents adapter (#486).
   replaced:
   - quote: SafeAI currently detects and analyzes 15 AI agent frameworks and platforms
     until: '2026-11-08'

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **smolagents framework adapter**
+  ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
+  `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
+  `MultiStepAgent`, `@tool` functions, `Tool` subclasses, and model
+  references, and attributes tool-body capabilities plus `CodeAgent`
+  code-execution risk.
 - **`safeai scan --help` descriptions for core scan options**
   ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
   and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,

@@ -1,0 +1,92 @@
+import os
+
+from safeai.engine.scan import run_scan
+from safeai.frameworks.smolagents.parser import SmolagentsParser
+
+FIXTURE = os.path.join(
+    os.path.dirname(__file__), "fixtures", "smolagents", "representative"
+)
+
+
+def test_representative_smolagents_project_is_detected_and_parsed():
+    report = run_scan(FIXTURE)
+
+    assert "smolagents" in report["detected_frameworks"]
+    model = next(
+        m
+        for m in report["unified_models"]
+        if "smolagents" in m.get("frameworks", [])
+    )
+    artifacts = model["artifacts"]
+
+    agent_names = [a["name"] if isinstance(a, dict) else a for a in artifacts["agents"]]
+    assert "CodeAgent" in agent_names
+    assert "ToolCallingAgent" in agent_names
+
+    tool_names = [t["name"] if isinstance(t, dict) else t for t in artifacts["tools"]]
+    assert "run_cmd" in tool_names
+    assert "lookup" in tool_names
+
+    run_cmd_surface = next(
+        entry for entry in report["tool_surface"]
+        if (entry.get("tool") or {}).get("name") == "run_cmd"
+    )
+    assert any(c["name"] == "shell_execution" for c in run_cmd_surface["capabilities"])
+    assert any(f["rule_id"] == "TOOL_SHELL_ACCESS" for f in report["findings"])
+
+
+def test_issue_486_run_cmd_example_is_recognized(tmp_path):
+    sample = tmp_path / "ops_agent.py"
+    sample.write_text(
+        "import subprocess\n"
+        "from smolagents import CodeAgent, InferenceClientModel, tool\n\n"
+        "@tool\n"
+        "def run_cmd(cmd: str) -> str:\n"
+        '    """Run a command."""\n'
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n\n"
+        "agent = CodeAgent(tools=[run_cmd], model=InferenceClientModel())\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    assert "smolagents" in report["detected_frameworks"]
+    model = next(m for m in report["unified_models"] if "smolagents" in m.get("frameworks", []))
+    tool_names = [t["name"] if isinstance(t, dict) else t for t in model["artifacts"]["tools"]]
+    assert "run_cmd" in tool_names
+    run_cmd_surface = next(
+        entry for entry in report["tool_surface"]
+        if (entry.get("tool") or {}).get("name") == "run_cmd"
+    )
+    assert any(c["name"] == "shell_execution" for c in run_cmd_surface["capabilities"])
+    assert any(f["rule_id"] == "TOOL_SHELL_ACCESS" for f in report["findings"])
+
+
+def test_tools_kwarg_function_and_tool_calling_agent(tmp_path):
+    sample = tmp_path / "plain_tools.py"
+    sample.write_text(
+        "from pathlib import Path\n"
+        "from smolagents import OpenAIServerModel, ToolCallingAgent\n\n"
+        "def read_notes(path: str) -> str:\n"
+        "    return Path(path).read_text(encoding='utf-8')\n\n"
+        "agent = ToolCallingAgent(tools=[read_notes], model=OpenAIServerModel(model_id='gpt-4o'))\n",
+        encoding="utf-8",
+    )
+
+    report = run_scan(str(tmp_path))
+    assert "smolagents" in report["detected_frameworks"]
+    model = next(m for m in report["unified_models"] if "smolagents" in m.get("frameworks", []))
+    tool_names = [t["name"] if isinstance(t, dict) else t for t in model["artifacts"]["tools"]]
+    assert "read_notes" in tool_names
+    assert not any(c["name"] == "shell_execution" for c in model["capabilities"])
+
+
+def test_comment_or_string_mentioning_smolagents_is_not_detected():
+    parser = SmolagentsParser()
+    content = (
+        "# Note: we may evaluate smolagents later\n"
+        'DOC = "from smolagents import CodeAgent"\n'
+        "def helper(x):\n"
+        "    return x\n"
+    )
+    assert not parser.detect("notes.py", content)
+    assert not parser.detect("smolagents_helper.py", "import smolagents_helper\n")
