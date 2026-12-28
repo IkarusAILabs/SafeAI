@@ -37,7 +37,7 @@ we deliberately do not overclaim coverage.
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
 | Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
-| Mastra | AST + imports | Agents, workflows, tools, models | Multi-agent, RAG, external APIs | Minimal | Experimental |
+| Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
 | Haystack | AST + imports | Pipelines, agents, tools, generators | RAG, external APIs, browser | Minimal | Experimental |
 | LlamaIndex | AST + imports | Agents, tools, indexes, models | RAG, databases, external APIs | Minimal | Experimental |
 | Dify | YAML/JSON + references | Workflows, agents, tools, models | Shell, databases, external APIs | Minimal | Experimental |
@@ -576,6 +576,7 @@ and to @nikitajos7 for policy profile display in reports (PR #175).
 5. **JavaScript/TypeScript support**
    - Limited to `package.json` dependency detection
    - No AST-level analysis for non-Python languages
+   - Unread source files are counted; when they outnumber the Python files read, the analysis is `incomplete`
 
 6. **No version-aware framework detection**
    - Framework version is not extracted or compared against known vulnerability databases

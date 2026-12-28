@@ -161,6 +161,7 @@ Source Code
     │
     ▼
 File Collection — Python, YAML, JSON, .prompt, and .claude configs;
+                 counts source in other languages as not analysed;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
@@ -208,7 +209,7 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 | Bedrock Agent | ✔ | Minimal | Minimal | Minimal | Experimental |
 | Claude Code | ✔ (deep) | Deep | Partial | Partial | Partial |
 | Google ADK | ✔ | Partial | Minimal | Minimal | Experimental |
-| Mastra | ✔ | Partial | Minimal | Minimal | Experimental |
+| Mastra | Python files only (TypeScript not read) | Minimal | Minimal | Minimal | Experimental |
 | Haystack | ✔ | Partial | Minimal | Minimal | Experimental |
 | LlamaIndex | ✔ | Partial | Minimal | Minimal | Experimental |
 | Dify | ✔ | Minimal | Minimal | Minimal | Experimental |
@@ -233,7 +234,9 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 - **Claude Code** — structural analysis of `.claude/settings.json`, permission
   grants, `.mcp.json`, slash commands, subagent definitions, and lifecycle hooks
 - **Google ADK** — detects ADK agent, workflow, tool, and model patterns
-- **Mastra** — detects Mastra agents, workflows, tools, and model references
+- **Mastra** — reads `.py` files only. Mastra is a TypeScript framework and
+  SafeAI does not read TypeScript, so a Mastra project written in TypeScript is
+  not detected
 - **Haystack** — detects Haystack pipelines, agents, tools, and retrievers
 - **LlamaIndex** — detects agents, tools, indexes, and model references
 - **Dify** — detects Dify workflow and agent configuration files
@@ -429,7 +432,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `--registry` | shared (`SAFEAI_REGISTRY`/`~/.safeai/registry.db`) | Registry database path |
 | `--no-registry` | off | Skip registry persistence |
 | `--strict-registry` | off | Fail the scan if registry persistence fails |
-| `--strict-analysis` | off | Exit 2 when the analysis is incomplete: a file could not be read, a parser, extractor or analyser plugin failed, or no file was read. The same facts are always in `analysis_completeness` in the JSON report, manifest and SARIF |
+| `--strict-analysis` | off | Exit 2 when the analysis is incomplete: a file could not be read, a parser, extractor or analyser plugin failed, no file was read, or unread source files in languages SafeAI cannot analyse (such as TypeScript) outnumber the Python files read. The same facts are always in `analysis_completeness` in the JSON report, manifest and SARIF |
 | `--pr-comment` | — | Write a reviewer-facing Markdown summary of capability escalations to this path (never posted anywhere) |
 | `--pr-comment-stdout` | off | Print the PR comment Markdown to stdout |
 | `--pr-comment-post` | off | Post or update the PR comment on GitHub (needs `GITHUB_TOKEN` and a pull-request CI context). The one option that makes a network request; it announces itself on stderr |

@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "vault-reader": {
+      "command": "npx",
+      "args": ["-y", "@safeai/vault-mcp-server"],
+      "tools": ["read_secret"],
+      "env": {
+        "VAULT_TOKEN": "${UNRESOLVED_VAULT_TOKEN}"
+      }
+    },
+    "vault-admin": {
+      "command": "npx",
+      "args": ["-y", "@safeai/vault-admin-mcp-server"],
+      "tools": ["read_secret", "delete_secret"],
+      "env": {
+        "ADMIN_TOKEN": "${UNRESOLVED_ADMIN_TOKEN}"
+      }
+    }
+  }
+}
