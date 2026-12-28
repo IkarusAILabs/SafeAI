@@ -66,7 +66,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: IkarusAILabs/SafeAI@v2
+- uses: IkarusAILabs/SafeAI@v2.19.0   # pin a release tag or commit SHA
   with:
     path: .
     fail-on: critical

@@ -107,7 +107,7 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 
 ## Methodology (what the numbers prove)
 
-- 56 cases pair minimal agent/IaC inputs with hand-verified,
+- 64 cases pair minimal agent/IaC inputs with hand-verified,
   implementation-independent canonical gold truth
   (`truth_schema_version: "2.0"`, `annotation: {basis:
   human_reviewed_source, confidence}`): human agents, tools,
@@ -126,7 +126,7 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 - Baseline pairs assert an expected materiality per entry
   (`NO_CHANGE … AUTHORITY_ESCALATION … UNKNOWN_CHANGE`) plus whether
   the surface should show it (`surface_expected`). Entries outside
-  the surface model are counted blind spots (3), with detection still
+  the surface model are counted blind spots (1), with detection still
   enforced via findings/summary channels — explicit per-entry gold,
   not a hidden hatch.
 - Lane-A verdicts are per-class (capability detection, identity
@@ -334,3 +334,13 @@ accuracy without coverage does not graduate.
   added cases, not because the scanner improved. No scanner code changed.
   Digests moved from `8ffa0c01…` and `f25c1b2e…` to `dd0d5edc…` and
   `a2b68e76…`.
+- 2026-12-28, text only: three figures outside the results section were
+  left from earlier versions and are corrected from `evaluation.json`.
+  The methodology said 56 cases; the corpus had 58 from its first
+  committed evaluation (`efbe3d3`) and has 64 since #429. It said 3 surface-blind entries,
+  which was right until #334 made it 1. The blind-spot list gave
+  relationship coverage 0.9451 (86/91), right for that first evaluation;
+  it was 0.9524 (100/105) from #334, 0.9519 (99/104) from #437 and is
+  0.9568 (133/139) since #429.
+  No truth, outcome or digest changed. `tests/test_validation_report.py`
+  now compares these figures with `evaluation.json`.
