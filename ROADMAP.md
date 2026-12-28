@@ -33,7 +33,7 @@ machine-readable evidence for policy and human review.
 
 Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
-is v2.19.0, 2026-12-28; the benchmark figures, the Credibility track
+is v2.20.0, 2026-12-28; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
 2026-12-07, and the Credibility track again on 2026-12-19; see
 *Repository status* below), not earlier milestone claims:
@@ -950,6 +950,12 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
+- **v2.20.0** — False findings removed from `PROMPT_INJECTION` (now with
+  three severities), tool detection, MCP file detection, `CAP_shell` and
+  `CAP_code_exec`; repeated findings grouped in the terminal and HTML
+  reports; incomplete analysis when most source is in languages SafeAI
+  cannot read; a warning when no tool is recognised; MCP authentication
+  checked per server; JSON reports usable as baselines. No new signal.
 - **v2.19.0** — `insufficient-evidence` policy outcome (D-2, manifest
   contract 1.4.0); authority in helper functions reported as
   unattributed; `MCP_HARDCODED_SECRET` works and MCP secrets are masked
