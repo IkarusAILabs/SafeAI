@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "analytics": {
+      "command": "npx",
+      "args": ["-y", "@safeai/analytics-mcp-server"],
+      "tools": ["list_metrics", "read_summary"]
+    },
+    "billing-ops": {
+      "command": "npx",
+      "args": ["-y", "@safeai/billing-mcp-server"],
+      "tools": ["read_summary", "update_invoice", "delete_invoice"]
+    },
+    "ci-runner": {
+      "command": "npx",
+      "args": ["-y", "@safeai/ci-mcp-server"],
+      "tools": ["execute_job"]
+    }
+  }
+}

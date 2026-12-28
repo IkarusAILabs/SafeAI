@@ -96,13 +96,13 @@ in the briefs. Metric calculation and comparison are unchanged.
 ## Executive summary
 
 v2.6 Authority Evidence Validation. Overall status: RESEARCH /
-NOT LANE-A READY (vetoed by 17 observed unknown/unresolved items).
+NOT LANE-A READY (vetoed by 19 observed unknown/unresolved items).
 Lane-A status per class: capability detection, identity attribution,
 escalation detection LANE-A CANDIDATE; authority attribution, change
 detection LANE-B. Major strengths: rule-level detection
 P/R/F1 1.0, resolvable attribution exact, determinism 1.0, evidence
 1.0, zero contradicted expectations corpus-wide. Major limitations:
-end-to-end exercised authority attribution coverage 0.5532 (78/141),
+end-to-end exercised authority attribution coverage 0.6264 (109/174),
 1 surface-blind material change, agent→tool edges beyond the model.
 
 ## Methodology (what the numbers prove)
@@ -138,36 +138,36 @@ end-to-end exercised authority attribution coverage 0.5532 (78/141),
 
 ## Results (measured on corpus, not universal guarantees)
 
-58/58 cases hold; determinism 58/58; aggregate digest in
+64/64 cases hold; determinism 64/64; aggregate digest in
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`8ffa0c014ea078cc1e5ac376f9c2f0008da1ba476330da11ab88f3cbde323cbe`
+`dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50`
 
 Digest (default path with determinism checks, as run in CI):
-`f25c1b2e224674491c55f5547049b8c5c9d2494232b8d40de0d8cb5f5b0eb9a4`
+`a2b68e76ddc6b5ebacae952d04b76bf53f80ecf90cd44399e7a8ef0e04ed29fc`
 
 The two differ only because each case's `determinism.checked` flag is
 part of the digested evaluation; the measurements are identical. Both
-were produced after the MCP domain-matching fix (see the change
+were produced after the adversarial fixtures were added (see the change
 history below) on Linux (Python 3.13); the CI job reruns the second on
-Linux (Python 3.11, 3.12, 3.13).
+Linux (Python 3.11, 3.12, 3.13, 3.14).
 
 Discovery (harness-calibration rows; they move only when scanner or
-truth changes): agents 32/32, tools 33/33, capabilities 141/141,
-identities 25/25, grants 18/18, relationships 99/99 resolvable
-(5 explicitly unresolvable agent→tool edges counted separately,
-coverage 0.9519), statements 16/16 (all P/R/F1 1.0, contradicted 0).
+truth changes): agents 34/34, tools 44/44, capabilities 174/174,
+identities 28/28, grants 20/20, relationships 133/133 resolvable
+(6 explicitly unresolvable agent→tool edges counted separately,
+coverage 0.9568), statements 18/18 (all P/R/F1 1.0, contradicted 0).
 Rule-level detection (rule firing only, not authority discovery):
-P/R/F1 1.0 (59 TP, 0 FP, 0 FN).
+P/R/F1 1.0 (67 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
-tool 33, capability 78 (applicable 141, resolvable 78, unresolved 63,
-resolution coverage 0.5532), agent 32, identity 25, grant 18,
-agent→identity 5, capability→grant 16, complete-chain end-to-end 5/5,
+tool 44, capability 109 (applicable 174, resolvable 109, unresolved 65,
+resolution coverage 0.6264), agent 34, identity 28, grant 20,
+agent→identity 6, capability→grant 18, complete-chain end-to-end 5/5,
 contradicted 0 everywhere. End-to-end exercised authority
-attribution coverage: **0.5532 (78/141)**; attributable-only
-accuracy 1.0 (78/78). 63 capabilities sit in `unknown:unattributed`
+attribution coverage: **0.6264 (109/174)**; attributable-only
+accuracy 1.0 (109/109). 65 capabilities sit in `unknown:unattributed`
 (code-defined tools). The rate moved 0.4222 → 0.464 → 0.4851 purely
 from corpus mix (targeted cases added attributable MCP capabilities
 and unresolved code capabilities). The move to 0.5486 is the first
@@ -175,9 +175,11 @@ from a scanner change (tool-body attribution) and came with thirteen
 human-reviewed truth revisions; see the change history. The move to
 0.5563 is not better attribution: the same 79 capabilities are
 attributed, and two false ones left the denominator. The move to
-0.5532 drops one false attributed capability. Per §10:
-resolvable attribution 100%, resolution coverage 55.3%, unresolved
-44.7%, contradicted 0%.
+0.5532 drops one false attributed capability. The move from
+0.5532 (78/141) to 0.6264 (109/174) is likewise purely from the 6
+added adversarial cases (#225 / #429), not because the scanner
+improved. Per §10: resolvable attribution 100%, resolution coverage
+62.6%, unresolved 37.4%, contradicted 0%.
 
 ChangeGuard (9 baseline pairs, 7 tool-surface entries + identity/grant
 domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
@@ -185,12 +187,12 @@ domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
 (5 HIGH_RISK observed, genuinely measured — not 0/0),
 missed-material rate 0.0, surface-blind entries 1 (explicit).
 
-Evidence: completeness 1.0 (76/76 refs), unknown preservation recall
-1.0 (39/39: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
+Evidence: completeness 1.0 (82/82 refs), unknown preservation recall
+1.0 (40/40: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
 all stay expressed; PARTIAL matches only partially-resolved
 evidence, never a downgrade), determinism 1.0.
 
-Gold provenance: 58 cases — 31 independent_annotation, 27
+Gold provenance: 64 cases — 37 independent_annotation, 27
 migrated_from_legacy, 0 other. Migrated status never passes or
 fails a case; canonical-vs-legacy contradictions fail loudly.
 
@@ -199,8 +201,8 @@ fails a case; canonical-vs-legacy contradictions fail loudly.
 Capability detection, identity attribution and escalation detection
 read LANE-A CANDIDATE (coverage 1.0) on corpus evidence; escalation
 detection rests on 5 escalations in SafeAI's own fixtures. Authority
-attribution reads LANE-B (0.5532 < 0.95), change detection LANE-B
-(model coverage 0.875 = 7/8), and 17 observed unknown/unresolved items veto overall
+attribution reads LANE-B (0.6264 < 0.95), change detection LANE-B
+(model coverage 0.875 = 7/8), and 19 observed unknown/unresolved items veto overall
 readiness regardless. Lane A stays closed with quantified reasons:
 accuracy without coverage does not graduate.
 
@@ -208,10 +210,10 @@ accuracy without coverage does not graduate.
 
 1. Code-defined tools are named when the call is in the body of a
    registered tool function. Helpers a tool calls, and calls outside
-   tools, still land in `unknown:unattributed` (63/141 caps).
+   tools, still land in `unknown:unattributed` (65/174 caps).
    Findings still fire.
-2. `agent_uses_tool` edges are beyond the current model (5 gold edges
-   `resolvable: false`, relationship coverage 0.9451; excluded from
+2. `agent_uses_tool` edges are beyond the current model (6 gold edges
+   `resolvable: false`, relationship coverage 0.9568; excluded from
    P/R denominators — never scored as correct).
 3. Surface-blind material entries: 1 (a legacy code-tool baseline
    pair); detection via findings/summary enforced instead.
@@ -323,3 +325,12 @@ accuracy without coverage does not graduate.
   79/142 to 78/141 because one false attributed capability is gone.
   Digests moved from `fb62e30a…` and `5bae705a…` to `8ffa0c01…` and
   `f25c1b2e…`.
+- Unreleased (6 adversarial authority fixtures, #225, #429): added
+  `adversarial/{namespace_collision,similar_tool_read_vs_write,
+  shared_tool_multi_agent,ambiguous_capability_providers,
+  mcp_destructive_tool_isolation,mcp_multi_server_privilege_gap}`
+  (corpus 58 → 64 cases). End-to-end exercised authority attribution
+  coverage rose from 0.5532 (78/141) to 0.6264 (109/174) because of the
+  added cases, not because the scanner improved. No scanner code changed.
+  Digests moved from `8ffa0c01…` and `f25c1b2e…` to `dd0d5edc…` and
+  `a2b68e76…`.
