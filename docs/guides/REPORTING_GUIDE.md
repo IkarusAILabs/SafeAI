@@ -182,13 +182,28 @@ safeai scan . --sarif results.sarif
 ### What to inspect
 
 1. **Results count** — total findings uploaded as code-scanning alerts.
-2. **Rule severities** — maps directly to GitHub's severity labels.
+2. **Rule severities** — GitHub's severity labels come from the rule, see
+   [Severity in GitHub](#severity-in-github).
 3. **`ruleId`** — cross-reference with `RULES_REFERENCE.md` for full
    description.
 4. **`locations[].physicalLocation`** — file and line for code-scanning
    annotations.
 5. **`properties`** — extended data (OWASP category, risk category, evidence,
    remediation) not shown in the default GitHub UI but available via the API.
+
+### Severity in GitHub
+
+| SafeAI severity | Result `level` | Rule `security-severity` | GitHub label |
+| --- | --- | --- | --- |
+| `critical` | `error` | `9.5` | Critical |
+| `high` | `error` | `8.0` | High |
+| `medium` | `warning` | `5.5` | Medium |
+| `low` | `note` | `2.0` | Low |
+| `info` | `note` | none | Note |
+
+One rule can report findings of different severities, but `security-severity`
+belongs to the rule. SafeAI uses the highest severity among that rule's
+findings in the report. The `level` always follows the finding itself.
 
 ### How to use it
 

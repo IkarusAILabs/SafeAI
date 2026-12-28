@@ -9,6 +9,31 @@ remediation, etc.).
 
 
 from safeai.report.json_report import dump_json_atomic
+from safeai.severity import SEVERITIES, rank
+
+#: SARIF result level per finding severity.
+SARIF_LEVELS = {
+    "critical": "error",
+    "high": "error",
+    "medium": "warning",
+    "low": "note",
+    "info": "note",
+}
+
+#: ``security-severity`` score per finding severity. GitHub reads above 9.0 as
+#: Critical, 7.0-8.9 as High, 4.0-6.9 as Medium and 0.1-3.9 as Low. It has no
+#: informational severity, so ``info`` has no score.
+SECURITY_SEVERITY = {
+    "critical": "9.5",
+    "high": "8.0",
+    "medium": "5.5",
+    "low": "2.0",
+}
+
+
+def _severity(finding):
+    """The finding's severity in the shared vocabulary; an unknown one counts as ``info``."""
+    return SEVERITIES[rank(finding.get("severity"))]
 
 
 def write_sarif(report, path):
@@ -29,10 +54,25 @@ def write_sarif(report, path):
                 entry["properties"] = {"tags": ["security", *controls]}
             rules_meta[rule_id] = entry
 
+    # A rule can report findings of different severities, but SARIF scores the
+    # rule: use the highest one. GitHub reads the score only on rules tagged
+    # "security".
+    rule_severity = {}
+    for finding in findings:
+        rule_id = finding.get("rule_id")
+        if rule_id:
+            current = rule_severity.get(rule_id, SEVERITIES[0])
+            rule_severity[rule_id] = max(current, _severity(finding), key=rank)
+    for rule_id, severity in rule_severity.items():
+        if severity in SECURITY_SEVERITY:
+            props = rules_meta[rule_id].setdefault("properties", {"tags": ["security"]})
+            props["security-severity"] = SECURITY_SEVERITY[severity]
+
     results = []
     for f in findings:
         result = {
             "ruleId": f["rule_id"],
+            "level": SARIF_LEVELS[_severity(f)],
             "message": {"text": f["message"]},
             "locations": [
                 {

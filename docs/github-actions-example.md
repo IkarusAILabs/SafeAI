@@ -79,11 +79,11 @@ with rule IDs (e.g. `CAP_filesystem`, `TOOL_MISSING_VALIDATION`,
 
 Known limitations observed during validation:
 
-- **Severity is not preserved.** SafeAI SARIF results carry no `level` and
-  rules carry no `defaultConfiguration`/`security-severity`, so GitHub shows
-  every alert — info through high — with the default **Warning** severity.
-  Use the SafeAI report itself for severity triage until severity mapping is
-  added to the SARIF writer.
+- **Severity belongs to the rule.** GitHub takes Critical, High, Medium or Low
+  from the rule's `security-severity`, so all alerts of one rule show the
+  highest severity among that rule's findings in the report. The validation
+  run above predates this mapping, when every alert showed as **Warning**. See
+  [the severity table](guides/REPORTING_GUIDE.md#severity-in-github).
 - **Locations are relative to the scanned path**, not the repository root
   (e.g. `crew.py` rather than `path/to/agent/crew.py`), and scan-level
   findings use a `<scan>` pseudo-file. Alerts are created and listed, but

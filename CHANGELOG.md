@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,
   `--fail-on`, and `--verbose`, along with a regression test ensuring every
   `scan` argument defines help text.
+- **Severity in SARIF reports**
+  ([#483](https://github.com/IkarusAILabs/SafeAI/issues/483)). Each result has
+  a `level` and each rule a `security-severity`, so GitHub code scanning shows
+  Critical, High, Medium or Low instead of **Warning** for every alert. A rule
+  with findings of several severities gets the highest one. Findings, scores
+  and exit codes do not change.
 
 ### Fixed
 
