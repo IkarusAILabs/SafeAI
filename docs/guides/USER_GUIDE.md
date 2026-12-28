@@ -598,15 +598,17 @@ JSON report has the list under `script_tools`:
   files still count as unread, so a TypeScript project stays `incomplete`.
 - **Recognised:** `tool()`, `createTool()`, `defineTool()`, `dynamicTool()` and
   LangChain's tool constructors; `registerTool()` and `server.tool()` on an MCP
-  server; a class that extends a class whose name ends in `Tool`; and an object
-  with a name, a description, an input schema and a function to run.
-- **Not recognised:** tools given to a model as plain data
-  (`type: "function"`), low-level `tools/list` handlers, helper functions with
-  other names, and Vue and Svelte files. An empty list does not mean that the
+  server; a class that extends a class whose name ends in `Tool`; an object
+  with a name, a description, an input schema and a function to run; and tools
+  given to a model as plain data (`type: "function"`, `functionDeclarations`,
+  or a name with `input_schema`).
+- **Not recognised:** low-level `tools/list` handlers, helper functions with
+  other names, plain data whose name is copied from a variable
+  (`name: tool.name`), and Vue and Svelte files. An empty list does not mean that the
   project has no tools.
 - **Left out:** test code, vendored code and the folders the scan never enters.
-- **Names:** a name held in a constant is looked up, also in another file of the
-  scan. When it cannot be found, `name` is `null` and `name_expression` holds
+- **Names:** a name held in a constant or an enum is looked up, also in another
+  file of the scan. When it cannot be found, `name` is `null` and `name_expression` holds
   the code instead. Constants from other packages are not followed.
 - `files_partly_followed` names files whose brackets do not match up for
   SafeAI, usually because of JSX text. Tools in them may be missing.
