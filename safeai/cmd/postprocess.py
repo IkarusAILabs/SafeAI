@@ -124,6 +124,10 @@ class ScanPostProcessor:
         ("--html", "html_path"),
         ("--manifest", "manifest_path"),
         ("--pr-comment", "pr_comment_path"),
+        ("--ocsf", "ocsf_path"),
+        ("--ssf-set", "ssf_set_path"),
+        ("--digest-file", "digest_file"),
+        ("--experimental-attestation", "attestation_path"),
     )
 
     @staticmethod
@@ -225,9 +229,6 @@ class ScanPostProcessor:
             print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
                   "to load", file=sys.stderr)
             return 2
-        output_dir_error = self._validate_output_dirs()
-        if output_dir_error is not None:
-            return output_dir_error
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
@@ -235,6 +236,9 @@ class ScanPostProcessor:
         if ((getattr(self.args, "ssf_issuer", None) or getattr(self.args, "ssf_audience", None))
                 and not getattr(self.args, "ssf_set_path", None)):
             self.parser.error("--ssf-issuer and --ssf-audience require --ssf-set")
+        output_dir_error = self._validate_output_dirs()
+        if output_dir_error is not None:
+            return output_dir_error
         self._load_baseline()
         self._run_scan()
         self._normalize()

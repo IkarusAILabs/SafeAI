@@ -16,7 +16,12 @@ OUTPUT_OPTIONS = [
     ("--html", "out.html"),
     ("--manifest", "manifest.json"),
     ("--pr-comment", "comment.md"),
+    ("--ocsf", "events.jsonl"),
+    ("--ssf-set", "events.jsonl"),
+    ("--digest-file", "manifest.sha256"),
+    ("--experimental-attestation", "attestation.json"),
 ]
+NEEDS_MANIFEST = {"--digest-file", "--experimental-attestation"}
 
 
 @pytest.fixture
@@ -31,6 +36,8 @@ def _scan(project: Path, tmp_path: Path, *extra: str) -> int:
     argv = ["scan", str(project), "--no-registry"]
     if "--sarif" not in extra:
         argv.extend(["--sarif", str(tmp_path / "out.sarif")])
+    if NEEDS_MANIFEST.intersection(extra):
+        argv.extend(["--manifest", str(tmp_path / "manifest.json")])
     argv.extend(extra)
     try:
         return main(argv)
@@ -69,6 +76,22 @@ def test_missing_output_dir_exits_2_before_scan(
     assert option in lines[0]
     assert str(missing_dir) in lines[0]
     assert "Traceback" not in err
+
+
+@pytest.mark.parametrize("option", sorted(NEEDS_MANIFEST))
+def test_missing_manifest_is_reported_before_missing_dir(
+    clean_project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    option: str,
+):
+    target = tmp_path / "missing-reports" / "out"
+
+    with pytest.raises(SystemExit) as exc:
+        main(["scan", str(clean_project), "--no-registry", option, str(target)])
+
+    assert exc.value.code == 2
+    assert f"{option} requires --manifest" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(("option", "filename"), OUTPUT_OPTIONS)

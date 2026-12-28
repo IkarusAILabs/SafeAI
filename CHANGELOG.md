@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A missing output folder is reported before the scan starts** for `--ocsf`,
+  `--ssf-set`, `--digest-file` and `--experimental-attestation` too, with a
+  one-line error and exit code 2. They ran the whole scan and then ended in a
+  traceback.
+
 ## [2.20.0] - 2026-12-28
 
 ### Added
