@@ -40,10 +40,10 @@ from safeai.analysis.capabilities import (
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.analysis.tool_identity import make_tool_identity
 
-TOOL_DECORATORS = frozenset({"tool", "function_tool", "kernel_function", "ai_function",
-                             "register_for_llm", "register_for_execution"})
+TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function",
+                             "ai_function", "register_for_llm", "register_for_execution"})
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
-                               "from_defaults", "ToolNode"})
+                               "from_defaults", "ToolNode", "add_function"})
 TOOL_BASES = frozenset({"BaseTool"})
 _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)

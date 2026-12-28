@@ -32,6 +32,7 @@ we deliberately do not overclaim coverage.
 | LangChain | AST + metadata + regex | Agents, chains, tools, memory, models | Shell, memory, planner | Partial | Partial |
 | Semantic Kernel | AST + metadata + regex | Workflows, plugins, memory, models, skills | Shell, memory, planner | Partial | Partial |
 | OpenAI Agents SDK | AST + metadata + regex | Agents, tools, handoffs, MCP | Multi-agent, delegation, MCP | Partial | Partial |
+| Pydantic AI | AST imports (`pydantic_ai*`) | Agents (`Agent`), models, tools (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) | External APIs, shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
 | Azure AI Foundry | Configuration | Tools, models from YAML | Cloud | Minimal | Experimental |
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
@@ -542,6 +543,7 @@ the community and cover the most common patterns for each framework.
 | Cursor (.cursorrules) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/free-text config parsing, tool/model extraction, capability scanning, unrestricted grants, MCP references |
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing, tool grants, capability scanning, and MCP references |
+| Pydantic AI | `tests/test_pydantic_ai_framework.py` | `tests/fixtures/pydantic_ai/representative/agent.py` | `pydantic_ai` agent/model/tool detection (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) and tool-body capability attribution |
 
 Thanks to @adnqcr7-code for framework detection tests (PRs #59, #61, #62, #63)
 and to @i-safonoff for the .cursorrules adapter (PR #113).
