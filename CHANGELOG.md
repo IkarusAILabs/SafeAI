@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A JSON report works as a baseline when a finding contains a secret.**
+  SafeAI recomputed each fingerprint from the report's evidence, where
+  secrets are already masked. The result could differ from the stored
+  fingerprint, so the finding was reported as new and `--fail-on-new`
+  failed on unchanged code. The stored fingerprint is now used. Reports
+  without one, and manifest baselines, work as before.
 - **`PROMPT_INJECTION` reports only text that a model reads.** Any Python
   line with an f-string or `.format()` and the letters "input", "request" or
   "response" was a critical finding, so log lines, exceptions and URLs made

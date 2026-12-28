@@ -469,7 +469,8 @@ manifest, and registry history.
   findings classified `new` or `regressed` at or above `--fail-on` severity.
 - Without `--fail-on-new`, `--fail-on` semantics are unchanged (any active
   finding at/above threshold fails).
-- Baselines accept the canonical manifest or a legacy SafeAI JSON report.
+- Baselines accept the canonical manifest (preferred) or a SafeAI JSON report
+  (`--json`).
 - Regressed classification (previously resolved, now reintroduced) uses
   registry history when available.
 
