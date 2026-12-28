@@ -7,6 +7,7 @@ import pytest
 
 from safeai.cmd.cli import main
 from safeai.kya.baseline import compare_with_baseline, load_baseline
+from safeai.kya.fingerprints import compute_fingerprint
 
 
 def _scan_manifest(project_root, tmp_path, name="safeai-manifest.json", extra=None):
@@ -111,3 +112,51 @@ def test_fail_on_new_exit_codes(kya_project, tmp_path):
                       "--fail-on", "critical",
                       "--sarif", os.path.join(tmp_path, "r.sarif"), "--no-registry"])
     assert rc_legacy == 1
+
+
+# --- A JSON report holds masked evidence and the fingerprint of the original ---
+
+
+def _scan(project, report, *extra):
+    return main(["scan", str(project), "--no-registry", "--json", str(report),
+                 "--sarif", str(report.with_suffix(".sarif")), *extra])
+
+
+def _gate(project, tmp_path, baseline):
+    report = tmp_path / "now.json"
+    code = _scan(project, report, "--baseline", str(baseline),
+                 "--fail-on-new", "--fail-on", "medium")
+    findings = json.loads(report.read_text(encoding="utf-8"))["findings"]
+    return code, [f["rule_id"] for f in findings if f["status"] == "new"]
+
+
+def test_a_json_report_with_a_secret_is_a_stable_baseline(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    # Joined here so that no scanner reads this file as holding a key.
+    key = "AKIA" + "IOSFODNN7EXAMPLE"
+    (project / "settings.py").write_text(f"KEYS = [('aws {key}', 'aws')]\n", encoding="utf-8")
+    baseline = tmp_path / "before.json"
+    _scan(project, baseline)
+    stored = json.loads(baseline.read_text(encoding="utf-8"))["findings"]
+    assert "DATA_LEAKAGE" in {f["rule_id"] for f in stored}
+    assert key not in baseline.read_text(encoding="utf-8")
+
+    assert _gate(project, tmp_path, baseline) == (0, [])
+
+    # A second secret is still new.
+    other = "AKIA" + "ZZZZZZZZ7EXAMPLE"
+    with (project / "settings.py").open("a", encoding="utf-8") as fh:
+        fh.write(f"MORE = [('aws {other}', 'aws')]\n")
+    code, new = _gate(project, tmp_path, baseline)
+    assert code == 1
+    assert set(new) == {"DATA_LEAKAGE"}
+
+
+def test_a_report_without_fingerprints_is_still_computed(tmp_path):
+    finding = {"rule_id": "CAP_shell", "file": "a.py", "line": 3, "evidence": "os.system(x)"}
+    stored = {**finding, "line": 4, "fingerprint": "f" * 64}
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps({"findings": [finding, stored]}), encoding="utf-8")
+    assert load_baseline(path)[0] == {
+        compute_fingerprint("CAP_shell", "a.py", 3, "os.system(x)"), "f" * 64}
