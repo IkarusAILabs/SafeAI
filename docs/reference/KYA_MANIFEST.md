@@ -91,6 +91,10 @@ fields reads a 1.2 manifest without error.
 }
 ```
 
+`analysis_completeness.unrecognised_tools` (`calls`, `files`, `examples`) is
+present only when no framework tool was recognised and the code can run
+commands or code. See "Tools SafeAI does not recognise" in `USER_GUIDE.md`.
+
 Field order in `build_manifest()` places `tool_surface` after `agents` and
 `assurance_boundary` after `summary`, immediately before `limitations`.
 Both are described in detail below.
