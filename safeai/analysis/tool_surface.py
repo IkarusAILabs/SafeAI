@@ -12,6 +12,7 @@ serialising it is byte-deterministic.
 """
 
 import json
+import re
 
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
@@ -29,22 +30,61 @@ from safeai.analysis.tool_identity import (
 
 TOOL_SURFACE_SCHEMA_VERSION = 1
 
+# Split identifiers and prose on non-alphanumeric separators and camelCase /
+# acronym boundaries so terms match whole tokens rather than arbitrary
+# substrings (e.g. "repo" does not match "get_report").
+_TOKEN_SPLIT_RE = re.compile(
+    r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
+)
+
 # Domain inference for MCP tool names. Data, not branches, so it stays
 # reviewable and can move to YAML later without a code change.
+# Multi-word entries (containing "_") match contiguous token sequences;
+# single-word entries match whole tokens.
 _DOMAIN_TERMS = (
-    ("filesystem", "Filesystem", ("file", "filesystem", "directory", "path", "fs_")),
-    ("shell", "Shell", ("shell", "exec", "command", "terminal", "subprocess", "bash")),
-    ("databases", "Databases", ("sql", "query", "db_", "database", "postgres", "mysql", "sqlite", "table")),
-    ("cloud", "Cloud", ("aws", "azure", "gcp", "s3", "blob", "bucket", "cloud")),
-    ("github", "GitHub", ("github", "git_", "pull_request", "repo")),
-    ("slack", "Slack", ("slack", "channel")),
-    ("email", "Email", ("email", "mail", "smtp")),
-    ("browser", "Browser", ("browser", "playwright", "selenium", "puppeteer")),
-    ("memory", "Memory", ("memory", "embed", "vector", "recall")),
-    ("rag", "RAG", ("rag", "retriev", "index", "knowledge")),
-    ("external_apis", "External APIs", ("http", "https", "api_", "request", "webhook", "fetch_url")),
-    ("human_approval", "Human Approval", ("approval", "approve", "confirm")),
+    ("filesystem", "Filesystem", (
+        "file", "files", "filepath", "filesystem", "directory", "directories",
+        "path", "paths", "fs",
+    )),
+    ("shell", "Shell", (
+        "shell", "shells", "exec", "execute", "execution", "command", "commands",
+        "terminal", "terminals", "subprocess", "bash",
+    )),
+    ("databases", "Databases", (
+        "sql", "db", "database", "databases", "postgres", "postgresql",
+        "mysql", "sqlite", "table", "tables",
+    )),
+    ("cloud", "Cloud", (
+        "aws", "azure", "gcp", "s3", "blob", "blobs", "bucket", "buckets", "cloud",
+    )),
+    ("github", "GitHub", (
+        "github", "git", "pull_request", "pull_requests",
+        "repo", "repos", "repository", "repositories",
+    )),
+    ("slack", "Slack", ("slack", "channel", "channels")),
+    ("email", "Email", ("email", "emails", "mail", "mails", "mailbox", "smtp")),
+    ("browser", "Browser", ("browser", "browsers", "playwright", "selenium", "puppeteer")),
+    ("memory", "Memory", (
+        "memory", "memories", "embed", "embedding", "embeddings", "vector", "vectors", "recall",
+    )),
+    ("rag", "RAG", (
+        "rag", "retrieve", "retrieval", "retriever", "index", "indexes", "indices", "knowledge",
+    )),
+    ("external_apis", "External APIs", (
+        "http", "https", "api", "apis", "request", "requests",
+        "webhook", "webhooks", "fetch_url", "fetch_urls",
+    )),
+    ("human_approval", "Human Approval", (
+        "approval", "approvals", "approve", "approved", "confirm", "confirmation",
+    )),
 )
+
+# Generic tool terms that only imply a domain when the surrounding server /
+# provider context (name, command, args, endpoint, resources, description)
+# independently references that domain.
+_CONTEXT_DOMAIN_TERMS = {
+    "databases": ("query", "queries"),
+}
 
 _WRITE_VERBS = ("create", "write", "update", "insert", "upsert", "add", "send", "post", "put", "patch", "upload", "publish", "set", "install")
 _MUTATE_VERBS = ("delete", "remove", "drop", "destroy", "purge", "revoke", "truncate", "overwrite", "cancel", "terminate")
@@ -63,13 +103,69 @@ def _mode_from_tool_name(text):
     return "read"
 
 
-def _domains_for(text):
-    low = str(text or "").lower()
-    return [
-        (name, label)
-        for name, label, terms in _DOMAIN_TERMS
-        if any(term in low for term in terms)
-    ]
+def _tokens_of(text):
+    """Return lowercase alphanumeric tokens from an identifier or prose."""
+    return [t.lower() for t in _TOKEN_SPLIT_RE.split(str(text or "")) if t]
+
+
+def _matches_terms(tokens, token_set, terms):
+    for term in terms:
+        if "_" in term:
+            parts = term.split("_")
+            width = len(parts)
+            if any(tokens[i:i + width] == parts for i in range(len(tokens) - width + 1)):
+                return True
+        elif term in token_set:
+            return True
+    return False
+
+
+def _server_context_text(name, payload):
+    """Build non-secret server/provider context text for disambiguating generic tool names."""
+    parts = []
+    if name:
+        parts.append(str(name))
+    if isinstance(payload, dict):
+        for field in ("command", "url", "endpoint", "description"):
+            val = payload.get(field)
+            if val:
+                parts.append(str(val))
+        args = payload.get("args")
+        if isinstance(args, (list, tuple)):
+            parts.extend(str(a) for a in args if a)
+        elif args:
+            parts.append(str(args))
+        resources = payload.get("resources")
+        if isinstance(resources, (list, tuple)):
+            for res in resources:
+                if isinstance(res, dict):
+                    for key in ("uri", "name", "description"):
+                        if res.get(key):
+                            parts.append(str(res[key]))
+                elif res:
+                    parts.append(str(res))
+    return " ".join(parts)
+
+
+def _domains_for(text, context=None):
+    tokens = _tokens_of(text)
+    token_set = set(tokens)
+    ctx_tokens = _tokens_of(context) if context else []
+    ctx_set = set(ctx_tokens)
+    matched = []
+    for name, label, terms in _DOMAIN_TERMS:
+        if _matches_terms(tokens, token_set, terms):
+            matched.append((name, label))
+            continue
+        ctx_terms = _CONTEXT_DOMAIN_TERMS.get(name)
+        if (
+            ctx_terms
+            and _matches_terms(tokens, token_set, ctx_terms)
+            and ctx_tokens
+            and _matches_terms(ctx_tokens, ctx_set, terms)
+        ):
+            matched.append((name, label))
+    return matched
 
 
 def _evidence_entry(path, line):
@@ -220,12 +316,13 @@ def _collect_from_mcp_assets(report, accumulators):
             if acc is None:
                 acc = accumulators[key] = _ToolAccumulator(identity)
 
+            server_context = _server_context_text(name, payload)
             tool_texts = _tool_texts(payload, asset)
             modes = []
             for tool_name, text in tool_texts:
                 mode = _mode_from_tool_name(text)
                 modes.append(mode)
-                for domain, label in _domains_for(text):
+                for domain, label in _domains_for(text, context=server_context):
                     acc.add(domain, label, mode, 0.8, [_evidence_entry(path, 0)])
                 acc.add(
                     f"mcp_tool:{tool_name.lower()}",
