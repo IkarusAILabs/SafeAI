@@ -14,7 +14,7 @@ body:
     id: rule-or-capability
     attributes:
       label: Rule ID or capability
-      description: The rule ID (e.g. `CAP_SHELL_EXEC`) or capability SafeAI reported.
+      description: The rule ID (e.g. `CAP_shell`) or capability SafeAI reported.
     validations:
       required: true
   - type: textarea

@@ -193,7 +193,7 @@ reflection of this run rather than boilerplate. Read this alongside
 
 ### `evidence_type`
 
-The [assurance boundary](#assurance-boundary) says what a static scan can and
+The [assurance boundary](#assurance-boundary-added-in-schema-12) says what a static scan can and
 cannot claim overall. `evidence_type` carries the same distinction on each
 individual finding, so a consumer can tell what was *declared* from what was
 *matched* from what was actually *executed* without inferring it from the
