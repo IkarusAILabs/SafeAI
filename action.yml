@@ -1,7 +1,7 @@
 name: 'SafeAI Static Analysis'
 description: >-
   Scan AI-agent code for capabilities, risks, and policy violations.
-author: 'IkarusCareer'
+author: 'Ikarus AI Labs'
 branding:
   icon: 'shield'
   color: 'purple'
