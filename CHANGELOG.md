@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A mistyped `--suppressions` or `--exceptions` path is an error.** A file
+  that did not exist was read as empty, so the scan ran without it and said
+  nothing. The scan now stops before it starts, with exit code 2. The default
+  files under `.safeai/` remain optional.
+
 ## [2.20.0] - 2026-12-28
 
 ### Added
