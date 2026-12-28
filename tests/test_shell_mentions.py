@@ -23,6 +23,8 @@ def _lines(source, rule_id, path="app.py"):
     "# subprocess.run(command)\nVALUE = 1\n",
     '"""Wraps subprocess.run()."""\n\n\ndef f():\n    """Uses os.system."""\n',
     "from .subprocess_terminal import Terminal\n",
+    # A type beside a call that has nothing to do with it.
+    "import subprocess\n\n\ndef f(p: Annotated[subprocess.Popen, Field(gt=0)]):\n    return p\n",
 ])
 def test_a_mention_is_not_reported(source):
     assert _lines(source, "CAP_shell") == []
@@ -48,6 +50,13 @@ def test_a_mention_is_not_reported(source):
     # A string can be a script that runs elsewhere, or a dynamic import.
     ("SCRIPT = 'import subprocess; subprocess.run(cmd)'\n", [1]),
     ("import importlib\n\nm = importlib.import_module('subprocess')\n", [3]),
+    # Python evaluates an annotation, so a call inside one runs.
+    ("import subprocess\n\n\ndef f(x: subprocess.run(['ls']) = None):\n    return x\n", [4]),
+    ("import subprocess\n\n\ndef f() -> subprocess.check_output(['ls']):\n    pass\n", [4]),
+    ("import subprocess\n\nx: subprocess.run(['ls']) = 1\n", [3]),
+    ("import subprocess\n\n\ndef f(x: Annotated[int, subprocess.run(['ls'])]):\n    pass\n", [4]),
+    ("import subprocess\n\n\ndef f(x: go(subprocess.run, ['ls'])):\n    pass\n", [4]),
+    ("import subprocess as sp\n\n\ndef f(x: sp.run(['ls'])):\n    pass\n", [1]),
     # A mention and a call on one line.
     ("import subprocess\n\np: subprocess.Popen = subprocess.Popen(['ls'])\n", [3]),
     ("import subprocess\n\nsubprocess.run(['é'])  # subprocess\n", [3]),

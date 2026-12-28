@@ -42,9 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Naming `subprocess` no longer counts as running a shell.** Imports, type
   annotations, comments, docstrings and constants such as
   `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
-  Calls, functions handed on (`partial(subprocess.run)`) and strings stay
-  reported, and an import stays when it is the only sign of a call
-  (`import subprocess as sp`).
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
 - **`exec(` and `eval(` no longer match inside a longer name,** such as
   `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
   **Upgrade note** for both: findings are only removed, never added or moved,

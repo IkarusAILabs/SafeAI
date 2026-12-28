@@ -3,7 +3,8 @@
 The capability fallback matches lines of text, so an import, a type
 annotation, a comment and ``stdout=subprocess.DEVNULL`` looked the same as a
 call. :func:`starts_no_process` finds the matches that are certainly only a
-mention. Anything else, such as a string that holds a script, stays reported.
+mention. Anything else, such as a string that holds a script or a call inside
+an annotation, stays reported.
 """
 
 import ast
@@ -69,15 +70,24 @@ def starts_no_process(content, pattern):
                 and node.module == "asyncio" for alias in node.names if alias.name == "subprocess"}
 
     mentions = _comments(content)
+    annotations, annotation_calls = [], []
     for node in nodes:
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
             mentions.append(_span(node))  # a docstring
         annotation = getattr(node, "annotation", None) or getattr(node, "returns", None)
         if isinstance(annotation, ast.expr):
-            mentions.append(_span(annotation))
+            annotations.append(_span(annotation))
+            # Python evaluates annotations, so ``x: subprocess.run([...])``
+            # starts a process when the file loads.
+            annotation_calls += [_span(sub) for sub in ast.walk(annotation)
+                                 if isinstance(sub, ast.Call)]
         if (isinstance(node, ast.Attribute) and node.attr in _PASSIVE_MEMBERS
                 and _is_subprocess_module(node.value, modules)):
             mentions.append(_span(node))
+
+    def is_mention(position):
+        return _inside(position, mentions) or (
+            _inside(position, annotations) and not _inside(position, annotation_calls))
 
     # ``ast`` numbers lines by \\n only; ``splitlines`` also splits on form feeds.
     lines = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
@@ -90,11 +100,11 @@ def starts_no_process(content, pattern):
     imported = set().union(*(bound for _, bound in imports))
     hidden_uses = {node.id for node in nodes if isinstance(node, ast.Name)
                    and node.id in imported and node.lineno not in matching
-                   and not _inside((node.lineno, node.col_offset), mentions)}
+                   and not is_mention((node.lineno, node.col_offset))}
     mentions += [_span(node) for node, bound in imports
                  if not bound & hidden_uses and "*" not in bound]
 
     return frozenset(
         number for number in matching
-        if all(_inside((number, len(lines[number - 1][:match.start()].encode("utf-8"))), mentions)
+        if all(is_mention((number, len(lines[number - 1][:match.start()].encode("utf-8"))))
                for match in pattern.finditer(lines[number - 1])))
