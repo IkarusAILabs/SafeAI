@@ -37,7 +37,7 @@ def generate_sbom(tag: str, source_files: list[Path]) -> dict:
             "checksums": [{"algorithm": "SHA256", "checksumValue": sha256_file(p)}],
             "fileName": rel,
             "licenseConcluded": "Apache-2.0",
-            "copyrightText": "Copyright 2026 IkarusCareer",
+            "copyrightText": "Copyright 2026 Ikarus AI Labs and SafeAI contributors",
         })
 
     return {
@@ -58,7 +58,7 @@ def generate_sbom(tag: str, source_files: list[Path]) -> dict:
                 "versionInfo": tag.lstrip("v"),
                 "downloadLocation": f"https://github.com/IkarusAILabs/SafeAI/archive/refs/tags/{tag}.tar.gz",
                 "licenseConcluded": "Apache-2.0",
-                "copyrightText": "Copyright 2026 IkarusCareer",
+                "copyrightText": "Copyright 2026 Ikarus AI Labs and SafeAI contributors",
                 "checksums": [{"algorithm": "SHA256", "checksumValue": ""}],
                 "filesAnalyzed": True,
                 "hasFiles": [f["SPDXID"] for f in files],
