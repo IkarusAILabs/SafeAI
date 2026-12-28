@@ -193,9 +193,10 @@ The owner decides:
 
 The README problems recorded as Q-6 in
 `../quality-reports/SAMPLE_QA.md` (earlier address, missing step `id`,
-missing permission) are fixed in the 2.19.0 README. Two pages still show
-`IkarusAILabs/SafeAI@v2`: `docs/guides/DEVELOPER_GUIDE.md` (line 79) and
-`docs/reference/SUPPORT_MATRIX.md` (line 69).
+missing permission) are fixed in the 2.19.0 README. Two pages that still
+showed `IkarusAILabs/SafeAI@v2` after that release,
+`docs/guides/DEVELOPER_GUIDE.md` and `docs/reference/SUPPORT_MATRIX.md`,
+now show the README's pin.
 
 ## 10. Not included, on purpose
 

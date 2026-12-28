@@ -19,8 +19,10 @@ import yaml
 from safeai.analysis.capabilities import make_capability
 from safeai.analyzers import register_analyzer
 from safeai.analyzers.mcp.compatibility import (
+    is_disabled_auth,
     normalize_mcp_data,
     resolve_mcp_schema_version,
+    server_own_auth,
 )
 from safeai.analyzers.mcp.secrets import find_hardcoded_secrets, mask_hardcoded_secrets
 from safeai.analyzers.mcp.validators import validate_mcp_schema
@@ -299,6 +301,76 @@ class MCPAnalyzer:
                 return scope
         return None
 
+    def _auth_findings(self, servers, file_auth, path, schema_version):
+        """Findings for missing or disabled authentication in one config.
+
+        A server uses its own auth if it declares one, and otherwise the
+        file's. A problem with the file's auth is reported once for the
+        file; a problem with one server's auth names that server.
+        """
+        def missing(message, evidence=None):
+            return _base_finding(
+                "MCP_AUTH_MISSING",
+                "high",
+                message,
+                path,
+                1,
+                capability="MCP",
+                evidence=evidence,
+                reason="Unauthenticated MCP endpoints increase exposure risk.",
+                remediation="Configure authentication for all MCP clients and servers.",
+                score_contribution=15,
+                schema_version=schema_version,
+                validation_rule="auth_required",
+                affected_object="auth",
+            )
+
+        def weak(message, evidence=None):
+            return _base_finding(
+                "MCP_AUTH_WEAK",
+                "high",
+                message,
+                path,
+                1,
+                capability="MCP",
+                evidence=evidence,
+                reason="Anonymous access enables unauthorized use of MCP tools and resources.",
+                remediation="Use token or certificate-based authentication with rotation.",
+                score_contribution=16,
+                schema_version=schema_version,
+                validation_rule="auth_strength",
+                affected_object="auth",
+            )
+
+        findings = []
+        inheriting = []
+        for index, server in enumerate(servers, start=1):
+            entry = server if isinstance(server, dict) else {"name": server}
+            label = str(entry.get("name") or entry.get("id") or entry.get("server") or f"#{index}")
+            own_auth = server_own_auth(server)
+            if own_auth is None:
+                inheriting.append(label)
+            elif is_disabled_auth(own_auth):
+                findings.append(weak(
+                    f"MCP server authentication is weak or disabled: {label}",
+                    evidence=f"server={label}, authentication turned off",
+                ))
+
+        if servers and not inheriting:
+            # Every server declares its own auth, so the file's is unused.
+            return findings
+        if not file_auth:
+            if len(inheriting) == len(servers):
+                findings.append(missing("MCP configuration does not define authentication"))
+            else:
+                findings.extend(
+                    missing(f"MCP server does not define authentication: {label}", evidence=f"server={label}")
+                    for label in inheriting
+                )
+        elif is_disabled_auth(file_auth):
+            findings.append(weak("MCP authentication is weak or disabled"))
+        return findings
+
     def run(self, file_cache, rules, agent_models=None):
         findings = []
         assets = []
@@ -408,36 +480,7 @@ class MCPAnalyzer:
                                 affected_object="servers",
                             ))
 
-                if not auth:
-                    findings.append(_base_finding(
-                        "MCP_AUTH_MISSING",
-                        "high",
-                        "MCP configuration does not define authentication",
-                        path,
-                        1,
-                        capability="MCP",
-                        reason="Unauthenticated MCP endpoints increase exposure risk.",
-                        remediation="Configure authentication for all MCP clients and servers.",
-                        score_contribution=15,
-                        schema_version=schema_version,
-                        validation_rule="auth_required",
-                        affected_object="auth",
-                    ))
-                elif isinstance(auth, str) and auth.lower() in {"none", "anonymous", "disabled"}:
-                    findings.append(_base_finding(
-                        "MCP_AUTH_WEAK",
-                        "high",
-                        "MCP authentication is weak or disabled",
-                        path,
-                        1,
-                        capability="MCP",
-                        reason="Anonymous access enables unauthorized use of MCP tools and resources.",
-                        remediation="Use token or certificate-based authentication with rotation.",
-                        score_contribution=16,
-                        schema_version=schema_version,
-                        validation_rule="auth_strength",
-                        affected_object="auth",
-                    ))
+                findings.extend(self._auth_findings(asset["servers"], auth, path, schema_version))
 
                 if not permissions:
                     findings.append(_base_finding(

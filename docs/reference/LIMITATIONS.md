@@ -23,6 +23,11 @@ cannot tell you is essential to using its results responsibly.
 
 ## Coverage caveats
 
+- **Only Python source is analysed** — source in other languages, such as
+  TypeScript, and Jupyter notebooks are counted but not read. When they
+  outnumber the Python files read, the analysis is `incomplete`; below that
+  the scan can still say `complete`, with the count beside it. See
+  "Source code SafeAI cannot read" in `USER_GUIDE.md`.
 - **Dynamic language patterns** — agents constructed via factories, dynamic
   imports, decorators, metaprogramming, or custom wrappers may reduce
   discovery coverage.
