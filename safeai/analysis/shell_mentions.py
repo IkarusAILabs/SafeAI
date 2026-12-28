@@ -49,11 +49,23 @@ def _is_subprocess_module(node, names):
             and isinstance(node.value, ast.Name) and node.value.id == "asyncio")
 
 
+def _names_to_follow(node, pattern):
+    """Names bound by an import that can stand for what ``pattern`` matches.
+
+    In ``import logging, subprocess`` that is only ``subprocess``. When the
+    module itself matches, as in ``from subprocess import run``, or no single
+    name does, it is every name.
+    """
+    matching = [] if pattern.search(getattr(node, "module", None) or "") else [
+        alias for alias in node.names if pattern.search(f"{alias.name} {alias.asname or ''}")]
+    return {(alias.asname or alias.name).split(".")[0] for alias in matching or node.names}
+
+
 def starts_no_process(content, pattern):
     """Lines where every match of ``pattern`` is only a mention.
 
-    An import counts as a mention when each use of the name it binds is
-    either a mention too or on a line that matches ``pattern`` itself. In
+    An import counts as a mention when each use of the matching name it binds
+    is either a mention too or on a line that matches ``pattern`` itself. In
     ``import subprocess as sp``, a later ``sp.run()`` does not match, so the
     import line stays: it is the only sign of that call.
 
@@ -94,7 +106,7 @@ def starts_no_process(content, pattern):
     if len(lines) != len(content.splitlines()) + (content[-1:] in ("\n", "\r")):
         return frozenset()
     matching = {number for number, line in enumerate(lines, 1) if pattern.search(line)}
-    imports = [(node, {(alias.asname or alias.name).split(".")[0] for alias in node.names})
+    imports = [(node, _names_to_follow(node, pattern))
                for node in nodes if isinstance(node, _IMPORTS)
                and matching.intersection(range(node.lineno, node.end_lineno + 1))]
     imported = set().union(*(bound for _, bound in imports))
