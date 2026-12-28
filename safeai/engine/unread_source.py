@@ -6,6 +6,7 @@ collector uses this module to count the second kind apart from the first.
 """
 
 import os
+import re
 
 #: Languages an agent or its tools could be written in. Shell, SQL, markup,
 #: styles and build files are left out: they accompany most Python projects,
@@ -26,6 +27,10 @@ _DERIVED_SUFFIXES = (
     ".min.js", ".min.mjs", ".min.cjs",
 )
 
+#: Settings of JavaScript tooling (``eslint.config.js``, ``vite.config.ts``). A
+#: small Python project can have several, and none of them is an agent.
+_TOOL_CONFIG = re.compile(r"\.config\.[cm]?[jt]s$")
+
 #: Directories that hold other projects' code by convention.
 _VENDOR_DIRS = frozenset({"vendor", "vendored", "third_party", "bower_components"})
 
@@ -40,6 +45,8 @@ def unread_source_type(relative_path):
     name = parts[-1]
     extension = os.path.splitext(name)[1]
     if extension not in UNREAD_SOURCE_EXTENSIONS or name.endswith(_DERIVED_SUFFIXES):
+        return None
+    if _TOOL_CONFIG.search(name):
         return None
     if _VENDOR_DIRS.intersection(parts[:-1]):
         return None

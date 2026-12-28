@@ -564,7 +564,8 @@ files beside a Python agent are reported but do not fail the gate. Without
   Scala, Clojure, C#, F#, Visual Basic, Ruby, PHP, Swift, Dart, Elixir, Lua,
   Perl, R, Julia, C and C++, and Python in `.ipynb`, `.pyw` and `.pyx` files.
 - **Not counted:** documents, images, styles, markup, lock files, SQL and shell
-  scripts; type declarations (`.d.ts`) and minified files (`.min.js`); and code
+  scripts; type declarations (`.d.ts`) and minified files (`.min.js`);
+  settings of JavaScript tools (`eslint.config.js`, `vite.config.ts`); and code
   below `vendor`, `vendored`, `third_party` or `bower_components`. Folders the
   scan never enters, such as `node_modules`, `dist` and `build`, are not
   counted either.

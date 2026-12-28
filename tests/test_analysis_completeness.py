@@ -291,7 +291,7 @@ def test_unread_source_without_the_flag_warns_and_keeps_the_exit_code(
 def test_a_few_unread_files_beside_a_python_agent_are_reported_not_refused(
         project, tmp_path, capsys):
     # One unread file for one Python file read: not outnumbered.
-    (project / "vite.config.js").write_text("export default {}\n", encoding="utf-8")
+    (project / "chart.js").write_text("export default {}\n", encoding="utf-8")
     rc, report, _ = _scan(project, tmp_path, "--strict-analysis")
     assert rc == 0
     assert report["analysis_completeness"]["status"] == COMPLETE
@@ -341,6 +341,11 @@ def test_a_scorecard_without_findings_is_not_a_pass_when_analysis_is_incomplete(
     ("examples/rag.ipynb", ".ipynb"),
     ("types/api.d.ts", None),
     ("static/jquery.min.js", None),
+    ("eslint.config.js", None),
+    ("web/vite.config.mts", None),
+    ("src/config.ts", ".ts"),
+    ("src/config.agent.ts", ".ts"),
+    ("app.config.py.go", ".go"),
     ("vendor/lib/main.go", None),
     ("docs/logo.svg", None),
     ("styles/site.css", None),
