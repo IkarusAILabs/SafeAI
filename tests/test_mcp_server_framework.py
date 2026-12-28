@@ -195,3 +195,37 @@ def test_representative_fixture_scan(tmp_path):
     assert surface["tool:run-cmd"]["shell_execution"] == "execute"
     assert surface["tool:read-config"]["filesystem_access"] == "read"
     assert report["analysis_completeness"].get("unrecognised_tools") is None
+
+
+@pytest.mark.parametrize(("label", "decorator"), [
+    ("bare_mcp_tool", "@mcp.tool"),
+    ("call_mcp_tool", "@mcp.tool()"),
+    ("plain_tool", "@tool"),
+])
+def test_mcp_tool_decorators_report_tool_def_findings(tmp_path, label, decorator):
+    source = (
+        "import subprocess\n"
+        "from fastmcp import FastMCP\n"
+        "from fastmcp.tools import tool\n\n"
+        'mcp = FastMCP("ops")\n\n'
+        f"{decorator}\n"
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n"
+    )
+    report = _scan_source(tmp_path / label, source)
+    rules = {f["rule_id"] for f in report["findings"]}
+    assert {"TOOL_SHELL_ACCESS", "TOOL_DANGEROUS_PARAMS", "TOOL_MISSING_VALIDATION"} <= rules
+
+
+def test_non_tool_attribute_decorator_not_extracted_as_tool(tmp_path):
+    source = (
+        "import subprocess\n\n"
+        '@app.route("/run")\n'
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n"
+    )
+    report = _scan_source(tmp_path, source, filename="web.py")
+    rules = {f["rule_id"] for f in report["findings"]}
+    assert "TOOL_SHELL_ACCESS" not in rules
+    assert "TOOL_DANGEROUS_PARAMS" not in rules
+    assert "TOOL_MISSING_VALIDATION" not in rules

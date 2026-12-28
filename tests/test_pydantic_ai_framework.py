@@ -172,3 +172,21 @@ def test_representative_fixture_scan(tmp_path):
     assert surface["tool:run-cmd"]["shell_execution"] == "execute"
     assert surface["tool:read-log"]["filesystem_access"] == "read"
     assert report["analysis_completeness"].get("unrecognised_tools") is None
+
+
+@pytest.mark.parametrize(("label", "decorator"), [
+    ("agent_tool", "@agent.tool"),
+    ("agent_tool_plain", "@agent.tool_plain"),
+])
+def test_pydantic_tool_decorators_report_tool_def_findings(tmp_path, label, decorator):
+    source = (
+        "import subprocess\n"
+        "from pydantic_ai import Agent\n\n"
+        'agent = Agent("openai:gpt-5")\n\n'
+        f"{decorator}\n"
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n"
+    )
+    report = _scan_source(tmp_path / label, source)
+    rules = {f["rule_id"] for f in report["findings"]}
+    assert {"TOOL_SHELL_ACCESS", "TOOL_DANGEROUS_PARAMS", "TOOL_MISSING_VALIDATION"} <= rules

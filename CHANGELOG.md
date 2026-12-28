@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Check `@mcp.tool`, `@agent.tool`, and `@agent.tool_plain` tools for shell access, dangerous parameters, and missing validation**
+  ([#501](https://github.com/IkarusAILabs/SafeAI/issues/501)).
+  `_extract_tool_definitions()` in `safeai/analysis/components.py` now checks
+  the trailing decorator segment and includes `tool_plain`, so projects using
+  attribute tool decorators such as MCP or Pydantic AI tools can receive new
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS`, and `TOOL_MISSING_VALIDATION`
+  findings.
 - **`safeai scan` validates output directories for `--ocsf`, `--ssf-set`, `--digest-file`, and `--experimental-attestation` before scanning.**
   Missing or non-directory parent paths now print a one-line error and exit
   with code 2 before the scan starts instead of failing with a traceback
