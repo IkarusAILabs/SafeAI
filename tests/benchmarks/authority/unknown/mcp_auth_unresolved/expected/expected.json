@@ -14,10 +14,6 @@
       "tool_key": "mcp_server:private",
       "capabilities": [
         {
-          "name": "databases",
-          "access_mode": "read"
-        },
-        {
           "name": "mcp",
           "access_mode": "read"
         },
@@ -53,12 +49,6 @@
     "capabilities": [
       {
         "tool": "private",
-        "capability": "databases",
-        "access_mode": "read",
-        "attribution": "attributed"
-      },
-      {
-        "tool": "private",
         "capability": "mcp",
         "access_mode": "read",
         "attribution": "attributed"
@@ -77,13 +67,6 @@
       }
     ],
     "relationships": [
-      {
-        "type": "tool_has_capability",
-        "tool": "private",
-        "capability": "databases",
-        "access_mode": "read",
-        "resolvable": true
-      },
       {
         "type": "tool_has_capability",
         "tool": "private",

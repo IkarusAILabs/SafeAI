@@ -1,5 +1,5 @@
 {
-  "case": "adversarial/mcp_unresolved_auth_multi_server",
+  "case": "adversarial/mcp_destructive_tool_isolation",
   "truth_schema_version": "2.0",
   "annotation": {
     "basis": "human_reviewed_source",

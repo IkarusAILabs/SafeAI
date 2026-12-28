@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.18.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.18.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.19.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.19.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -549,14 +549,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.18.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.19.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.18.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.19.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -570,12 +570,16 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.18): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.19): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.19.0:** an `insufficient-evidence` policy outcome for gates that
+  could not be evaluated; authority in helper functions is reported as
+  unattributed; MCP credentials are detected, and masked in the JSON
+  report.
 - **v2.18.0:** an experimental interface with OpenPulse that records
   which agent could change which dependency in a pull request
   (`safeai manifest agent-routes`, the Action's `agent-routes` input);
@@ -583,9 +587,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 - **v2.17.0:** fail-closed gate inputs, an analysis-completeness signal
   (`--strict-analysis`) and verifiable signed release provenance.
 - **2027 priorities:** finish and publish the credibility studies,
-  lower-friction PR delivery, the OpenPulse interface, and an
-  `insufficient-evidence` policy outcome
-  ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380)).
+  lower-friction PR delivery, and the OpenPulse interface.
 
 <img width="1024" height="1024" alt="SafeAI_Roadmap" src="https://github.com/user-attachments/assets/de21b305-9e17-4390-a745-e00f9427f8e4" />
 
@@ -663,3 +665,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 ## License
 
 SafeAI is released under the Apache 2.0 License.
+
+SafeAI is developed by [Ikarus AI Labs](https://ikaruslabs.net), a
+non-profit initiative based in Cambridge, UK. A separately licensed
+commercial edition is planned; it is not available today. What stays free
+is set out in [Governance & Editions](./docs/GOVERNANCE_AND_EDITIONS.md).

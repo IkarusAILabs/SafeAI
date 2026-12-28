@@ -45,9 +45,9 @@ Email **info@ikaruslabs.net** with the subject "SafeAI security", or use
 
 | Area | Owner | Response Target |
 |------|-------|-----------------|
-| Core scanner | @ikaruscareer | 5 business days |
-| Framework adapters | @ikaruscareer | 10 business days |
-| GitHub Action | @ikaruscareer | 5 business days |
+| Core scanner | @IkarusAILabs | 5 business days |
+| Framework adapters | @IkarusAILabs | 10 business days |
+| GitHub Action | @IkarusAILabs | 5 business days |
 | Rule content | Community | Best effort |
 | Documentation | Community | Best effort |
 

@@ -102,7 +102,7 @@ escalation detection LANE-A CANDIDATE; authority attribution, change
 detection LANE-B. Major strengths: rule-level detection
 P/R/F1 1.0, resolvable attribution exact, determinism 1.0, evidence
 1.0, zero contradicted expectations corpus-wide. Major limitations:
-end-to-end exercised authority attribution coverage 0.6286 (110/175),
+end-to-end exercised authority attribution coverage 0.6264 (109/174),
 1 surface-blind material change, agent→tool edges beyond the model.
 
 ## Methodology (what the numbers prove)
@@ -142,40 +142,44 @@ end-to-end exercised authority attribution coverage 0.6286 (110/175),
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`fc151ce59cfaf9988908bfd7901f2549866cac309357f05bcb6516f8ef68f7a8`
+`dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50`
 
 Digest (default path with determinism checks, as run in CI):
-`00b747cc7a168855cf2f3f2f93dd712373dee19e8f81caae4b637938418dec53`
+`a2b68e76ddc6b5ebacae952d04b76bf53f80ecf90cd44399e7a8ef0e04ed29fc`
 
 The two differ only because each case's `determinism.checked` flag is
-part of the digested evaluation; the measurements are identical.
+part of the digested evaluation; the measurements are identical. Both
+were produced after the adversarial fixtures were added (see the change
+history below) on Linux (Python 3.13); the CI job reruns the second on
+Linux (Python 3.11, 3.12, 3.13, 3.14).
 
 Discovery (harness-calibration rows; they move only when scanner or
-truth changes): agents 34/34, tools 44/44, capabilities 175/175,
-identities 28/28, grants 20/20, relationships 134/134 resolvable
+truth changes): agents 34/34, tools 44/44, capabilities 174/174,
+identities 28/28, grants 20/20, relationships 133/133 resolvable
 (6 explicitly unresolvable agent→tool edges counted separately,
-coverage 0.9571), statements 18/18 (all P/R/F1 1.0, contradicted 0).
+coverage 0.9568), statements 18/18 (all P/R/F1 1.0, contradicted 0).
 Rule-level detection (rule firing only, not authority discovery):
 P/R/F1 1.0 (67 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
-tool 44, capability 110 (applicable 175, resolvable 110, unresolved 65,
-resolution coverage 0.6286), agent 34, identity 28, grant 20,
+tool 44, capability 109 (applicable 174, resolvable 109, unresolved 65,
+resolution coverage 0.6264), agent 34, identity 28, grant 20,
 agent→identity 6, capability→grant 18, complete-chain end-to-end 5/5,
 contradicted 0 everywhere. End-to-end exercised authority
-attribution coverage: **0.6286 (110/175)**; attributable-only
-accuracy 1.0 (110/110). 65 capabilities sit in `unknown:unattributed`
+attribution coverage: **0.6264 (109/174)**; attributable-only
+accuracy 1.0 (109/109). 65 capabilities sit in `unknown:unattributed`
 (code-defined tools). The rate moved 0.4222 → 0.464 → 0.4851 purely
 from corpus mix (targeted cases added attributable MCP capabilities
 and unresolved code capabilities). The move to 0.5486 is the first
 from a scanner change (tool-body attribution) and came with thirteen
 human-reviewed truth revisions; see the change history. The move to
 0.5563 is not better attribution: the same 79 capabilities are
-attributed, and two false ones left the denominator. The move from
-0.5563 (79/142) to 0.6286 (110/175) is likewise purely from the 6
+attributed, and two false ones left the denominator. The move to
+0.5532 drops one false attributed capability. The move from
+0.5532 (78/141) to 0.6264 (109/174) is likewise purely from the 6
 added adversarial cases (#225 / #429), not because the scanner
 improved. Per §10: resolvable attribution 100%, resolution coverage
-62.9%, unresolved 37.1%, contradicted 0%.
+62.6%, unresolved 37.4%, contradicted 0%.
 
 ChangeGuard (9 baseline pairs, 7 tool-surface entries + identity/grant
 domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
@@ -197,7 +201,7 @@ fails a case; canonical-vs-legacy contradictions fail loudly.
 Capability detection, identity attribution and escalation detection
 read LANE-A CANDIDATE (coverage 1.0) on corpus evidence; escalation
 detection rests on 5 escalations in SafeAI's own fixtures. Authority
-attribution reads LANE-B (0.6286 < 0.95), change detection LANE-B
+attribution reads LANE-B (0.6264 < 0.95), change detection LANE-B
 (model coverage 0.875 = 7/8), and 19 observed unknown/unresolved items veto overall
 readiness regardless. Lane A stays closed with quantified reasons:
 accuracy without coverage does not graduate.
@@ -206,10 +210,10 @@ accuracy without coverage does not graduate.
 
 1. Code-defined tools are named when the call is in the body of a
    registered tool function. Helpers a tool calls, and calls outside
-   tools, still land in `unknown:unattributed` (65/175 caps).
+   tools, still land in `unknown:unattributed` (65/174 caps).
    Findings still fire.
 2. `agent_uses_tool` edges are beyond the current model (6 gold edges
-   `resolvable: false`, relationship coverage 0.9571; excluded from
+   `resolvable: false`, relationship coverage 0.9568; excluded from
    P/R denominators — never scored as correct).
 3. Surface-blind material entries: 1 (a legacy code-tool baseline
    pair); detection via findings/summary enforced instead.
@@ -311,12 +315,22 @@ accuracy without coverage does not graduate.
   Coverage moves from 79/144 to 79/142 because of the smaller denominator
   alone. Digests moved from `341c36a1…` and `d8e3c02f…` to `fb62e30a…`
   and `5bae705a…`.
+- Unreleased (MCP domain matching, #430, #437): tool names were matched
+  by substring and a bare `query` always implied `databases`. The case
+  `unknown/mcp_auth_unresolved` expected that false positive: its server
+  is `@safeai/private-server` and nothing in its input names a database.
+  The truth was revised, accepted by the project owner on 2026-12-28: the
+  `databases` capability and its relationship are removed. Before the
+  revision this case, and no other, was mismatched. Coverage moves from
+  79/142 to 78/141 because one false attributed capability is gone.
+  Digests moved from `fb62e30a…` and `5bae705a…` to `8ffa0c01…` and
+  `f25c1b2e…`.
 - Unreleased (6 adversarial authority fixtures, #225, #429): added
   `adversarial/{namespace_collision,similar_tool_read_vs_write,
   shared_tool_multi_agent,ambiguous_capability_providers,
-  mcp_unresolved_auth_multi_server,mcp_multi_server_privilege_gap}`
+  mcp_destructive_tool_isolation,mcp_multi_server_privilege_gap}`
   (corpus 58 → 64 cases). End-to-end exercised authority attribution
-  coverage rose from 0.5563 (79/142) to 0.6286 (110/175) because of the
+  coverage rose from 0.5532 (78/141) to 0.6264 (109/174) because of the
   added cases, not because the scanner improved. No scanner code changed.
-  Digests moved from `fb62e30a…` and `5bae705a…` to `fc151ce5…` and
-  `00b747cc…`.
+  Digests moved from `8ffa0c01…` and `f25c1b2e…` to `dd0d5edc…` and
+  `a2b68e76…`.

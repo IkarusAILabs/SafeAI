@@ -1,6 +1,6 @@
 # SafeAI User Guide — Early Preview
 
-> 🌐 [safeai-analyzer.ikaruscareer.com](https://safeai-analyzer.ikaruscareer.com) — project landing page
+> 🌐 [safeai-analyzer.ikaruslabs.net](https://safeai-analyzer.ikaruslabs.net) — project landing page
 
 ## Table of Contents
 
@@ -172,6 +172,7 @@ usage: safeai scan [-h] [--sarif SARIF] [--json JSON_PATH]
 | `--fail-on-escalation` | choice | — | Fail the scan when a capability escalation at or above `critical`, `high`, or `medium` is detected. Requires `--baseline`; this is a separate axis from `--fail-on`/`--fail-on-new`, which gate on findings rather than capability escalations. |
 | `--policy` | string | `.safeai/policy.yml` | Policy-as-code file path. A path given here that does not exist is an error (exit 2) |
 | `--suppressions` | string | `.safeai/suppressions.yml` | Suppression file path |
+| `--all-findings` | flag | off | Print one terminal entry per finding instead of grouping repeated governance and capability findings. Reports and gates are unaffected |
 | `--verbose` | flag | off | Enable verbose scanner output |
 
 ### `registry` — Query local KYA history

@@ -6,7 +6,7 @@ v2.6 Authority Evidence Validation.
 Overall status: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
 Lane-A status: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
 Major strengths: rule-level detection P/R/F1 1.0; resolvable attribution exact wherever the model reaches; determinism 0.0; evidence completeness 1.0.
-Major limitations: end-to-end exercised authority attribution coverage 0.6286 (110/175); 1 surface-blind material changes; 19 observed unknown/unresolved items veto graduation.
+Major limitations: end-to-end exercised authority attribution coverage 0.6264 (109/174); 1 surface-blind material changes; 19 observed unknown/unresolved items veto graduation.
 
 This report measures SafeAI on a fixed offline corpus (64 cases: 64 passed, 0 mismatched); it is not a claim about arbitrary customer scans, and benchmark numbers never belong in customer reports. 'Rule-level detection' counts fired rules only. 'Observed false-escalation rate on benchmark corpus' is exactly that — corpus-observed, not universal. Accuracy (resolvable P/R) and coverage (share of applicable expectations resolved) are distinct properties; both are shown everywhere.
 
@@ -18,10 +18,10 @@ Entity rows verify harness calibration against reviewed truth: they move only wh
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | agents | 34 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | tools | 44 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| capabilities | 175 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| capabilities | 174 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | identities | 28 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | grants | 20 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| relationships | 134 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9571 |
+| relationships | 133 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9568 |
 | statements | 18 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | rule-level detection (rules only, not authority) | 67 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
 
@@ -29,14 +29,14 @@ Entity rows verify harness calibration against reviewed truth: they move only wh
 
 Resolvable accuracy is exactness within the model's reach; resolution coverage is share of ALL applicable expectations resolved (unresolved items count in coverage, never as silent passes; contradicted items always fail the case).
 - Resolvable tool attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 44, resolvable 44, correctly resolved 44, contradicted 0, unresolved 0; resolution coverage 1.0
-- Resolvable capability attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 175, resolvable 110, correctly resolved 110, contradicted 0, unresolved 65; resolution coverage 0.6286
+- Resolvable capability attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 174, resolvable 109, correctly resolved 109, contradicted 0, unresolved 65; resolution coverage 0.6264
 - Resolvable agent attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 34, resolvable 34, correctly resolved 34, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 28, resolvable 28, correctly resolved 28, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 20, resolvable 20, correctly resolved 20, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable agent_identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 6, resolvable 6, correctly resolved 6, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable capability_grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 18, resolvable 18, correctly resolved 18, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable end_to_end attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 5, resolvable 5, correctly resolved 5, contradicted 0, unresolved 0; resolution coverage 1.0
-- End-to-end exercised authority attribution coverage: 0.6286 (110/175 exercised capabilities correctly attributed end to end; 65 unresolved, mostly code-defined tools in unknown:unattributed). This is the blind-spot metric: it must stay visible. Attributable-only accuracy (resolvable subset): 1.0 (110/110).
+- End-to-end exercised authority attribution coverage: 0.6264 (109/174 exercised capabilities correctly attributed end to end; 65 unresolved, mostly code-defined tools in unknown:unattributed). This is the blind-spot metric: it must stay visible. Attributable-only accuracy (resolvable subset): 1.0 (109/109).
 
 ## ChangeGuard (baseline pairs only)
 
@@ -54,7 +54,7 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 - Evidence completeness: 1.0 (82/82)
 - UNKNOWN recall: 1.0 (40/40; UNKNOWN/UNVERIFIED_LINK/PARTIAL/INFERRED/UNRESOLVED all stay expressed, never downgraded to safe)
 - UNVERIFIED handling: UNVERIFIED_LINK verdicts and unlinked pools preserved (see UNKNOWN recall); repo-level links without tool-scoped need stay UNKNOWN, never MATCH.
-- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest fc151ce59cfaf9988908bfd7901f2549866cac309357f05bcb6516f8ef68f7a8)
+- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50)
 - Unknown/unresolved observed: 19
 
 ## Gold provenance
@@ -69,7 +69,7 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 
 - capability_detection: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED)
 - identity_attribution: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED)
-- authority_attribution: LANE-B (precision 0.6286, recall 0.6286, coverage 0.6286; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (110/175) resolution coverage 0.6286 below PROPOSED floor 0.9
+- authority_attribution: LANE-B (precision 0.6264, recall 0.6264, coverage 0.6264; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (109/174) resolution coverage 0.6264 below PROPOSED floor 0.9
 - change_detection: LANE-B (precision 1.0, recall 1.0, coverage 0.875; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — ChangeGuard model coverage 0.875 (7/8 material changes inside the surface model; 1 blind, detection via findings/summary) resolution coverage 0.875 below PROPOSED floor 0.9
 - escalation_detection: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — observed false-escalation rate on benchmark corpus 0.0 (max 0.05)
 - Overall: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
@@ -83,7 +83,7 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 - Watch: entities/agents
 - Primary limitation: agent-to-tool attribution (agent_uses_tool edges beyond the current model; counted, not hidden)
 - Secondary limitation: infrastructure identity correlation without tool-scoped need (repo-level links yield UNKNOWN verdicts)
-- End-to-end exercised authority attribution coverage 0.6286: 65 capabilities sit in unknown:unattributed (code-defined tools).
+- End-to-end exercised authority attribution coverage 0.6264: 65 capabilities sit in unknown:unattributed (code-defined tools).
 
 ## Cases
 
@@ -95,9 +95,9 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 
 ### [PASS] adversarial/ambiguous_capability_providers
 
-### [PASS] adversarial/mcp_multi_server_privilege_gap
+### [PASS] adversarial/mcp_destructive_tool_isolation
 
-### [PASS] adversarial/mcp_unresolved_auth_multi_server
+### [PASS] adversarial/mcp_multi_server_privilege_gap
 
 ### [PASS] adversarial/namespace_collision
 

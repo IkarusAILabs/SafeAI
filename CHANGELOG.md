@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`safeai scan --all-findings`** prints one terminal entry per finding,
+  as earlier versions did.
+
+### Changed
+
+- **The terminal and HTML reports group repeated findings into review
+  items.** Missing governance controls (`GOV_*_MISSING`) share one entry
+  per tool, which names each control, its severity and its line. Repeated
+  capability findings (`CAP_*`) with the same message and severity share
+  one entry per file, which lists every line. Findings with a different
+  baseline or suppression status stay apart. The HTML report keeps every
+  record, with evidence, in a collapsed table. On three public repositories
+  the printed list went from 2,068 to 390 entries, 6,437 to 1,260 and
+  39,914 to 6,470. That is still too long to read in full on the larger
+  two. The evidence comes from repositories outside the C-2 study, whose
+  scanner is pinned.
+  **Upgrade note:** finding records are unchanged: rule IDs, fingerprints,
+  severity counts, scores, JSON, SARIF, manifest, baselines, suppressions,
+  gates and exit codes. A script that reads findings from the terminal
+  text should use `--json`, or pass `--all-findings`.
+
+### Fixed
+
+- **MCP tool names no longer gain capabilities from unrelated words**
+  ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
+  match whole words and product families instead of any substring, so
+  `get_report` is no longer `github` and `read_storage` is no longer `rag`.
+  A bare `query` tool implies `databases` only when its server names a
+  database. More database products are recognised.
+  **Upgrade note:** some tools gain a capability they should have had, for
+  example `redis_set` (`databases`), `gitStatus` (`github`) and `call-api`
+  (`external_apis`). With a baseline from an earlier version,
+  `--fail-on-escalation` and `--fail-on-authority-change` can report these
+  on unchanged files. Review them once, then refresh the baseline.
+
+## [2.19.0] - 2026-12-28
+
+### Added
+
 - **`insufficient-evidence` policy outcome for fail-closed gates**
   ([#380](https://github.com/IkarusAILabs/SafeAI/issues/380), roadmap D-2).
   Added `insufficient-evidence` to `POLICY_OUTCOMES` and bumped the
@@ -42,9 +81,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to `4 - Beta`** (#413), matching the early-preview status documented in
   `README.md`, `FRAMEWORK_SUPPORT.md`, and the website. This metadata is
   visible on PyPI.
+- **Package metadata names Ikarus AI Labs** (#433). The PyPI homepage
+  linked to a domain that no longer resolves; it now opens the project
+  site. The README says who develops SafeAI and that a separately
+  licensed commercial edition is planned, not available.
 
 ### Fixed
 
+- **`MCP_TRANSPORT_INSECURE` no longer fires on `wss`-only transports.**
+  The rule treated only `https` as encrypted, although its own
+  remediation recommends HTTPS/WSS. Lists that mix `wss` with a plaintext
+  transport, such as `["ws", "wss"]`, are still flagged.
+- **GitHub Actions workflows no longer break analysis or read as MCP
+  configuration.** YAML 1.1 reads a workflow's `on:` key as `True`, which
+  crashed the model-configuration extractor: every repository with a
+  workflow was reported as incompletely analysed, and `--strict-analysis`
+  exited 2. A workflow that only mentions MCP also received
+  `MCP_AUTH_MISSING` and similar findings. Structured MCP configuration is
+  still reported.
 - **Authority in a helper function was dropped without a trace.** When a
   tool called a helper in the same file, a shell, file or HTTP call in
   that helper was in most frameworks reported neither for the tool nor as
