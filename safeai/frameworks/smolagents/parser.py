@@ -5,10 +5,9 @@ Detects smolagents agent files via ``smolagents`` imports. Extracts agents
 tools, model backends, and reports code-execution capability on ``CodeAgent``.
 """
 
-import ast
-
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
+from safeai.analysis.tool_bodies import tool_class_units
 from safeai.frameworks import register_parser
 
 _AGENT_CLASSES = frozenset({"CodeAgent", "ToolCallingAgent", "MultiStepAgent"})
@@ -37,44 +36,8 @@ def _is_smolagents_module(module_name: str) -> bool:
 
 
 def _extract_tool_subclasses(content: str) -> list[str]:
-    """Return declared names (or class names) of classes inheriting from ``Tool``."""
-    try:
-        tree = ast.parse(content)
-    except (SyntaxError, ValueError):
-        return []
-    names: list[str] = []
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        base_names = []
-        for base in node.bases:
-            if isinstance(base, ast.Name):
-                base_names.append(base.id)
-            elif isinstance(base, ast.Attribute):
-                base_names.append(base.attr)
-        if "Tool" not in base_names:
-            continue
-        declared = None
-        for stmt in node.body:
-            if (
-                isinstance(stmt, ast.Assign)
-                and isinstance(stmt.value, ast.Constant)
-                and isinstance(stmt.value.value, str)
-                and any(isinstance(t, ast.Name) and t.id == "name" for t in stmt.targets)
-            ):
-                declared = stmt.value.value
-                break
-            if (
-                isinstance(stmt, ast.AnnAssign)
-                and isinstance(stmt.target, ast.Name)
-                and stmt.target.id == "name"
-                and isinstance(stmt.value, ast.Constant)
-                and isinstance(stmt.value.value, str)
-            ):
-                declared = stmt.value.value
-                break
-        names.append(declared or node.name)
-    return names
+    """Return declared names (or class names) of classes inheriting from smolagents ``Tool``."""
+    return list(tool_class_units(content).values())
 
 
 @register_parser
