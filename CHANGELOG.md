@@ -59,6 +59,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A missing `--rules` folder is now an error (exit 2)** instead of
   silently falling back to built-in rules, so CI cannot pass with custom
   rules never loaded. The one-line error names the invalid path.
+- **Missing report output directories now fail before scanning (exit 2)**
+  ([#444](https://github.com/IkarusAILabs/SafeAI/issues/444)). Passing
+  `--json`, `--sarif`, `--html`, `--manifest`, or `--pr-comment` with a
+  missing parent directory now prints a one-line error naming the option
+  and directory without a traceback or creating the directory. Plain
+  filenames and the project's own `.safeai/` directory on fresh projects
+  continue to work.
 - **A scan no longer reads as complete when most of the source was never
   read.** A TypeScript agent with a shell tool beside a two-field
   `package.json` was reported as `complete` with a score of 100, and

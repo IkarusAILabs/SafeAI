@@ -118,6 +118,54 @@ class ScanPostProcessor:
         self.scorecard = None
         self.registry_status = {"state": "skipped", "path": None, "reason": None, "stats": None}
 
+    _OUTPUT_DIR_OPTIONS = (
+        ("--json", "json_path"),
+        ("--sarif", "sarif"),
+        ("--html", "html_path"),
+        ("--manifest", "manifest_path"),
+        ("--pr-comment", "pr_comment_path"),
+    )
+
+    def _will_create_project_safeai_dir(self):
+        """Return whether ``_resolve_identity`` will create ``<scan-root>/.safeai/``."""
+        from safeai.kya.identity import _git_remote_fingerprint, load_local_config
+
+        config = load_local_config(self.directory)
+        return (
+            not config.get("project_id")
+            and not config.get("local_project_uuid")
+            and not _git_remote_fingerprint(self.directory)
+        )
+
+    def _validate_output_dirs(self):
+        """Ensure parent directories for requested report outputs exist.
+
+        SafeAI creates ``<scan-root>/.safeai/`` during identity resolution when
+        a project has no configured/persisted ID and no Git remote, so that
+        directory is allowed in that case even if absent yet. Returns ``2`` on
+        error, or ``None`` when all paths are usable.
+        """
+        project_safeai = os.path.normcase(os.path.join(self.directory, ".safeai"))
+        will_create_safeai = None
+        for option, attr in self._OUTPUT_DIR_OPTIONS:
+            path = getattr(self.args, attr, None)
+            if not path:
+                continue
+            parent = os.path.dirname(path)
+            if not parent or os.path.isdir(parent):
+                continue
+            if (not os.path.exists(parent)
+                    and os.path.normcase(os.path.abspath(parent)) == project_safeai):
+                if will_create_safeai is None:
+                    will_create_safeai = self._will_create_project_safeai_dir()
+                if will_create_safeai:
+                    continue
+            what = "a file" if os.path.exists(parent) else "not found"
+            print(f"safeai scan: {option} {parent}: {what}; create the output directory first",
+                  file=sys.stderr)
+            return 2
+        return None
+
     def run(self):
         """Execute all stages in order; returns ``None`` normally or an int
         exit code for an early failure (e.g. --strict-registry)."""
@@ -134,6 +182,9 @@ class ScanPostProcessor:
             print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
                   "to load", file=sys.stderr)
             return 2
+        output_dir_error = self._validate_output_dirs()
+        if output_dir_error is not None:
+            return output_dir_error
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
