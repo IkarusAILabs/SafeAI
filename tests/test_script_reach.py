@@ -188,3 +188,49 @@ def test_the_sentence_never_claims_more_than_was_seen(access, expected):
     tools = [{"file": "a.ts", "line": 1, "name": "x", "access": [{}] * n} for n in access]
     completeness = {"script_tools": _script_tools_record({"tools": tools})}
     assert script_tools_sentence(completeness).endswith("for review only: " + expected)
+
+
+@pytest.mark.parametrize("before, body", [
+    ("import { chalk } from 'zx';", "chalk.blue(a);"),
+    ("import shell from 'shelljs';", "shell.echo(a);"),
+    ("import axios from 'axios';", "axios.interceptors.request.use(a);"),
+    ("import { Client } from 'undici';", "new Client(a);"),
+    ("import { exec } from 'child_process';", "const exec = (x) => x; exec(a);"),
+])
+def test_a_harmless_part_of_a_package_is_not_access(tmp_path, before, body):
+    assert _access(tmp_path, _tool(body, before)) == []
+
+
+@pytest.mark.parametrize("before, body", [
+    ("import { $ } from 'zx';", "await $`ls`;"),
+    ("import { $ } from 'execa';", "$.sync`ls`;"),
+    ("import { execaCommand } from 'execa';", "execaCommand(a);"),
+    ("import shell from 'shelljs';", "shell.exec(a);"),
+    ("import * as pty from 'node-pty';", "pty.spawn(a);"),
+    ("import spawn from 'cross-spawn';", "spawn.sync(a);"),
+    ("", "await Bun.$`ls`;"),
+])
+def test_shell_packages(tmp_path, before, body):
+    assert [kind for kind, _ in _access(tmp_path, _tool(body, before))] == ["shell"]
+
+
+def test_an_import_that_is_exported_again_is_followed(tmp_path):
+    record = _find(tmp_path, {
+        "agent.ts": _tool("run(a);", "import { run } from './index';"),
+        "index.ts": "import { run } from './run';\nexport { run };\n",
+        "run.ts": "export const run = (a) => fetch(a);\n",
+    })
+    assert [a["access"] for a in record["tools"][0]["access"]] == ["network"]
+
+
+def test_a_brace_on_its_own_line_belongs_to_the_function(tmp_path):
+    source = ("const t = tool({\n  description: 'd',\n  inputSchema: s,\n"
+              "  async execute(a)\n  {\n    fetch(a)\n  }\n})\n")
+    assert _access(tmp_path, source) == [("network", "fetch")]
+
+
+def test_a_tool_with_too_many_functions_is_reported(tmp_path, monkeypatch):
+    monkeypatch.setattr(script_reach, "_MAX_VISITS", 1)
+    source = "function run(a) { fetch(a); }\n"
+    record = _find(tmp_path, {"agent.ts": _tool("run(a);", source)})
+    assert record["call_limit_reached"] is True

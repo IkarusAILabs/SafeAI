@@ -46,7 +46,17 @@ FILE_READ, FILE_WRITE, FILE_DELETE = "file_read", "file_write", "file_delete"
 
 _PROCESS = frozenset({
     "exec", "execSync", "execFile", "execFileSync", "spawn", "spawnSync", "fork"})
-_SHELL_PACKAGES = frozenset({"execa", "zx", "shelljs", "node-pty", "cross-spawn"})
+#: What runs a command in these packages. ``""`` is the package itself, and
+#: ``$`` also stands for ``$.sync``.
+_SHELL_PACKAGES = {
+    "execa": frozenset({"", "$", "execa", "execaSync", "execaCommand", "execaCommandSync",
+                        "execaNode", "command", "commandSync", "sync", "node"}),
+    "zx": frozenset({"", "$"}),
+    "shelljs": frozenset({"exec", "cmd"}),
+    "node-pty": frozenset({"spawn"}),
+    "cross-spawn": frozenset({"", "spawn", "sync"}),
+    "bun": frozenset({"$", "spawn", "spawnSync"}),
+}
 _FILE_PACKAGES = frozenset({"fs", "fs/promises", "fs-extra", "graceful-fs"})
 _DELETES = re.compile(r"(unlink|rm|rmdir|remove|emptyDir)(Sync)?$")
 _WRITES = re.compile(
@@ -56,22 +66,20 @@ _WRITES = re.compile(
 _NO_ACCESS = frozenset({"exists", "existsSync", "watch", "watchFile", "unwatchFile", "close",
                         "closeSync"})
 _HTTP_PACKAGES = frozenset({"axios", "got", "undici", "node-fetch", "cross-fetch", "ky"})
-_HTTP_NOT_REQUESTS = frozenset({
-    "isAxiosError", "create", "extend", "Agent", "ProxyAgent", "setGlobalDispatcher",
-    "getGlobalDispatcher", "Headers", "FormData"})
+_HTTP_REQUESTS = frozenset({
+    "", "request", "get", "delete", "head", "options", "post", "put", "patch", "postForm",
+    "putForm", "patchForm", "fetch", "stream", "pipeline"})
 _VM_CALLS = frozenset({"runInNewContext", "runInThisContext", "runInContext", "compileFunction",
                        "Script"})
 _GLOBALS = {
     "fetch": NETWORK, "globalThis.fetch": NETWORK, "window.fetch": NETWORK,
     "eval": CODE, "globalThis.eval": CODE,
-    "Bun.spawn": SHELL, "Bun.spawnSync": SHELL, "Bun.write": FILE_WRITE,
+    "Bun.$": SHELL, "Bun.spawn": SHELL, "Bun.spawnSync": SHELL, "Bun.write": FILE_WRITE,
 }
 #: Words that are followed by ``(`` and are not calls.
 _KEYWORDS = frozenset({
     "if", "for", "while", "switch", "catch", "function", "return", "typeof", "await", "async",
     "super", "import", "with", "constructor", "new", "in", "of", "void", "delete", "yield"})
-
-
 #: Names that need something before them, so a line can go on with them.
 _CONTINUES = frozenset({"in", "of", "instanceof", "as", "satisfies", "extends"})
 #: Words that need something after them, so a line cannot end with them.
@@ -86,7 +94,7 @@ def _package_access(package, member):
     if package == "child_process":
         return SHELL if member in _PROCESS else None
     if package in _SHELL_PACKAGES:
-        return SHELL
+        return SHELL if member in _SHELL_PACKAGES[package] else None
     if package in _FILE_PACKAGES:
         if not member or member in _NO_ACCESS or member[0].isupper():
             return None
@@ -94,13 +102,11 @@ def _package_access(package, member):
             return FILE_DELETE
         return FILE_WRITE if _WRITES.match(member) else FILE_READ
     if package in _HTTP_PACKAGES:
-        return NETWORK if member not in _HTTP_NOT_REQUESTS else None
+        return NETWORK if member in _HTTP_REQUESTS else None
     if package in ("http", "https"):
         return NETWORK if member in ("request", "get") else None
     if package == "vm":
         return CODE if member in _VM_CALLS else None
-    if package == "bun":
-        return SHELL if member in ("$", "spawn", "spawnSync") else None
     return None
 
 
@@ -253,6 +259,8 @@ class ScriptCode:
         if tokens.value(position) == "from" and tokens.kind(position + 1) == STRING:
             source = tokens.value(position + 1)[1:-1]
         for name, original in local:
+            if exporting and source is None and name == original:
+                continue  # exported under its own name: found as what it is
             if exporting:
                 self.reexports[name] = (source, original)
             elif source is not None:
@@ -342,7 +350,7 @@ def _line_ends_statement(tokens, index):
     before, value = tokens.kinds[index - 1], tokens.values[index]
     ended = before in (STRING, TEMPLATE, NUMBER) or tokens.values[index - 1] in (")", "]", "}") or (
         before == NAME and tokens.values[index - 1] not in _WAITS)
-    starts = tokens.kinds[index] in (NAME, STRING, NUMBER) or value in ("{", "@")
+    starts = tokens.kinds[index] in (NAME, STRING, NUMBER) or value == "@"
     return ended and starts and value not in _CONTINUES
 
 
@@ -376,10 +384,11 @@ class ReachFinder:
         self._files = OrderedDict()
         self._steps = _MAX_STEPS
         self._known = set()
+        self._cut_short = False
 
     @property
     def exhausted(self):
-        return self._steps <= 0
+        return self._cut_short or self._steps <= 0
 
     def add(self, path, tokens):
         self._files[path] = ScriptCode(tokens)
@@ -436,15 +445,17 @@ class ReachFinder:
 
     def _access(self, code, parts, is_new, position):
         root, last = parts[0], parts[-1]
+        if root in code.classes or code.function(root, position):
+            return None  # the file's own, also where an import has the name
         if root in code.imports:
             source, original = code.imports[root]
-            if len(parts) > 1:
+            if original == "$":
+                member = original
+            elif len(parts) > 1:
                 member = last
             else:
                 member = "" if original in ("*", "default") else original
             return _package_access(source, member)
-        if root in code.classes or code.function(root, position):
-            return None
         if is_new:
             return CODE if parts == ("Function",) else None
         return _GLOBALS.get(".".join(parts))
@@ -461,8 +472,11 @@ class ReachFinder:
                 queue.append((path, item, ()))
         while queue:
             where, extent, trail = queue.popleft()
-            if (where, extent) in seen or len(seen) >= _MAX_VISITS or self._steps <= 0:
+            if (where, extent) in seen:
                 continue
+            if len(seen) >= _MAX_VISITS or self._steps <= 0:
+                self._cut_short = True
+                break
             seen.add((where, extent))
             code = self._code(where)
             if code is None:
