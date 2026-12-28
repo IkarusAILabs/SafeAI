@@ -38,3 +38,56 @@ Keep the workflow's authority narrow and explicit:
 - Do not pass broad tokens through `extra-args` or environment variables unless a specific integration requires them and the workflow documents why.
 
 This keeps the evidence boundary clear: SafeAI reports what it can infer from the repository under review, while GitHub Actions handles checkout, package installation, artifact upload, and any optional PR comment publishing.
+
+## GitHub Code Scanning (SARIF upload)
+
+SafeAI's SARIF output can be uploaded to GitHub Code Scanning so findings
+appear as alerts in the repository's Security tab. This needs one extra
+permission, `security-events: write`, on top of the minimal pattern above:
+
+```yaml
+name: SafeAI code scanning
+on: [push, pull_request]
+jobs:
+  safeai:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SafeAI
+        run: pip install SafeAI-Static-Analyzer==<reviewed-version>
+      - name: Generate SARIF
+        run: safeai scan path/to/agent --no-registry --sarif safeai-results.sarif
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: safeai-results.sarif
+          category: safeai
+```
+
+Validated on 2026-12-28 against a synthetic CrewAI fixture in a public fork
+([workflow run](https://github.com/npgamesbazar-sudo/SafeAI/actions/runs/52324266518)):
+the upload was accepted ("Analysis upload status is complete") and all 30
+SARIF results appeared as open Code Scanning alerts detected by `safeai`,
+with rule IDs (e.g. `CAP_FILESYSTEM`, `TOOL_MISSING_VALIDATION`,
+`GOV_HEALTH_CHECK_MISSING`), messages and line numbers preserved.
+
+Known limitations observed during validation:
+
+- **Severity is not preserved.** SafeAI SARIF results carry no `level` and
+  rules carry no `defaultConfiguration`/`security-severity`, so GitHub shows
+  every alert — info through high — with the default **Warning** severity.
+  Use the SafeAI report itself for severity triage until severity mapping is
+  added to the SARIF writer.
+- **Locations are relative to the scanned path**, not the repository root
+  (e.g. `crew.py` rather than `path/to/agent/crew.py`), and scan-level
+  findings use a `<scan>` pseudo-file. Alerts are created and listed, but
+  GitHub cannot load the code preview for them ("alert's location is not
+  available in the repository") and the upload step warns it could not
+  determine the base path. Scanning from the repository root avoids the
+  relative-path part of this.
