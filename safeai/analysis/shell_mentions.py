@@ -1,10 +1,10 @@
-"""Places in Python source that name ``subprocess`` and start nothing.
+"""Places in Python source that name ``subprocess`` or ``pathlib`` and do nothing.
 
 The capability fallback matches lines of text, so an import, a type
 annotation, a comment and ``stdout=subprocess.DEVNULL`` looked the same as a
-call. :func:`starts_no_process` finds the matches that are certainly only a
-mention. Anything else, such as a string that holds a script or a call inside
-an annotation, stays reported.
+call. :func:`starts_no_process` and :func:`touches_no_file` find the matches
+that are certainly only a mention. Anything else, such as a string that holds a
+script or a call inside an annotation, stays reported.
 """
 
 import ast
@@ -18,6 +18,20 @@ _PASSIVE_MEMBERS = frozenset({
     "CREATE_NO_WINDOW", "CREATE_NEW_CONSOLE", "CREATE_NEW_PROCESS_GROUP", "DETACHED_PROCESS",
 })
 _IMPORTS = (ast.Import, ast.ImportFrom)
+#: Members of a path, ``os`` or ``shutil`` that reach the file system. The text
+#: pattern sees none of them. ``group`` is left out: it is mostly a regex match.
+_FILE_MEMBERS = frozenset({
+    "absolute", "chmod", "chown", "copy2", "copy_into", "copyfile", "copyfileobj", "copytree",
+    "exists", "expanduser", "glob", "hardlink_to", "is_block_device", "is_char_device", "is_dir",
+    "is_fifo", "is_file", "is_junction", "is_mount", "is_socket", "is_symlink", "iterdir",
+    "lchmod", "link_to", "listdir", "lstat", "makedirs", "mkdir", "move_into", "read_bytes",
+    "read_text", "readlink", "removedirs", "rename", "resolve", "rglob", "rmdir", "rmtree",
+    "samefile", "scandir", "stat", "symlink_to", "touch", "unlink", "walk", "write_bytes",
+    "write_text",
+})
+#: The same for a path, but also common on strings, lists and dictionaries,
+#: where they take no argument (``copy``) or two (``replace``).
+_FILE_MEMBERS_WITH_ONE_ARGUMENT = frozenset({"copy", "move", "replace"})
 
 
 def _span(node):
@@ -61,13 +75,39 @@ def _names_to_follow(node, pattern):
     return {(alias.asname or alias.name).split(".")[0] for alias in matching or node.names}
 
 
+def _reaches_files(node):
+    """Whether ``node`` can be file access that the text pattern does not see."""
+    if isinstance(node, ast.Attribute):
+        return (node.attr in _FILE_MEMBERS
+                or (isinstance(node.value, ast.Name) and node.value.id == "shutil"))
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr in _FILE_MEMBERS_WITH_ONE_ARGUMENT
+            and len(node.args) + len(node.keywords) == 1)
+
+
 def starts_no_process(content, pattern):
+    """Lines where every match of ``pattern`` only mentions ``subprocess``."""
+    return _mention_lines(content, pattern)
+
+
+def touches_no_file(content, pattern):
+    """Lines where every match of ``pattern`` only mentions file access.
+
+    ``def clean(p: Path): p.unlink()`` names ``Path`` in an annotation only, and
+    ``p.unlink()`` does not match ``pattern``. So the import stays reported when
+    the file has any call that can be file access through a path.
+    """
+    return _mention_lines(content, pattern, unseen_use=_reaches_files)
+
+
+def _mention_lines(content, pattern, unseen_use=None):
     """Lines where every match of ``pattern`` is only a mention.
 
     An import counts as a mention when each use of the matching name it binds
     is either a mention too or on a line that matches ``pattern`` itself. In
     ``import subprocess as sp``, a later ``sp.run()`` does not match, so the
-    import line stays: it is the only sign of that call.
+    import line stays: it is the only sign of that call. Every import also stays
+    when ``unseen_use`` is true for a node on a line that is not reported.
 
     Source that does not parse gives an empty set, so nothing is dropped.
     """
@@ -110,13 +150,26 @@ def starts_no_process(content, pattern):
                for node in nodes if isinstance(node, _IMPORTS)
                and matching.intersection(range(node.lineno, node.end_lineno + 1))]
     imported = set().union(*(bound for _, bound in imports))
-    hidden_uses = {node.id for node in nodes if isinstance(node, ast.Name)
-                   and node.id in imported and node.lineno not in matching
-                   and not is_mention((node.lineno, node.col_offset))}
-    mentions += [_span(node) for node, bound in imports
-                 if not bound & hidden_uses and "*" not in bound]
+    import_spans = [_span(node) for node, _ in imports]
 
-    return frozenset(
-        number for number in matching
-        if all(is_mention((number, len(lines[number - 1][:match.start()].encode("utf-8"))))
-               for match in pattern.finditer(lines[number - 1])))
+    def has_match(number, ignored):
+        """Whether a match on this line is not ``ignored``."""
+        line = lines[number - 1]
+        return any(not ignored((number, len(line[:match.start()].encode("utf-8"))))
+                   for match in pattern.finditer(line))
+
+    shown = matching
+    if unseen_use is not None:
+        # A line that matches in its comment only is not reported, so a use on it is unseen.
+        shown = {number for number in matching if has_match(
+            number, lambda position: is_mention(position) or _inside(position, import_spans))}
+    hidden_uses = {node.id for node in nodes if isinstance(node, ast.Name)
+                   and node.id in imported and node.lineno not in shown
+                   and not is_mention((node.lineno, node.col_offset))}
+    # ``end_lineno``: in a chained call it is the line of the member itself.
+    if unseen_use is None or not any(
+            unseen_use(node) and node.end_lineno not in shown for node in nodes):
+        mentions += [_span(node) for node, bound in imports
+                     if not bound & hidden_uses and "*" not in bound]
+
+    return frozenset(number for number in matching if not has_match(number, is_mention))

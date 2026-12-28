@@ -162,7 +162,7 @@ tool(name="shell", func=subprocess.run)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8–10 (varies by risk weight) |
-| **Detection** | AST: Tool definitions with filesystem patterns. Regex: `open(`, `os\.remove`, `os\.write`, `pathlib` |
+| **Detection** | AST: Tool definitions with filesystem patterns. Regex: `open(` as a whole name, `fdopen(`, `os\.remove`, `os\.write`, `pathlib`. In Python, not in a comment, a docstring or a type annotation, and not an import of `pathlib` in a file that reaches no file through it |
 
 **Evidence example:**
 ```python

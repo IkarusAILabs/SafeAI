@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Fewer false `CAP_filesystem` findings.** `urlopen(`, `Popen(` and other
+  names that only end in `open(` no longer count as opening a file; `open(`,
+  `path.open(` and `fdopen(` still do. In Python, a comment, a docstring, a
+  type annotation and an unused `pathlib` import no longer count either. The
+  import stays reported when the file uses `pathlib` on a line without a
+  finding of its own, or makes a call such as `p.unlink()` or
+  `p.write_text()`. Findings are only removed, so a gate that compares with a
+  baseline does not fail. With `--strict-suppressions`, delete a suppression
+  whose finding is gone.
+
 ## [2.21.0] - 2026-12-28
 
 ### Added

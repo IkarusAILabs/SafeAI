@@ -11,12 +11,13 @@ Operates in two passes:
 import ast
 import re
 
-from safeai.analysis.shell_mentions import starts_no_process
+from safeai.analysis.shell_mentions import starts_no_process, touches_no_file
 from safeai.analyzers import register_analyzer
 
 CAP_PATTERNS = {
     "shell": re.compile(r"subprocess|os\.system|popen", re.IGNORECASE),
-    "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
+    # ``open`` as the whole name: ``urlopen(`` and ``Popen(`` open no file.
+    "filesystem": re.compile(r"(?<!\w)(?:fd)?open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
@@ -33,6 +34,9 @@ CAP_PATTERNS = {
     "browser_use": re.compile(r"from browser_use|import browser_use|browser_use\.Agent", re.IGNORECASE),
     "gcp": re.compile(r"import google\.cloud|from google\.cloud|google\.cloud\.\w+|GCP|gcsfs|BigQuery", re.IGNORECASE),
 }
+
+#: In Python, the lines of a pattern that only name something and do nothing.
+MENTION_CHECKS = {"shell": starts_no_process, "filesystem": touches_no_file}
 
 # Higher-risk variants detected in addition to the base capability patterns.
 SUBPROCESS_SHELL_RE = re.compile(r"subprocess[\s\S]{0,200}?shell\s*=\s*True", re.IGNORECASE)
@@ -269,9 +273,11 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
-                shell = CAP_PATTERNS["shell"]
-                mentions = (starts_no_process(content, shell)
-                            if path.endswith(".py") and shell.search(content) else frozenset())
+                mentions = {
+                    cap: only_mentions(content, CAP_PATTERNS[cap])
+                    for cap, only_mentions in MENTION_CHECKS.items()
+                    if path.endswith(".py") and CAP_PATTERNS[cap].search(content)
+                }
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
@@ -310,7 +316,7 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
-                        if not pattern.search(line) or (cap == "shell" and i in mentions):
+                        if not pattern.search(line) or i in mentions.get(cap, ()):
                             continue
                         key = (path, cap, i)
                         if key in seen:
