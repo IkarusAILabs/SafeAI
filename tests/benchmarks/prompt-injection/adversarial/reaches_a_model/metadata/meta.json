@@ -1,0 +1,6 @@
+{
+ "case": "adversarial/reaches_a_model",
+ "category": "adversarial",
+ "description": "User text inserted into a prompt must be reported, also through a variable.",
+ "version": "unreleased"
+}

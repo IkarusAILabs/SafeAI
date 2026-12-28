@@ -26,15 +26,25 @@ Rules are defined in YAML format in `rules/base_rules.yaml`. Custom rules can be
 | **Rule ID** | `PROMPT_INJECTION` |
 | **Name** | Prompt Injection |
 | **Description** | Untrusted input interpolated into prompt |
-| **Severity** | Critical |
+| **Severity** | Critical, medium or low (see below) |
 | **OWASP LLM** | LLM01 (Prompt Injection) |
 | **Risk Category** | Safety |
-| **Score Contribution** | 18 |
-| **Detection** | Lines containing f-strings or `.format()` combined with user-controlled variable names (`user_input`, `request`, `input`, `response`) |
+| **Score Contribution** | 18, 10 or 6 |
+| **Detection** | Lines with an f-string or `.format()` and the text `input`, `request` or `response`. In Python, the string must also reach a model |
 
-**Evidence example:**
+**Where a model reads it:** a chat message, a prompt argument (`instructions=`, `system_prompt=`), a model or agent call, or a variable or function named as a prompt. The string is followed through local variables inside one function. Text that passes through another function or file is not followed, and neither is the text a tool returns.
+
+| What is inserted | Where | Severity |
+|---|---|---|
+| A value named like text from outside (`user_input`, `query`, `message`, `response`) | System instructions | Critical |
+| The same | Any other prompt | Medium |
+| Any other value, such as a number or a setting | Any prompt | Low |
+
+The name of a value is a hint, not proof of where it comes from. Python files that do not parse, and Claude Code command and agent files, are matched by line and stay critical. A rule file can lower these severities.
+
+**Evidence example (critical):**
 ```python
-prompt = f"System: do X {user_input}"
+system_prompt = f"Help with {user_input}"
 ```
 
 **Why it matters:** Untrusted input directly interpolated into prompts allows users to inject instructions, override system prompts, and manipulate agent behavior.
