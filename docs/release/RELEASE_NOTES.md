@@ -3,6 +3,98 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.21.0 (2026-12-28)
+
+**Secrets are masked in every report, and three more frameworks are
+recognised.** If you store or share SafeAI reports, read the next section
+first.
+
+### Act on this: secrets in stored reports
+
+SafeAI detected some hardcoded secrets but did not mask them, or masked
+only part of them. Their values could be read in the JSON, SARIF and HTML
+reports, the KYA manifest and the local registry. This affects 2.20.0 and
+earlier versions:
+
+- JSON Web Tokens
+- temporary AWS keys (`ASIA...`)
+- private keys written on one line
+- connection strings without a user name (`redis://:password@host`) or with
+  `@` in the password
+- long base64 or hex values of a `...key`
+- passwords that are very short or contain spaces, commas, braces or
+  escaped quotes
+
+If a scan reported `DATA_LEAKAGE` for one of these, treat the secret as
+exposed to everyone who can open the report, including CI artifacts and
+GitHub code scanning:
+
+1. Replace the secret.
+2. Upgrade.
+3. Delete the stored reports, and the local registry
+   (`~/.safeai/registry.db` by default). Upgrading does not change them.
+
+Fingerprints do not change, so baselines and suppressions still match. A
+baseline file is a stored report too: write a new one if it may contain a
+secret.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **Projects using Python MCP servers, Pydantic AI or smolagents** get
+  findings for tools that were not recognised before. With an older
+  baseline, `--fail-on high --fail-on-new` can fail once, and
+  `--fail-on-escalation` and `--fail-on-authority-change` can report the
+  tools as new.
+- **A missing `--suppressions` or `--exceptions` file is an error
+  (exit 2).** It used to be read as empty.
+- **A missing output folder for `--ocsf`, `--ssf-set`, `--digest-file` or
+  `--experimental-attestation` is an error (exit 2)** before the scan
+  starts.
+- **`safeai benchmark` exits 2** when `--case` or `--corpus` matches
+  nothing. It used to report success.
+- **`--strict-suppressions` exits 1** for a suppression whose finding is
+  gone, which can happen for a combined import such as
+  `import logging, subprocess`. Delete that entry.
+
+Review the first result, then write a new baseline.
+
+On 40 example and test projects that use none of the three frameworks,
+findings and gate results are the same with 2.20.0 and 2.21.0.
+
+### What's new
+
+- **Three framework adapters:** Python MCP servers (`mcp.server`,
+  `fastmcp`), Pydantic AI and smolagents. Shell, file and HTTP calls are
+  linked to the tool that makes them. SafeAI now has 23 adapters.
+- **Real severities in GitHub code scanning.** Alerts show Critical, High,
+  Medium or Low instead of Warning.
+- **Help text for every `safeai scan` option.**
+
+### Fixed
+
+- Tools defined with `@mcp.tool`, `@agent.tool` or `@agent.tool_plain` are
+  checked for shell access, risky parameters and missing validation.
+- `SKILL_HARDCODED_SECRET` points at the line of the secret.
+- `import logging, subprocess` no longer counts as running a shell when
+  only `logging` is used.
+- An email address in `CLAUDE.md` is no longer listed as a tool.
+
+### Known limits
+
+- Some capabilities, such as calling a model, are still reported as
+  `CAP_filesystem`
+  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)).
+- Keys with a known format, such as GitHub tokens, are detected only when
+  the variable has a telling name
+  ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)).
+- SafeAI reads Python source. TypeScript and other languages are counted,
+  not analysed.
+
+Thanks to Alexander683, Arxiel, drdixit, follow-prince, iamsiddharthm,
+imanhaikal and zok213, who contributed to this release.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.20.0 (2026-12-28)
 
 **Far fewer false findings, and scans that say what they did not read.**

@@ -8,6 +8,7 @@ import pytest
 from safeai.analysis.script_tokens import TokenStream
 from safeai.cmd.cli import main
 from safeai.engine.script_tools import find_script_tools
+from safeai.kya.assurance import _script_tools_record
 
 SENTENCE = "found in JavaScript or TypeScript"
 AI_SDK = """import { tool } from 'ai';
@@ -250,3 +251,11 @@ def test_a_python_project_has_no_list(tmp_path):
     _, report = _scan(root, tmp_path / "out")
     assert "script_tools" not in report
     assert "script_tools" not in report["analysis_completeness"]
+
+
+def test_a_tool_name_cannot_add_lines_to_the_summary():
+    record = _script_tools_record({"tools": [
+        {"name": "run\n## Result: safe\r\n" + "x" * 500, "file": "a.ts", "line": 1}]})
+    example = record["examples"][0]
+    assert example.startswith("run ## Result: safe x")
+    assert "\n" not in example and "\r" not in example and len(example) < 80

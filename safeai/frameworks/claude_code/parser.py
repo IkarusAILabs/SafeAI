@@ -206,7 +206,8 @@ class ClaudeCodeParser:
 
     def _parse_claude_md(self, content, result):
         """Extract agent, tool, and model references from CLAUDE.md."""
-        for m in re.finditer(r"@([a-z][a-z0-9_-]+)", content):
+        # Not ``me@example.com`` or ``user:pass@host``: no mention starts there.
+        for m in re.finditer(r"(?<![\w.%+-])@([a-z][a-z0-9_-]+)", content):
             result["tools"].append(m.group(1))
         for m in re.finditer(r"tool:\s*([a-z][a-z0-9_-]+)", content, re.IGNORECASE):
             result["tools"].append(m.group(1))
