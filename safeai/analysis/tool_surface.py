@@ -168,19 +168,59 @@ _CONTEXT_DOMAIN_TERMS = {
     "databases": ("query", "queries"),
 }
 
-_WRITE_VERBS = ("create", "write", "update", "insert", "upsert", "add", "send", "post", "put", "patch", "upload", "publish", "set", "install")
-_MUTATE_VERBS = ("delete", "remove", "drop", "destroy", "purge", "revoke", "truncate", "overwrite", "cancel", "terminate")
-_EXECUTE_VERBS = ("exec", "run", "shell", "command", "invoke", "eval", "spawn")
+_WRITE_VERBS = (
+    "create", "creates", "created", "creating", "creation", "recreate", "recreates",
+    "write", "writes", "writing", "written", "rewrite", "rewrites", "rewriting", "writefile",
+    "update", "updates", "updated", "updating",
+    "insert", "inserts", "inserted", "inserting", "insertion",
+    "upsert", "upserts", "upserted", "upserting",
+    "add", "adds", "added", "adding",
+    "send", "sends", "sending", "resend", "resends", "resending", "sendmail",
+    "post", "posts", "posted", "posting", "repost", "reposting",
+    "put", "puts", "putting",
+    "patch", "patches", "patched", "patching",
+    "upload", "uploads", "uploaded", "uploading",
+    "publish", "publishes", "published", "publishing", "republish", "unpublish",
+    "set", "sets", "reset", "resets", "resetting", "unset", "unsets", "unsetting",
+    "install", "installs", "installed", "installing", "reinstall", "uninstall",
+)
+_MUTATE_VERBS = (
+    "delete", "deletes", "deleted", "deleting", "deletion", "deletions", "deletefile",
+    "remove", "removes", "removed", "removing", "removal",
+    "drop", "drops", "dropped", "dropping",
+    "destroy", "destroys", "destroyed", "destroying", "destruction",
+    "purge", "purges", "purged", "purging",
+    "revoke", "revokes", "revoked", "revoking", "revocation",
+    "truncate", "truncates", "truncated", "truncating", "truncation",
+    "overwrite", "overwrites", "overwrote", "overwritten", "overwriting",
+    "cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation",
+    "terminate", "terminates", "terminated", "terminating", "termination",
+)
+_EXECUTE_VERBS = (
+    "exec", "execs", "execed", "execing", "execute", "executes", "executed", "executing",
+    "execution", "executions", "executor", "executors", "execsql",
+    "run", "runs", "running", "runner", "runners", "rerun", "reruns", "rerunning", "runsql",
+    "shell", "shells", "powershell",
+    "command", "commands", "commanded", "commanding", "commandline",
+    "invoke", "invokes", "invoked", "invoking", "invocation", "invocations",
+    "eval", "evals", "evaluate", "evaluates", "evaluated", "evaluating",
+    "evaluation", "evaluations", "evaluator", "evaluators",
+    "spawn", "spawns", "spawned", "spawning",
+)
+
+_WRITE_VERB_TOKENS = frozenset(_WRITE_VERBS)
+_MUTATE_VERB_TOKENS = frozenset(_MUTATE_VERBS)
+_EXECUTE_VERB_TOKENS = frozenset(_EXECUTE_VERBS)
 
 
 def _mode_from_tool_name(text):
     """Infer an access mode from an MCP/tool name or description."""
-    low = str(text or "").lower()
-    if any(verb in low for verb in _EXECUTE_VERBS):
+    _, token_set = _tokens_of(text, prose=True)
+    if token_set & _EXECUTE_VERB_TOKENS:
         return "execute"
-    if any(verb in low for verb in _MUTATE_VERBS):
+    if token_set & _MUTATE_VERB_TOKENS:
         return "mutate"
-    if any(verb in low for verb in _WRITE_VERBS):
+    if token_set & _WRITE_VERB_TOKENS:
         return "write"
     return "read"
 

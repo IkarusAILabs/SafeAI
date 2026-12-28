@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`external_apis`). With a baseline from an earlier version,
   `--fail-on-escalation` and `--fail-on-authority-change` can report these
   on unchanged files. Review them once, then refresh the baseline.
+- **Read-only MCP tool names no longer escalate to write, mutate, or execute
+  from unrelated substrings** ([#445](https://github.com/IkarusAILabs/SafeAI/issues/445)).
+  `_mode_from_tool_name()` now matches whole verb tokens and inflections using
+  `_tokens_of()` so tools such as `document_retrieval`, `get_address`,
+  `postgres_list`, `get_settings`, `compute_total`, and `dropdown_options` are
+  reported as `read`.
 
 ## [2.19.0] - 2026-12-28
 
