@@ -36,6 +36,38 @@ def _is_smolagents_module(module_name: str) -> bool:
     return module_name == "smolagents" or module_name.startswith("smolagents.")
 
 
+def _has_smolagents_star_import(doc, content: str) -> bool:
+    star = doc.from_imports.get("*")
+    if star is None:
+        return False
+    if _is_smolagents_module(star.rsplit(".", 1)[0]):
+        return True
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return False
+    return any(
+        isinstance(node, ast.ImportFrom)
+        and node.level == 0
+        and _is_smolagents_module(node.module or "")
+        and any(alias.name == "*" for alias in node.names)
+        for node in tree.body
+    )
+
+
+def _resolve_smolagents_symbol(doc, call_name: str, has_star_import: bool) -> str | None:
+    resolved = resolve_symbol(doc, call_name)
+    if "." in resolved:
+        first, rest = resolved.split(".", 1)
+        if first in doc.from_imports:
+            resolved = f"{doc.from_imports[first]}.{rest}"
+        module_part, base = resolved.rsplit(".", 1)
+        return base if _is_smolagents_module(module_part) else None
+    if has_star_import and resolved not in doc.classes and resolved not in doc.functions:
+        return resolved
+    return None
+
+
 def _extract_tool_subclasses(content: str) -> list[str]:
     """Return declared names (or class names) of classes inheriting from ``Tool``."""
     try:
@@ -116,9 +148,12 @@ class SmolagentsParser:
             if tool_name not in tools:
                 tools.append(tool_name)
 
+        has_star_import = _has_smolagents_star_import(doc, content)
+
         for call in doc.calls:
-            resolved = resolve_symbol(doc, call["name"])
-            base = resolved.rsplit(".", 1)[-1] if "." in resolved else resolved
+            base = _resolve_smolagents_symbol(doc, call["name"], has_star_import)
+            if base is None:
+                continue
             kwargs = call.get("kwargs") or {}
 
             if base in _AGENT_CLASSES:
