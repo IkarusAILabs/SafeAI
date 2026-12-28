@@ -32,6 +32,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
 - **A missing `--rules` folder is now an error (exit 2)** instead of
   silently falling back to built-in rules, so CI cannot pass with custom
   rules never loaded. The one-line error names the invalid path.
