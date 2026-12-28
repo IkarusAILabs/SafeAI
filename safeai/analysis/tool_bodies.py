@@ -46,6 +46,7 @@ TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_f
                                "from_defaults", "ToolNode", "add_tool", "tool",
                                "add_function"})
 TOOL_BASES = frozenset({"BaseTool"})
+_QUALIFIED_TOOL_BASES = {"Tool": ("smolagents",)}
 _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -112,6 +113,89 @@ def _refs(node):
     return []
 
 
+def _module_imports(tree):
+    """Collect top-level ``import``, ``from ... import``, star-import modules, and local defs."""
+    imports = {}
+    from_imports = {}
+    star_modules = set()
+    local_defs = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".", 1)[0]
+                imports[local] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            for alias in node.names:
+                if alias.name == "*":
+                    if node.level == 0 and base:
+                        star_modules.add(base)
+                else:
+                    local = alias.asname or alias.name
+                    from_imports[local] = f"{base}.{alias.name}" if base else alias.name
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            local_defs.add(node.name)
+    return imports, from_imports, star_modules, local_defs
+
+
+def _matches_prefix(module_name, prefixes):
+    return any(module_name == p or module_name.startswith(f"{p}.") for p in prefixes)
+
+
+def _is_tool_base(base, imports, from_imports, star_modules, local_defs):
+    name = _call_name(base)
+    if not name:
+        return False
+    if _last(name) in TOOL_BASES:
+        return True
+    if "." in name:
+        first, rest = name.split(".", 1)
+        if first in from_imports:
+            resolved = f"{from_imports[first]}.{rest}"
+        elif first in imports:
+            resolved = f"{imports[first]}.{rest}"
+        else:
+            resolved = name
+    else:
+        resolved = from_imports.get(name, name)
+    if "." in resolved:
+        module_part, attr = resolved.rsplit(".", 1)
+        prefixes = _QUALIFIED_TOOL_BASES.get(attr)
+        return bool(prefixes and _matches_prefix(module_part, prefixes))
+    prefixes = _QUALIFIED_TOOL_BASES.get(resolved)
+    return bool(
+        prefixes
+        and resolved not in local_defs
+        and any(_matches_prefix(m, prefixes) for m in star_modules)
+    )
+
+
+def _class_tool_units(tree):
+    imports, from_imports, star_modules, local_defs = _module_imports(tree)
+    units = {}
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and any(
+            _is_tool_base(b, imports, from_imports, star_modules, local_defs)
+            for b in node.bases
+        ):
+            declared = next((_literal_str(s.value) for s in node.body
+                             if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None
+                             and any(isinstance(t, ast.Name) and t.id == "name"
+                                     for t in (s.targets if isinstance(s, ast.Assign)
+                                               else [s.target]))), None)
+            units.setdefault(node.name, declared or node.name)
+    return units
+
+
+def tool_class_units(content):
+    """``{class_name: tool_name}`` for classes recognised as agent tools."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+    return _class_tool_units(tree)
+
+
 def tool_units(content):
     """``{unit: tool_name}``: functions and classes this source registers as tools.
 
@@ -123,23 +207,11 @@ def tool_units(content):
     except (SyntaxError, ValueError):
         return {}
     functions = {n.name for n in tree.body if isinstance(n, _FUNCTION_NODES)}
-    units = {}
+    units = _class_tool_units(tree)
 
     def add(unit, name=None):
-        if unit in functions or unit in classes:
+        if unit in functions:
             units.setdefault(unit, name or unit)
-
-    classes = set()
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and any(_last(_call_name(b)) in TOOL_BASES
-                                                  for b in node.bases):
-            classes.add(node.name)
-            declared = next((_literal_str(s.value) for s in node.body
-                             if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None
-                             and any(isinstance(t, ast.Name) and t.id == "name"
-                                     for t in (s.targets if isinstance(s, ast.Assign)
-                                               else [s.target]))), None)
-            add(node.name, declared)
 
     for node in tree.body:
         if not isinstance(node, _FUNCTION_NODES):

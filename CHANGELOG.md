@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
+  ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes
+  inheriting from `smolagents`'s `Tool` are recognised, so unrelated `Tool`
+  base classes from other libraries are not misattributed.
 - **Check `@mcp.tool`, `@agent.tool`, and `@agent.tool_plain` tools for shell access, dangerous parameters, and missing validation**
   ([#501](https://github.com/IkarusAILabs/SafeAI/issues/501)).
   `_extract_tool_definitions()` in `safeai/analysis/components.py` now checks
