@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calls in its own body, so a method that runs a command is reported with
   shell execution and the "no agent tool was recognised" warning is gone.
   Undecorated methods of the same class stay unattributed.
+- **`eval` and `exec` in a tool body are reported as that tool's code execution**
+  ([#517](https://github.com/IkarusAILabs/SafeAI/issues/517)). Only the exact
+  built-in names count, so `model.eval()` is not code execution.
 - **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
   ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
   `map_tool_implementations()` now treats Python call-argument registrations
