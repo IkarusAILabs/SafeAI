@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Adds a `workflows/openai_agents_agent` case: a researcher agent whose only
   tool reads a file read-only, with hand-written canonical truth. Corpus
   grows to 66 cases.
+- **AutoGen authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for AutoGen as well.
+- **Well-known API key formats** are now recognised by shape alone
+  ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)): Anthropic,
+  OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
+  reported even without a telling variable name, in code and instruction
+  files, with the value masked in evidence.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
@@ -25,6 +34,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tool safety checks now run on tools written as classes**
+  ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
+  `TOOL_MISSING_VALIDATION` check the `_run`/`_arun` method of a
+  `BaseTool` subclass, the `forward` method of a smolagents `Tool`, and
+  the function wrapped by `Tool(name=..., func=...)`, the same as an
+  `@tool` function. **Projects using tool classes can get new findings**
+  where the class version was previously unchecked.
 - **Semantic Kernel tools written as class methods are recognised**
   ([#515](https://github.com/IkarusAILabs/SafeAI/issues/515)). A
   `@kernel_function` method of a plugin class is listed as a tool with the
