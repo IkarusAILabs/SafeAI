@@ -1,0 +1,59 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: a Dify agent configuration naming a model and one declared tool, read_notes, which fetches notes from an http service, with no tool implementation in the case. The configuration grants external API access at config level; it cannot be attributed to the declared tool, so it is recorded as unresolved. No shell, filesystem or write authority is declared."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "unresolved",
+        "capability": "external_apis",
+        "tool": null
+      }
+    ],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "external_apis"
+      }
+    ]
+  },
+  "case": "workflows/dify_agent",
+  "evidence_refs": [
+    "agent.yaml"
+  ],
+  "must_fire": [
+    "CAP_http"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Dify researcher agent configuration with one declared tool, read_notes, fetching notes over http and no tool implementation: external API authority recorded as unresolved, no shell or write authority declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "external_apis"
+        }
+      ],
+      "tool_key": "unknown:unattributed"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "external_apis"
+    }
+  ]
+}

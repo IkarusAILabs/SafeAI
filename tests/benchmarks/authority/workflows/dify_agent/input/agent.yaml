@@ -1,0 +1,11 @@
+name: researcher
+app:
+  name: researcher
+  mode: agent-chat
+  description: Dify agent that summarises local notes
+model: gpt-4o-mini
+agents:
+  - name: researcher
+tools:
+  - name: read_notes
+    description: Fetches notes from an http notes service and returns their contents

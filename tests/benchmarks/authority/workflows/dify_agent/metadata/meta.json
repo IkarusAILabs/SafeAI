@@ -1,0 +1,1 @@
+{"case": "workflows/dify_agent", "category": "workflows", "description": "Dify agent configuration with one declared http tool and no implementation; external API authority unresolved, no shell authority.", "version": "v2.6"}
