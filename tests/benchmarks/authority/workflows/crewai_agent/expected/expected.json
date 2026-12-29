@@ -1,0 +1,74 @@
+{
+    "agents": [
+        {
+            "framework": "crewai",
+            "name": "Agent"
+        }
+    ],
+    "annotation": {
+        "basis": "human_reviewed_source",
+        "confidence": "high",
+        "derivation": "independent_annotation",
+        "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the researcher agent's only tool. The crew declares no shell or write access, so filesystem read on read_notes is the only capability truth."
+    },
+    "canonical": {
+        "agents": [
+            {
+                "framework": "crewai",
+                "id": "crewai:Agent",
+                "name": "Agent"
+            }
+        ],
+        "capabilities": [
+            {
+                "access_mode": "read",
+                "attribution": "attributed",
+                "capability": "filesystem_access",
+                "tool": "read_notes"
+            }
+        ],
+        "relationships": [
+            {
+                "access_mode": "read",
+                "capability": "filesystem_access",
+                "resolvable": true,
+                "tool": "read_notes",
+                "type": "tool_has_capability"
+            }
+        ],
+        "tools": [
+            {
+                "attributable": true,
+                "id": "read_notes",
+                "kind": "tool",
+                "name": "read_notes"
+            }
+        ],
+        "unknown_expectations": []
+    },
+    "case": "workflows/crewai_agent",
+    "evidence_refs": [
+        "agent.py"
+    ],
+    "must_fire": [
+        "CAP_filesystem"
+    ],
+    "must_not_fire": [
+        "CAP_shell",
+        "CAP_subprocess_shell"
+    ],
+    "notes": "CrewAI researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read-notes. No shell or write authority is declared.",
+    "tools": [
+        {
+            "capabilities": [
+                {
+                    "access_mode": "read",
+                    "name": "filesystem_access"
+                }
+            ],
+            "tool_key": "tool:read-notes"
+        }
+    ],
+    "truth_schema_version": "2.0",
+    "uncertainty": []
+}
