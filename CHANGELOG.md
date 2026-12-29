@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **LlamaIndex authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
+  Adds a `workflows/llamaindex_agent` case: a researcher agent whose only
+  tool reads a file read-only, with hand-written canonical truth. Corpus
+  grows to 66 cases.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
