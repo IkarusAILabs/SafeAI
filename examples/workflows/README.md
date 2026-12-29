@@ -1,8 +1,10 @@
 # Workflows example
 
 `support_triage.py` is a small LangGraph workflow that triages support
-tickets. It classifies a ticket, takes a conditional edge to draft a
-reply using two read-only tools over local notes, then pauses with
+tickets. The ticket text is passed in with the state. It classifies
+the ticket, then a conditional edge sends billing tickets to a
+specialist step and everything else to general support. Both draft a
+reply using two read-only tools over local notes, then pause with
 `interrupt` for human approval before anything is sent. A checkpointer
 keeps state across the pause and the config caps recursion. There is
 no shell tool, no write access, and no API key in the code.

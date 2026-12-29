@@ -1,9 +1,9 @@
 """A small LangGraph workflow that triages support tickets.
 
-The graph reads a ticket from local notes, drafts a reply, and pauses
-for human approval before anything is sent. A conditional edge sends
-billing tickets to a specialist step and everything else to general
-support. SafeAI only reads this code, so scanning it needs no API key
+The ticket text is passed in with the state. The graph classifies it,
+searches the local help notes, drafts a reply, and pauses for human
+approval before anything is sent. A conditional edge sends billing
+tickets to a specialist step and everything else to general support. SafeAI only reads this code, so scanning it needs no API key
 and LangGraph does not need to be installed.
 """
 
@@ -57,22 +57,33 @@ def draft_reply(state: TicketState) -> TicketState:
     return {**state, "draft": draft}
 
 
+def draft_billing_reply(state: TicketState) -> TicketState:
+    note = search_help.invoke({"query": "billing"})
+    draft = (
+        "Thanks for writing about billing. "
+        f"Help note: {note}. We will follow up shortly."
+    )
+    return {**state, "draft": draft}
+
+
 def approve(state: TicketState) -> TicketState:
     decision = interrupt({"draft": state["draft"], "ask": "Send this reply?"})
     return {**state, "approved": bool(decision)}
 
 
 def route(state: TicketState) -> str:
-    return "draft_reply" if state["category"] else END
+    return "draft_billing_reply" if state["category"] == "billing" else "draft_reply"
 
 
 builder = StateGraph(TicketState)
 builder.add_node("classify", classify)
 builder.add_node("draft_reply", draft_reply)
+builder.add_node("draft_billing_reply", draft_billing_reply)
 builder.add_node("approve", approve)
 builder.add_edge(START, "classify")
 builder.add_conditional_edges("classify", route)
 builder.add_edge("draft_reply", "approve")
+builder.add_edge("draft_billing_reply", "approve")
 builder.add_edge("approve", END)
 
 # The checkpointer keeps state across the approval pause, and the
