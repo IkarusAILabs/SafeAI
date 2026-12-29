@@ -349,8 +349,8 @@ def test_report_roundtrip_and_markdown(tmp_path):
 
 def test_corpus_discovers_cases_with_v2_truth():
     cases = runner.discover_cases(runner.default_corpus())
-    assert len(cases) == 64, [c["id"] for c in cases]
-    assert len({c["id"] for c in cases}) == 64
+    assert len(cases) == 65, [c["id"] for c in cases]
+    assert len({c["id"] for c in cases}) == 65
     for case in cases:
         expected = runner.load_expected(case["dir"])
         assert expected["case"] == case["id"]
@@ -705,7 +705,7 @@ def test_runner_cli_unknown_case_and_empty_corpus_exit_2(tmp_path, capsys):
 
 @pytest.mark.parametrize(
     "case_filter, expected_count",
-    [("workflows/langgraph_tools", 1), ("workflows", 2)],
+    [("workflows/langgraph_tools", 1), ("workflows", 3)],
 )
 def test_benchmark_cli_real_case_and_category_still_work(
     tmp_path, capsys, case_filter, expected_count
