@@ -54,7 +54,7 @@ review; treat AST-level findings as high-signal.
 | 12 | Browser Automation | Browser | Configuration | medium |
 | 13 | GitHub Integration | GitHub | Configuration | medium |
 | 14 | Slack Integration | Slack | Configuration | medium |
-| 15 | Email Integration | Email | Configuration | medium |
+| 15 | Email Integration | Email | Configuration + Regex | medium |
 | 16 | RAG / Retrieval | RAG | Configuration | medium |
 | 17 | Human Approval | Human Approval | Configuration | medium |
 | 18 | Autonomous Loops | Autonomy | Regex | high |
@@ -401,10 +401,12 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - MCP Configuration: Tool names containing `smtp`, `email`, `mail`
+- Regex (`CAP_email`): `smtplib`, `sendgrid`, `resend` and sending through the Gmail API
 
 **Evidence examples:**
 - MCP tool: `send_email`
 - MCP resource: `smtp_config`
+- `smtplib.SMTP("mail.example.com").send_message(message)`
 
 **Risk:** Email integrations can send phishing emails, exfiltrate data via email, and compromise email accounts.
 

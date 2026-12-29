@@ -441,6 +441,33 @@ card.text("Agent update: access granted")
 
 ---
 
+### CAP_email
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_email` |
+| **Name** | Email Integration Capability |
+| **Description** | Email integration capability detected |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. Framework parsers: an email node of an n8n workflow |
+
+**Evidence example:**
+```python
+import smtplib
+smtplib.SMTP("mail.example.com").send_message(message)
+```
+
+**Why it matters:** An agent that can send email can leak data to any address, or send messages in your name.
+
+**Not reported:** Python code that only reads a mailbox (`imaplib`) or builds a message (`email`).
+
+**Recommendation:** Limit who the agent can write to, and require approval before a message is sent.
+
+---
+
 ### CAP_jira
 
 | Field | Value |
@@ -496,14 +523,14 @@ client = storage.Client()
 |-------|-------|
 | **Rule ID** | `CAP_other` |
 | **Name** | Other Capability |
-| **Description** | Capability without a rule of its own, such as email or a cloud service |
+| **Description** | Capability without a rule of its own, such as a cloud service |
 | **Severity** | Medium |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
 | **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
 
-**Evidence example:** an n8n workflow with an email node gives `Capability discovered: email`.
+**Evidence example:** an Azure AI Foundry YAML file gives `Capability discovered: cloud_service`.
 
 **Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
 

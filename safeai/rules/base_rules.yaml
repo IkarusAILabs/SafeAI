@@ -222,6 +222,11 @@
   severity: medium
   owasp_llm: LLM06
 
+- id: CAP_email
+  description: Email integration capability detected
+  severity: medium
+  owasp_llm: LLM06
+
 - id: CAP_jira
   description: Jira integration capability detected
   severity: low
@@ -253,7 +258,7 @@
   owasp_llm: LLM06
 
 - id: CAP_other
-  description: Capability without a rule of its own, such as email or a cloud service
+  description: Capability without a rule of its own, such as a cloud service
   severity: medium
   owasp_llm: LLM06
 

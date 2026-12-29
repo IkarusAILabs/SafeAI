@@ -17,7 +17,7 @@ from safeai.cmd.cli import main
 FRAMEWORKS = Path(__file__).resolve().parents[1] / "safeai" / "frameworks"
 FILE_ACCESS = {"filesystem", "filesystem_access"}
 #: Real access without a rule of its own. Add a name here on purpose only.
-WITHOUT_OWN_RULE = {"cloud_service", "email", "untrusted_input"}
+WITHOUT_OWN_RULE = {"cloud_service", "untrusted_input"}
 
 
 def _names_in_parsers():
@@ -61,7 +61,8 @@ def test_how_an_agent_is_built_is_not_a_finding(name):
 @pytest.mark.parametrize("name, rule", [
     ("filesystem_access", "CAP_filesystem"), ("shell_execution", "CAP_shell"),
     ("external_apis", "CAP_http"), ("databases", "CAP_db"), ("browser", "CAP_browser"),
-    ("package_manager", "CAP_package_manager"), ("email", OTHER_RULE),
+    ("package_manager", "CAP_package_manager"), ("email", "CAP_email"),
+    ("cloud_service", OTHER_RULE),
 ])
 def test_real_access_keeps_a_finding(name, rule):
     assert [found for found, _ in _rules(name)] == [rule]

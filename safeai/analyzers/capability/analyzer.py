@@ -27,6 +27,16 @@ CAP_PATTERNS = {
     "s3": re.compile(r"import boto3|from boto3|boto3\.client.*s3|boto3\.resource.*s3|S3Client|s3\.put|s3\.get", re.IGNORECASE),
     "slack": re.compile(r"import slack|from slack|SlackClient|slack_sdk|slack\.WebClient|slack\.SocketModeClient", re.IGNORECASE),
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
+    # Imports and sending calls only: ``resend`` is also a common word, as in
+    # ``resend_count`` or ``from app.codes import resend``.
+    "email": re.compile(
+        r"^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(?:(?:aio)?smtplib|sendgrid|resend)\b"
+        r"|\bfrom\s+(?:(?:aio)?smtplib|sendgrid|resend)\b[\w.]*\s+import\b"
+        r"|\bsmtplib\.(?:SMTP|LMTP)|\bSendGridAPIClient\b|\bresend\.(?:Emails|Batch)\b"
+        # JavaScript packages of the same two services.
+        r"|(?:\bfrom|\brequire\()\s*[\"'](?:@sendgrid/mail|resend)[\"']"
+        # Gmail API: the call that sends, and the scope that allows only that.
+        r"|\.messages\(\)\.send\(|googleapis\.com/auth/gmail\.send\b"),
     "jira": re.compile(r"import jira|from jira|JIRA\(|jira\.Client|jira\.JIRA", re.IGNORECASE),
     "browser_playwright": re.compile(r"import playwright|from playwright|Playwright", re.IGNORECASE),
     "browser_selenium": re.compile(r"import selenium|from selenium|webdriver|WebDriver", re.IGNORECASE),
@@ -104,6 +114,7 @@ RULE_BY_CAP = {
     "s3": "CAP_s3",
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
+    "email": "CAP_email",
     "jira": "CAP_jira",
     "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
@@ -144,6 +155,7 @@ CATEGORY_BY_CAP = {
     "s3": "Cloud",
     "slack": "Collaboration",
     "ms_teams": "Collaboration",
+    "email": "Email",
     "jira": "Collaboration",
     "browser_playwright": "Browser",
     "browser_selenium": "Browser",
