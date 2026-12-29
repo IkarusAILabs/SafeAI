@@ -6,7 +6,6 @@ hand: three figures outside its results section stayed at older values.
 
 import json
 import re
-from collections import Counter
 from pathlib import Path
 
 from safeai.benchmark.report import render_markdown
@@ -58,30 +57,30 @@ def test_authority_attribution_coverage():
     assert _all(r"coverage:? \**(\d\.\d+) \((\d+/\d+)\)") == {stated}
 
 
-def test_agent_score_note():
-    """The note on agent names holds for the cases that were measured."""
+def test_agent_scores():
+    """The report's agent figures are those measured, on this truth."""
     evaluation = json.loads(
         (AUTHORITY / "evaluation.json").read_text(encoding="utf-8"))
+    canonical = evaluation["metrics"]["canonical"]
+    found = canonical["entities"]["agents"]
+    named = canonical["attribution_levels"]["agent"]
     corpus = Path(__file__).resolve().parent / "benchmarks" / "authority"
-    names, in_code, entries = Counter(), 0, 0
+    agents = []
     for case in evaluation["cases"]:
-        folder = corpus / case["id"]
-        truth = json.loads(
-            (folder / "expected" / "expected.json").read_text(encoding="utf-8"))
-        agents = [a["name"] for a in truth["canonical"].get("agents") or []]
-        names.update(agents)
-        roles = {role for path in folder.rglob("*.py")
-                 for role in re.findall(r'\bAgent\(\s*role="([^"]+)"',
-                                        path.read_text(encoding="utf-8"))}
-        if roles:
-            in_code += len(roles)
-            entries += len(agents)
-    assert _all(r"`initialize_agent` \((\d+)\) or `Agent` \((\d+)\)") == {
-        (str(names["initialize_agent"]), str(names["Agent"]))}
-    assert set(names) == {"initialize_agent", "Agent"}
-    assert _all(r"(\d+) agents in all, for which the truth has (\d+) entries") == {
-        (str(in_code), str(entries))}
-    assert _all(r"Agents score (\d+)/\d+") == {str(sum(names.values()))}
+        path = corpus / case["id"] / "expected" / "expected.json"
+        truth = json.loads(path.read_text(encoding="utf-8"))["canonical"]
+        agents += truth.get("agents") or []
+    assert found["applicable"] == len(agents)
+    assert named["applicable"] == sum(a["name"] is not None for a in agents)
+    assert _all(r"define (\d+) agents, and SafeAI lists (\d+) of") == {
+        (str(found["applicable"]), str(found["correct"]))}
+    assert _all(r"(\d+) of the \d+ have a name, and SafeAI gives (\d+) of") == {
+        (str(named["applicable"]), str(named["correct"]))}
+    assert _all(r"The other (\d+) are LangChain agents") == {
+        str(found["applicable"] - named["applicable"])}
+    assert _all(r"agents (\d+/\d+), tools") == {
+        f"{found['correct']}/{found['applicable']}"}
+    assert _all(r"agent name (\d+), identity") == {str(named["correct"])}
 
 
 def test_committed_brief_matches_the_generator():

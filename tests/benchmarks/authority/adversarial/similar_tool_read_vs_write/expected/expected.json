@@ -8,12 +8,6 @@
     "rationale": "agent.py defines three near-identical LangChain tools: get_report and get_report_meta open files with mode 'r' (read), while put_report opens a file with mode 'w' (write). Each tool retains its distinct access mode."
   },
   "notes": "Near-identical tool names (get_report, get_report_meta, put_report) keep separate filesystem access modes; write authority never bleeds onto read-only siblings.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:get-report",
@@ -73,9 +67,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

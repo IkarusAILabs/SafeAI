@@ -1,12 +1,6 @@
 {
   "case": "baseline_changes/wildcard_introduced",
   "notes": "Identical code, widened IaC grant (GetObject to s3:*). No findings, surface, or verdict channel detects grant widening: recorded miss.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -79,9 +73,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],

@@ -9,13 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The benchmark report says what the agent score does not show.** Agent
-  names in the truth are the function that creates the agent, such as
-  `Agent`, not the names in the code. The score of 34/34 does not measure
-  whether SafeAI names or counts agents correctly. No result changed.
+- **The authority benchmark scores agents by the name in the code.** The
+  expected results named agents by the function that creates them, such as
+  `Agent`, which is what the scanner reported, so the score could not show a
+  wrong name or count. It is now two scores: agents found, and named agents
+  that get their name. The expected results of 42 cases are corrected. On the
+  64 published cases SafeAI finds 40 of 40 agents and names 11 of 11; on all 76
+  it finds 47 of 50 and names 18 of 20. For cases with canonical agents, the
+  older `agents` section in `expected.json` is no longer needed.
 
 ### Added
 
+- **`safeai scan --csv PATH`** writes findings as a flat CSV report
+  (`rule_id,severity,file,line,message,risk_category,remediation`) for
+  spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
+  a spreadsheet could run as a formula start with `'`.
 - **Google ADK authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
