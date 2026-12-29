@@ -11,12 +11,21 @@ Operates in two passes:
 import ast
 import re
 
+from safeai.analysis.capabilities import PROCESS_CALLS
+from safeai.analysis.file_mentions import uses_no_file
 from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
 
 CAP_PATTERNS = {
-    "shell": re.compile(r"subprocess|os\.system|popen", re.IGNORECASE),
-    "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
+    # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
+    # only sign of a later ``px.run()``. The package name alone does not.
+    "shell": re.compile(
+        r"subprocess|os\.system|popen|" + PROCESS_CALLS
+        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b",
+        re.IGNORECASE),
+    # Whole names only: not ``urlopen(`` or ``Popen(``. The four longer names open files.
+    "filesystem": re.compile(
+        r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
@@ -27,6 +36,16 @@ CAP_PATTERNS = {
     "s3": re.compile(r"import boto3|from boto3|boto3\.client.*s3|boto3\.resource.*s3|S3Client|s3\.put|s3\.get", re.IGNORECASE),
     "slack": re.compile(r"import slack|from slack|SlackClient|slack_sdk|slack\.WebClient|slack\.SocketModeClient", re.IGNORECASE),
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
+    # Imports and sending calls only: ``resend`` is also a common word, as in
+    # ``resend_count`` or ``from app.codes import resend``.
+    "email": re.compile(
+        r"^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(?:(?:aio)?smtplib|sendgrid|resend)\b"
+        r"|\bfrom\s+(?:(?:aio)?smtplib|sendgrid|resend)\b[\w.]*\s+import\b"
+        r"|\bsmtplib\.(?:SMTP|LMTP)|\bSendGridAPIClient\b|\bresend\.(?:Emails|Batch)\b"
+        # JavaScript packages of the same two services.
+        r"|(?:\bfrom|\brequire\()\s*[\"'](?:@sendgrid/mail|resend)[\"']"
+        # Gmail API: the call that sends, and the scope that allows only that.
+        r"|\.messages\(\)\.send\(|googleapis\.com/auth/gmail\.send\b"),
     "jira": re.compile(r"import jira|from jira|JIRA\(|jira\.Client|jira\.JIRA", re.IGNORECASE),
     "browser_playwright": re.compile(r"import playwright|from playwright|Playwright", re.IGNORECASE),
     "browser_selenium": re.compile(r"import selenium|from selenium|webdriver|WebDriver", re.IGNORECASE),
@@ -104,6 +123,7 @@ RULE_BY_CAP = {
     "s3": "CAP_s3",
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
+    "email": "CAP_email",
     "jira": "CAP_jira",
     "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
@@ -144,6 +164,7 @@ CATEGORY_BY_CAP = {
     "s3": "Cloud",
     "slack": "Collaboration",
     "ms_teams": "Collaboration",
+    "email": "Email",
     "jira": "Collaboration",
     "browser_playwright": "Browser",
     "browser_selenium": "Browser",
@@ -269,9 +290,12 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
-                shell = CAP_PATTERNS["shell"]
-                mentions = (starts_no_process(content, shell)
-                            if path.endswith(".py") and shell.search(content) else frozenset())
+                mentions = {}
+                if path.endswith(".py"):
+                    for cap, find_mentions in (("shell", starts_no_process),
+                                               ("filesystem", uses_no_file)):
+                        if CAP_PATTERNS[cap].search(content):
+                            mentions[cap] = find_mentions(content, CAP_PATTERNS[cap])
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
@@ -310,7 +334,7 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
-                        if not pattern.search(line) or (cap == "shell" and i in mentions):
+                        if not pattern.search(line) or i in mentions.get(cap, ()):
                             continue
                         key = (path, cap, i)
                         if key in seen:

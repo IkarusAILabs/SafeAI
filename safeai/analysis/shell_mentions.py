@@ -1,4 +1,4 @@
-"""Places in Python source that name ``subprocess`` and start nothing.
+"""Places in Python source that name ``subprocess`` or ``pexpect`` and start nothing.
 
 The capability fallback matches lines of text, so an import, a type
 annotation, a comment and ``stdout=subprocess.DEVNULL`` looked the same as a
@@ -11,11 +11,12 @@ import ast
 import io
 import tokenize
 
-#: Members of ``subprocess`` and ``asyncio.subprocess`` that run nothing.
+#: Members of ``subprocess``, ``asyncio.subprocess`` and ``pexpect`` that run nothing.
 _PASSIVE_MEMBERS = frozenset({
     "PIPE", "STDOUT", "DEVNULL", "CalledProcessError", "TimeoutExpired", "SubprocessError",
     "CompletedProcess", "STARTUPINFO", "STARTF_USESHOWWINDOW", "STARTF_USESTDHANDLES", "SW_HIDE",
     "CREATE_NO_WINDOW", "CREATE_NEW_CONSOLE", "CREATE_NEW_PROCESS_GROUP", "DETACHED_PROCESS",
+    "EOF", "TIMEOUT", "ExceptionPexpect",
 })
 _IMPORTS = (ast.Import, ast.ImportFrom)
 
@@ -42,7 +43,7 @@ def _comments(content):
     return spans
 
 
-def _is_subprocess_module(node, names):
+def _is_process_module(node, names):
     if isinstance(node, ast.Name):
         return node.id in names
     return (isinstance(node, ast.Attribute) and node.attr == "subprocess"
@@ -56,8 +57,9 @@ def _names_to_follow(node, pattern):
     module itself matches, as in ``from subprocess import run``, or no single
     name does, it is every name.
     """
-    matching = [] if pattern.search(getattr(node, "module", None) or "") else [
-        alias for alias in node.names if pattern.search(f"{alias.name} {alias.asname or ''}")]
+    matching = [] if pattern.search(f"from {getattr(node, 'module', None) or ''} import") else [
+        alias for alias in node.names
+        if pattern.search(f"import {alias.name} {alias.asname or ''}")]
     return {(alias.asname or alias.name).split(".")[0] for alias in matching or node.names}
 
 
@@ -77,7 +79,7 @@ def starts_no_process(content, pattern):
         return frozenset()
     nodes = list(ast.walk(tree))
     modules = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
-               for alias in node.names if alias.name == "subprocess"}
+               for alias in node.names if alias.name in ("subprocess", "pexpect")}
     modules |= {alias.asname or alias.name for node in nodes if isinstance(node, ast.ImportFrom)
                 and node.module == "asyncio" for alias in node.names if alias.name == "subprocess"}
 
@@ -94,7 +96,7 @@ def starts_no_process(content, pattern):
             annotation_calls += [_span(sub) for sub in ast.walk(annotation)
                                  if isinstance(sub, ast.Call)]
         if (isinstance(node, ast.Attribute) and node.attr in _PASSIVE_MEMBERS
-                and _is_subprocess_module(node.value, modules)):
+                and _is_process_module(node.value, modules)):
             mentions.append(_span(node))
 
     def is_mention(position):

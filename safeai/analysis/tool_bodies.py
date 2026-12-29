@@ -30,9 +30,11 @@ and stay as the parser reports them. Nothing is executed or imported.
 """
 
 import ast
+import re
 
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
+    PROCESS_CALLS,
     dedupe_capabilities,
     is_file_call,
     make_capability,
@@ -50,7 +52,8 @@ _QUALIFIED_TOOL_BASES = {"Tool": ("smolagents",)}
 _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-_SHELL = ("subprocess", "os.system", "os.popen", "popen", "os.exec", "pty.spawn")
+_SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
+_PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
 
 
@@ -284,7 +287,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if any(s in name for s in _SHELL):
+        if any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))

@@ -81,7 +81,7 @@ def _literal_value(node):
             if isinstance(kk, str):
                 out[kk] = vv
         return out
-    if isinstance(node, ast.List):
+    if isinstance(node, (ast.List, ast.Tuple)):
         return [_literal_value(i) for i in node.elts]
     return None
 
