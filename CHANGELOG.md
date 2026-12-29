@@ -82,6 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
   `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
   `@tools.tool` definitions are still reported.
+  Those findings keep their identity although their text changed, so baselines
+  and suppressions still match them.
 - **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
   `pexpect` are reported as `CAP_shell`**
   ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
