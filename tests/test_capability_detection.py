@@ -1,3 +1,5 @@
+import pytest
+
 from safeai.analyzers.capability.analyzer import CapabilityAnalyzer
 
 
@@ -10,6 +12,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_s3", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -94,6 +97,46 @@ def test_slack_socket():
 def test_jira_import():
     findings = _run_analyzer("from jira import JIRA\njira = JIRA(server='https://example.atlassian.net')\n")
     assert any(f["rule_id"] == "CAP_jira" for f in findings)
+
+
+@pytest.mark.parametrize("line", [
+    "import smtplib",
+    "import os, smtplib as mail",
+    "    import smtplib",
+    "from smtplib import SMTP_SSL",
+    "smtplib.SMTP('mail.example.com').send_message(message)",
+    "import aiosmtplib",
+    "import sendgrid",
+    "from sendgrid.helpers.mail import Mail",
+    "client = SendGridAPIClient(key)",
+    "import resend",
+    "from resend import Emails",
+    "resend.Emails.send(params)",
+    'import sgMail from "@sendgrid/mail";',
+    "const { Resend } = require('resend');",
+    "service.users().messages().send(userId='me', body=body).execute()",
+    "SCOPES = ['https://www.googleapis.com/auth/gmail.send']",
+])
+def test_sending_email(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_email"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("medium", "Email")]
+
+
+@pytest.mark.parametrize("line", [
+    "resend_count = 3",
+    "resend = True",
+    "resend(code)",
+    "from app.codes import resend",
+    "import resender",
+    "import email",
+    "from email.message import EmailMessage",
+    "import imaplib",
+    "SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']",
+    "service.users().messages().list(userId='me').execute()",
+    "bot.messages.send(text)",
+])
+def test_an_email_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_email" for f in _run_analyzer(line + "\n"))
 
 
 def test_teams_import():

@@ -8,6 +8,7 @@ remediation, etc.).
 """
 
 
+from safeai.kya.util import redact_document
 from safeai.report.json_report import dump_json_atomic
 from safeai.severity import SEVERITIES, rank
 
@@ -37,6 +38,7 @@ def _severity(finding):
 
 
 def write_sarif(report, path):
+    report = redact_document(report)
     findings = report["findings"]
 
     # Stable rule metadata with remediation help text where available.

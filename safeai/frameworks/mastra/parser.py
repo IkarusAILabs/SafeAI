@@ -5,8 +5,9 @@ Detects Mastra agent files via ``mastra`` imports and ``Agent()`` /
 and model references.
 
 Reads ``.py`` files only. Mastra is a TypeScript framework, so a project
-written in TypeScript is not detected; its source files are counted as
-unread (``safeai/engine/unread_source.py``).
+written in TypeScript is not detected as Mastra; its source files are
+counted as unread (``safeai/engine/unread_source.py``) and its tools are
+listed for review only (``safeai/engine/script_tools.py``).
 """
 
 

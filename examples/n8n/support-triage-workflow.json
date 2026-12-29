@@ -1,0 +1,39 @@
+{
+  "name": "Support ticket triage",
+  "nodes": [
+    {
+      "parameters": {"httpMethod": "POST", "options": {}, "path": "support-ticket", "responseMode": "responseNode"},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001", "name": "Ticket webhook",
+      "type": "n8n-nodes-base.webhook", "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {"options": {"timeout": 10000}, "queryParameters": {"parameters": [{"name": "q", "value": "={{ $json.body.subject }}"}]}, "sendQuery": true, "url": "https://docs.example.com/api/search"},
+      "id": "a1b2c3d4-0002-4000-8000-000000000002", "name": "Search help docs",
+      "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {"options": {"systemMessage": "You are a support assistant. Do not promise refunds or account changes."}, "promptType": "define", "text": "Summarise this support ticket and suggest a reply using only the help articles provided. Ticket: {{ $('Ticket webhook').item.json.body.message }} Articles: {{ JSON.stringify($json.results) }}"},
+      "id": "a1b2c3d4-0003-4000-8000-000000000003", "name": "Draft reply agent",
+      "type": "@n8n/n8n-nodes-langchain.agent", "typeVersion": 1.7,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {"model": "gpt-4o-mini", "options": {"temperature": 0.2}},
+      "credentials": {"openAiApi": {"id": null, "name": "OpenAI account"}},
+      "id": "a1b2c3d4-0004-4000-8000-000000000004", "name": "Chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi", "typeVersion": 1.2,
+      "position": [680, 500]
+    },
+    {
+      "parameters": {"options": {}, "respondWith": "json", "responseBody": "={{ JSON.stringify({ draft: $json.output }) }}"},
+      "id": "a1b2c3d4-0005-4000-8000-000000000005", "name": "Return draft",
+      "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {"Chat model": {"ai_languageModel": [[{"index": 0, "node": "Draft reply agent", "type": "ai_languageModel"}]]}, "Draft reply agent": {"main": [[{"index": 0, "node": "Return draft", "type": "main"}]]}, "Search help docs": {"main": [[{"index": 0, "node": "Draft reply agent", "type": "main"}]]}, "Ticket webhook": {"main": [[{"index": 0, "node": "Search help docs", "type": "main"}]]}},
+  "settings": {"executionOrder": "v1"}, "staticData": null,
+  "meta": {"templateCredsSetupCompleted": false}
+}

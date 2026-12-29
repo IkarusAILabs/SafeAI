@@ -264,6 +264,7 @@ class ScanPostProcessor:
         early = self._check_approvals()
         if early is not None:
             return early
+        self._mask_secrets()
         self._build_manifest()
         early = self._persist_registry()
         if early is not None:
@@ -742,6 +743,19 @@ class ScanPostProcessor:
         for note in attach_governance(self.agents, governance, documents):
             print(f"warning: {note}", file=sys.stderr)
         self.report["kya_agents"] = self.agents
+
+    def _mask_secrets(self):
+        """Mask every secret in the results, before anything is built from them.
+
+        The manifest, the registry record and all output formats are made
+        after this step. Finding fingerprints and agent IDs exist already, so
+        they do not change.
+        """
+        from safeai.kya.util import redact_document
+
+        self.report = redact_document(self.report)
+        self.agents = self.report["kya_agents"]
+        self.policy_decision = redact_document(self.policy_decision)
 
     def _build_manifest(self):
         from safeai.kya.manifest import build_manifest, config_hash

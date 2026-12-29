@@ -94,6 +94,7 @@ def discover_parsers(include_external=True):
         SemanticKernelParser,  # noqa: F401
     )
     from safeai.frameworks.smolagents.parser import SmolagentsParser  # noqa: F401
+    from safeai.frameworks.strands.parser import StrandsParser  # noqa: F401
     from safeai.frameworks.windsurf.parser import WindsurfParser  # noqa: F401
     if include_external:
         _load_external_parsers()

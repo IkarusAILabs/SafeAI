@@ -1,0 +1,108 @@
+{
+  "case": "workflows/langchain_agent",
+  "notes": "LangChain model with one bound tool, read_notes, which opens a file read-only: filesystem read attributed to tool:read-notes. The model API and planner chain are inferred and unresolved. No shell or write authority is declared.",
+  "agents": [],
+  "tools": [
+    {
+      "tool_key": "tool:read-notes",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "read"
+        }
+      ]
+    },
+    {
+      "tool_key": "unknown:unattributed",
+      "capabilities": [
+        {
+          "name": "external_model_api",
+          "access_mode": "read"
+        },
+        {
+          "name": "planner_chain",
+          "access_mode": "read"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "evidence_refs": [
+    "agent.py"
+  ],
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "external_model_api"
+    },
+    {
+      "kind": "inferred",
+      "match": "planner_chain"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the researcher agent's only tool. The agent declares no shell or write access, so filesystem read on read_notes is the only capability truth.",
+    "derivation": "independent_annotation"
+  },
+  "canonical": {
+    "agents": [],
+    "tools": [
+      {
+        "id": "read_notes",
+        "name": "read_notes",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "read_notes",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "attribution": "attributed"
+      },
+      {
+        "tool": null,
+        "capability": "external_model_api",
+        "access_mode": "read",
+        "attribution": "unresolved"
+      },
+      {
+        "tool": null,
+        "capability": "planner_chain",
+        "access_mode": "read",
+        "attribution": "unresolved"
+      }
+    ],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "external_model_api"
+      },
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "planner_chain"
+      }
+    ],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "read_notes",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "resolvable": true
+      }
+    ]
+  }
+}
