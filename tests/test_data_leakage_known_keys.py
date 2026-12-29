@@ -49,9 +49,39 @@ def test_known_key_with_telling_name_reported_once():
     "x = 'sk-your-api-key-goes-here-please'",
     "k = 'sk-ant-your-anthropic-key-here'",
     "t = 'xoxb-your-slack-token-here'",
+    "t = 'xoxb-123456789012-your-token-here'",
+    "t = 'xoxp-000000000000-xxxxxxxxxxxxxxxx'",
+    "disk_live_migrationcontroller()",
+    "task_test_configurationloader = 1",
 ])
 def test_ordinary_text_and_placeholders_not_reported_as_keys(text):
     findings = DataLeakageAnalyzer().run({"agent.py": text}, [])
     assert not any(
         name in f["message"] for f in findings for name in KEYS
     )
+
+
+@pytest.mark.parametrize("token", [
+    # User token: three numeric ids, then lower-case hex.
+    "xoxp-" + "123456789012-" * 3 + "0a1b2c3d" * 4,
+    "xoxb-" + "123456789012-" * 2 + "a1B2c3" * 4,
+    "xoxa-2-" + "123456789012-" * 3 + "0a1b2c3d" * 4,
+    # App-level token.
+    "xapp-1-" + "A012BCD34EF-" + "1234567890123-" + "0a1b2c3d" * 8,
+])
+def test_slack_token_kinds_found_without_telling_name(token):
+    findings = DataLeakageAnalyzer().run({"agent.py": f'connect("{token}")'}, [])
+    assert [f["message"] for f in findings] == [
+        "Potential secret exposure: SLACK_TOKEN"
+    ]
+    assert token not in findings[0]["evidence"]
+
+
+@pytest.mark.parametrize("prefix", ["sk_live_", "sk_test_", "rk_live_"])
+def test_stripe_key_found_after_punctuation(prefix):
+    key = prefix + "a1B2c3" * 4
+    for text in (f'pay("{key}")', f"url = 'https://{key}@example.com'", f"k={key}"):
+        findings = DataLeakageAnalyzer().run({"agent.py": text}, [])
+        assert "Potential secret exposure: STRIPE_SECRET_KEY" in [
+            f["message"] for f in findings
+        ]
