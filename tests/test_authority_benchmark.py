@@ -705,7 +705,7 @@ def test_runner_cli_unknown_case_and_empty_corpus_exit_2(tmp_path, capsys):
 
 @pytest.mark.parametrize(
     "case_filter, expected_count",
-    [("workflows/langgraph_tools", 1), ("workflows", 2)],
+    [("workflows/langgraph_tools", 1), ("workflows", 3)],
 )
 def test_benchmark_cli_real_case_and_category_still_work(
     tmp_path, capsys, case_filter, expected_count
