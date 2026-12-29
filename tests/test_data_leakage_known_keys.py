@@ -31,3 +31,13 @@ def test_placeholders_not_reported_as_known_keys(text):
     assert not any(
         name in f["message"] for f in findings for name in KEYS
     )
+
+
+def test_known_key_with_telling_name_reported_once():
+    key = KEYS["OPENAI_API_KEY"]
+    findings = DataLeakageAnalyzer().run(
+        {"agent.py": f'API_KEY = "{key}"'}, []
+    )
+    assert [f["message"] for f in findings] == [
+        "Potential secret exposure: OPENAI_API_KEY"
+    ]

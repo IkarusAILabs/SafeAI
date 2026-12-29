@@ -59,15 +59,14 @@ PATTERNS = {
     "STRIPE_SECRET_KEY": re.compile(r"[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
 }
 
+_KNOWN_KEY_NAMES = (
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN",
+    "GITLAB_TOKEN", "GOOGLE_API_KEY", "HUGGINGFACE_TOKEN",
+    "SLACK_TOKEN", "STRIPE_SECRET_KEY",
+)
+
 _KNOWN_KEY_RE = re.compile(
-    "|".join(
-        PATTERNS[name].pattern
-        for name in (
-            "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN",
-            "GITLAB_TOKEN", "GOOGLE_API_KEY", "HUGGINGFACE_TOKEN",
-            "SLACK_TOKEN", "STRIPE_SECRET_KEY",
-        )
-    )
+    "|".join(PATTERNS[name].pattern for name in _KNOWN_KEY_NAMES)
 )
 
 # Matches ``key = value`` style assignments for credential-like names so the
@@ -124,26 +123,38 @@ class DataLeakageAnalyzer:
 
         for path, content in file_cache.items():
             for i, line in enumerate(content.splitlines(), 1):
-                for key, pattern in PATTERNS.items():
-                    if pattern.search(line):
-                        rule = rule_map.get("DATA_LEAKAGE", {})
-                        severity = _SEVERITY_WEIGHTS.get(
-                            key, rule.get("severity", "high")
-                        )
-                        findings.append({
-                            "rule_id": "DATA_LEAKAGE",
-                            "evidence_type": "static-pattern",  # #94 - regex patterns over source text
-                            "severity": severity,
-                            "message": f"Potential secret exposure: {key}",
-                            "file": path,
-                            "line": i,
-                            "owasp_llm": rule.get("owasp_llm", "LLM02"),
-                            "evidence": mask_secret_evidence(line),
-                            "reason": "Static pattern indicates potential credential leakage.",
-                            "risk_category": "Identity",
-                            "affected_framework": "generic",
-                            "affected_capability": "Identity",
-                            "score_contribution": 16,
-                            "remediation": "Remove hardcoded secrets and use secure secret storage.",
-                        })
+                matched = [
+                    key for key, pattern in PATTERNS.items()
+                    if pattern.search(line)
+                ]
+                # A known format already identifies the secret on this
+                # line; the generic name-based patterns would report the
+                # same value again with the same fingerprint.
+                if any(key in _KNOWN_KEY_NAMES for key in matched):
+                    matched = [
+                        key for key in matched
+                        if key not in ("API_KEY", "TOKEN", "BASE64_SECRET",
+                                       "HEX_SECRET")
+                    ]
+                for key in matched:
+                    rule = rule_map.get("DATA_LEAKAGE", {})
+                    severity = _SEVERITY_WEIGHTS.get(
+                        key, rule.get("severity", "high")
+                    )
+                    findings.append({
+                        "rule_id": "DATA_LEAKAGE",
+                        "evidence_type": "static-pattern",  # #94 - regex patterns over source text
+                        "severity": severity,
+                        "message": f"Potential secret exposure: {key}",
+                        "file": path,
+                        "line": i,
+                        "owasp_llm": rule.get("owasp_llm", "LLM02"),
+                        "evidence": mask_secret_evidence(line),
+                        "reason": "Static pattern indicates potential credential leakage.",
+                        "risk_category": "Identity",
+                        "affected_framework": "generic",
+                        "affected_capability": "Identity",
+                        "score_contribution": 16,
+                        "remediation": "Remove hardcoded secrets and use secure secret storage.",
+                    })
         return findings
