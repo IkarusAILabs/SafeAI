@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Descriptions, prompts and the agent's name no longer count; node types,
   tool names, URLs, code and other settings still do. A tool whose access is
   only stated in its description is listed, but without a capability.
+- **Access in OpenClaw files belongs to the tool that is named.** With
+  `"tools": ["read_file", "write_file"]`, file access was recorded once and
+  for no tool. Each tool now has its own access. With an older baseline,
+  `--fail-on-escalation` can fail once, because these tools count as new.
 
 ## [2.22.0] - 2026-12-29
 
