@@ -16,7 +16,8 @@ checked.** Some gates can fail on unchanged code, so read *Upgrading* first.
   key is reported, replace it: it is in your repository.
 - **Some known keys are now critical instead of high:** those from
   Anthropic, OpenAI, GitHub, GitLab and Stripe, including Stripe test keys.
-  `--fail-on critical` can fail for a key that was already in your report.
+  `--fail-on critical`, the default, can fail for a key that was already in
+  your report.
 - **Tools written as classes, and functions wrapped by `Tool(func=...)`, are
   checked** for shell access, risky parameters and missing validation.
   `--fail-on high --fail-on-new` can fail once.
@@ -50,6 +51,10 @@ of the new formats, so this does not show how often those are reported.
 
 ### Fixed
 
+- Slack app-level tokens (`xapp-`) and Stripe test keys are masked in every
+  report. Reports from 2.21.0 and earlier can contain them, for example in
+  the arguments of an MCP server. If you use such a key in code, replace it
+  and delete the stored reports.
 - `urlopen(`, `Popen(` and unused `pathlib` imports are no longer reported
   as file access.
 - Tools registered on a Python agent or server are no longer reported as
