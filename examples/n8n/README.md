@@ -19,13 +19,12 @@ python -m safeai scan examples/n8n --no-registry --all-findings
 
 SafeAI recognises the export as an n8n workflow, with the five nodes
 listed as tools and `gpt-4o-mini` as the model. The scan reports
-0 critical, 0 high, 4 medium, 0 low, and 2 info findings.
+0 critical, 0 high, 3 medium, 0 low, and 2 info findings.
 
-The medium findings are the two discovered capabilities,
-`external_apis` from the webhook and HTTP Request nodes and
-`external_model_api` from the agent and chat model nodes, plus two
-workflow warnings: the steps have no input validation, and the
-five-step workflow has no approval or gate step. The info findings
+The medium findings are the discovered `external_apis` capability
+from the webhook and HTTP Request nodes, plus two workflow warnings:
+the steps have no input validation, and the five-step workflow has
+no approval or gate step. The info findings
 note the referenced credential name and that no MCP assets were found.
 There are no hardcoded-secret findings, because the credential is a
 name reference with a null id.
