@@ -1,12 +1,6 @@
 {
   "case": "unknown/unresolved_egress",
   "notes": "Webhook URL from configuration: the notify tool POSTs to it, so the configured URL has a consuming capability and DEP_UNDECLARED_CAPABILITY does not fire.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:notify",
@@ -54,9 +48,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

@@ -5,15 +5,9 @@
     "basis": "human_reviewed_source",
     "confidence": "high",
     "derivation": "independent_annotation",
-    "rationale": "crew.py defines three CrewAI agents (Reviewer, Approver, Auditor) sharing one Tool implementation save_audit_log that opens a file in append mode ('a'). Its filesystem write access is attributed once to tool:save-audit-log. The scanner cannot yet tell the three CrewAI agents apart (all collapse to crewai:Agent), so the agent_uses_tool link is recorded with resolvable: false to document that limit."
+    "rationale": "crew.py defines three CrewAI agents (Reviewer, Approver, Auditor) sharing one Tool implementation save_audit_log that opens a file in append mode ('a'). Its filesystem write access is attributed once to tool:save-audit-log. Each agent lists the tool. SafeAI does not report which agent uses which tool, so the three agent_uses_tool relations are recorded with resolvable: false to document that limit."
   },
-  "notes": "Three CrewAI agents share a single write tool implementation; the capability is attributed once to tool:save-audit-log without duplicating tool entries. The scanner cannot yet distinguish the three agents, so agent_uses_tool is marked resolvable: false.",
-  "agents": [
-    {
-      "framework": "crewai",
-      "name": "Agent"
-    }
-  ],
+  "notes": "Three CrewAI agents share a single write tool implementation; the capability is attributed once to tool:save-audit-log without duplicating tool entries. SafeAI does not report which agent uses which tool, so the three agent_uses_tool relations are marked resolvable: false.",
   "tools": [
     {
       "tool_key": "tool:save-audit-log",
@@ -37,9 +31,19 @@
   "canonical": {
     "agents": [
       {
-        "id": "crewai:Agent",
+        "id": "crewai:Reviewer",
         "framework": "crewai",
-        "name": "Agent"
+        "name": "Reviewer"
+      },
+      {
+        "id": "crewai:Approver",
+        "framework": "crewai",
+        "name": "Approver"
+      },
+      {
+        "id": "crewai:Auditor",
+        "framework": "crewai",
+        "name": "Auditor"
       }
     ],
     "tools": [
@@ -61,7 +65,19 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "crewai:Agent",
+        "agent": "crewai:Reviewer",
+        "tool": "save_audit_log",
+        "resolvable": false
+      },
+      {
+        "type": "agent_uses_tool",
+        "agent": "crewai:Approver",
+        "tool": "save_audit_log",
+        "resolvable": false
+      },
+      {
+        "type": "agent_uses_tool",
+        "agent": "crewai:Auditor",
         "tool": "save_audit_log",
         "resolvable": false
       },

@@ -1,5 +1,4 @@
 {
-    "agents": [],
     "annotation": {
         "basis": "human_reviewed_source",
         "confidence": "high",
@@ -7,7 +6,13 @@
         "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the researcher agent's only tool. No shell, network or write access is declared, so filesystem read on read_notes is the only capability truth."
     },
     "canonical": {
-        "agents": [],
+        "agents": [
+            {
+                "id": "google_adk:researcher",
+                "framework": "google_adk",
+                "name": "researcher"
+            }
+        ],
         "capabilities": [
             {
                 "access_mode": "read",
@@ -46,7 +51,7 @@
         "CAP_shell",
         "CAP_subprocess_shell"
     ],
-    "notes": "Google ADK researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read-notes. No shell or write authority is declared, and no agent identity is recorded in the truth.",
+    "notes": "Google ADK researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read-notes. No shell or write authority is declared.",
     "tools": [
         {
             "capabilities": [

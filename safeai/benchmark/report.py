@@ -143,12 +143,11 @@ def render_markdown(aggregate):
     )
     lines.append("")
     lines.append(
-        "Agent names in the truth are the function that creates the agent, "
-        "such as `Agent` or `initialize_agent`, as the scanner reports it. "
-        "They are not the names or roles given in the code, and agents of "
-        "one framework created by the same function count once per case. The "
-        "agents row therefore cannot show whether SafeAI names or counts "
-        "agents correctly."
+        "The agents row counts how many of the agents defined in the input "
+        "are listed. Whether they are listed under the name the input gives "
+        "them is scored separately, as agent name attribution below. Agents "
+        "without a name count only here. An agent the scanner does not list "
+        "lowers coverage, not recall."
     )
     lines.append("")
     lines.append(
@@ -181,7 +180,8 @@ def render_markdown(aggregate):
         "passes; contradicted items always fail the case)."
     )
     for name, res in (canon.get("attribution_levels") or {}).items():
-        lines.append(_coverage_row(f"Resolvable {name} attribution", res))
+        label = "agent name" if name == "agent" else name
+        lines.append(_coverage_row(f"Resolvable {label} attribution", res))
     lines.append(
         f"- End-to-end exercised authority attribution coverage: "
         f"{legacy.get('end_to_end')} "

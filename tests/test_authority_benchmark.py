@@ -478,7 +478,8 @@ def test_html_preserves_complete_markdown_content_and_all_eight_levels():
     levels = aggregate["metrics"]["canonical"]["attribution_levels"]
     assert len(levels) == 8
     for name in levels:
-        assert any(row[0] == f"Resolvable {name} attribution: " for row in page.rows)
+        label = "agent name" if name == "agent" else name
+        assert any(row[0] == f"Resolvable {label} attribution: " for row in page.rows)
     for cls in aggregate["metrics"]["lane_a_classes"]["classes"]:
         row = next(row for row in page.rows if row[0] == cls["class"] + ": ")
         assert row[1].startswith(cls["status"] + " (precision ")
