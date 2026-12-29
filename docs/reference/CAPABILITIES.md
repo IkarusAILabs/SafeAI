@@ -101,7 +101,7 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - AST: Tool definitions with filesystem operations (`open()`, `os.remove`, `os.write`, `pathlib`)
-- Regex: Lines matching `open(`, `os\.remove`, `os\.write`, `pathlib`
+- Regex: Lines matching `open(`, `os\.remove`, `os\.write`, `pathlib` as whole names (not `urlopen(` or `Popen(`); in Python, comments, annotations and `pathlib` without any file access do not count
 
 **Evidence examples:**
 - `open("/etc/passwd", "r")`
