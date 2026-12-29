@@ -639,6 +639,12 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `prompt`, `system_prompt`, `user_prompt`, `chat_history`, or `messages.append` |
 
+**Evidence example:**
+```python
+user_input = request.form["question"]
+prompt = f"Answer this: {user_input}"
+```
+
 **Why it matters:** Untrusted data reaching prompt construction is the concrete precondition for a prompt-injection attack.
 
 **Recommendation:** Sanitize or template-isolate the variable before it reaches prompt-building code.
@@ -656,6 +662,12 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `tool_call`, `invoke_tool`, `call_tool`, or `execute_tool` |
+
+**Evidence example:**
+```python
+user_input = request.form["tool_args"]
+result = call_tool("search", user_input)
+```
 
 **Why it matters:** Untrusted input controlling which tool is invoked, or with what arguments, lets a user or upstream response steer agent actions.
 
@@ -675,6 +687,14 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `subprocess`, `os.system`, `popen`, `exec(`, or `eval(` |
 
+**Evidence example:**
+```python
+import subprocess
+
+user_input = request.form["command"]
+subprocess.run(user_input, shell=True)
+```
+
 **Why it matters:** This is the concrete precondition for command injection — untrusted data reaching a shell sink.
 
 **Recommendation:** Never build shell commands from untrusted input; use parameterized subprocess argument lists instead.
@@ -692,6 +712,13 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `open(..., "w"\|"a"\|"x"...)` |
+
+**Evidence example:**
+```python
+user_input = request.form["filename"]
+with open(user_input, "w") as f:
+    f.write("note")
+```
 
 **Why it matters:** Untrusted data controlling a file path or write contents enables path traversal or arbitrary file overwrite.
 
@@ -711,6 +738,14 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `requests.(get\|post\|put\|delete)` or `httpx.` |
 
+**Evidence example:**
+```python
+import requests
+
+user_input = request.form["url"]
+response = requests.get(user_input)
+```
+
 **Why it matters:** Untrusted data controlling an outbound request URL or body is the precondition for server-side request forgery (SSRF).
 
 **Recommendation:** Validate outbound URLs against an allowlist of hosts before making the request.
@@ -728,6 +763,12 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `execute`, `cursor.execute`, or `query` |
+
+**Evidence example:**
+```python
+user_input = request.form["name"]
+cursor.execute(f"SELECT * FROM users WHERE name = '{user_input}'")
+```
 
 **Why it matters:** Untrusted data reaching a query call without parameterization is the classic precondition for SQL injection.
 
