@@ -43,6 +43,7 @@
 | GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
 | Semantic Kernel | `semantic_kernel` | Semantic Kernel | Python imports |
 | smolagents | `smolagents` | Hugging Face smolagents | Python imports |
+| Strands Agents | `strands` | Strands agents and registered tools | Python imports |
 | Windsurf | `windsurf` | Windsurf IDE config | `.windsurfrules` |
 
 ## Output Formats

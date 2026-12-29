@@ -5,6 +5,7 @@ and their explicitly registered tools.
 """
 
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
+from safeai.analysis.tool_bodies import tool_units
 from safeai.frameworks import register_parser
 
 
@@ -36,6 +37,7 @@ class StrandsParser:
             module_name = scan_ctx.get("module_by_file", {}).get(path, "")
 
         doc = build_semantic_document(path, content, module_name=module_name)
+        registered_names = tool_units(content)
 
         result = {
             "framework": self.name,
@@ -53,7 +55,11 @@ class StrandsParser:
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
 
-            if resolved not in ("strands.Agent", "strands.agent.Agent"):
+            if resolved not in (
+                "strands.Agent",
+                "strands.agent.Agent",
+                "strands.agent.agent.Agent",
+            ):
                 continue
 
             kwargs = call.get("kwargs", {})
@@ -67,6 +73,14 @@ class StrandsParser:
 
             tools = kwargs.get("tools", [])
 
+            if (
+                isinstance(tools, tuple)
+                and len(tools) == 2
+                and tools[0] == "ref"
+                and isinstance(tools[1], str)
+            ):
+                tools = doc.assignments.get(tools[1], [])
+
             if not isinstance(tools, list):
                 continue
 
@@ -77,7 +91,7 @@ class StrandsParser:
                     and entry[0] == "ref"
                     and isinstance(entry[1], str)
                 ):
-                    tool_name = entry[1]
+                    tool_name = registered_names.get(entry[1], entry[1])
 
                     if tool_name not in result["tools"]:
                         result["tools"].append(tool_name)

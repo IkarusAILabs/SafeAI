@@ -140,3 +140,89 @@ def test_strands_tool_shell_execution_attribution():
         tool["name"] == "run_cmd"
         for tool in artifacts["tools"]
     )
+
+
+
+@pytest.mark.parametrize(
+    ("import_statement", "agent_class"),
+    [
+        ("from strands.agent.agent import Agent", "Agent"),
+        ("from strands.agent.agent import Agent as StrandsAgent", "StrandsAgent"),
+    ],
+)
+def test_agent_defining_module(import_statement, agent_class):
+    content = f"{import_statement}\nagent = {agent_class}(tools=[search])"
+
+    result = StrandsParser().parse("agent.py", content)
+
+    assert result["agents"] == ["Agent"]
+    assert result["tools"] == ["search"]
+
+
+@pytest.mark.parametrize("module", ["strands_tools", "strands.vended_tools"])
+@pytest.mark.parametrize("tools_expression", ["[shell, file_write]", "TOOLS"])
+def test_ready_made_tools(module, tools_expression):
+    content = f"""
+from strands import Agent
+from {module} import shell, file_write
+
+TOOLS = [shell, file_write]
+agent = Agent(tools={tools_expression})
+"""
+
+    result = StrandsParser().parse("agent.py", content)
+
+    assert result["tools"] == ["shell", "file_write"]
+
+
+@pytest.mark.parametrize(
+    ("imports", "decorator", "agent_class"),
+    [
+        ("from strands import Agent, tool", "tool", "Agent"),
+        ("import strands", "strands.tool", "strands.Agent"),
+    ],
+)
+def test_renamed_tool_attribution(
+    tmp_path, imports, decorator, agent_class
+):
+    content = f"""
+import subprocess
+
+{imports}
+
+
+@{decorator}(name="shell_it")
+def run_cmd(cmd: str) -> str:
+    return subprocess.run(
+        cmd,
+        shell=True,
+        check=False,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+agent = {agent_class}(tools=[run_cmd])
+"""
+
+    result = StrandsParser().parse("agent.py", content)
+
+    assert result["tools"] == ["shell_it"]
+
+    (tmp_path / "agent.py").write_text(content)
+    report = run_scan(str(tmp_path))
+
+    tools = [
+        entry
+        for entry in report["tool_surface"]
+        if entry["tool"]["framework"] == "strands"
+    ]
+
+    assert [entry["tool"]["name"] for entry in tools] == ["shell_it"]
+
+    assert any(
+        capability["name"] == "shell_execution"
+        and capability["access_mode"] == "execute"
+        and capability["inferred"] is False
+        for capability in tools[0]["capabilities"]
+    )
