@@ -1,5 +1,4 @@
 {
-  "agents": [],
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
@@ -7,7 +6,14 @@
     "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the only tool passed to the Haystack Agent. The chat generator is supplied by the caller, so no model, memory or shell access is declared here and filesystem read on read_notes is the only capability truth."
   },
   "canonical": {
-    "agents": [],
+    "agents": [
+      {
+        "id": "haystack:unnamed-1",
+        "framework": "haystack",
+        "name": null,
+        "resolvable": false
+      }
+    ],
     "capabilities": [
       {
         "access_mode": "read",

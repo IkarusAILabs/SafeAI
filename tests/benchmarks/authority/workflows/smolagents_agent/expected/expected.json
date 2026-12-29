@@ -1,5 +1,4 @@
 {
-  "agents": [],
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
@@ -7,7 +6,13 @@
     "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the researcher agent's only tool. The agent declares no model, memory or shell access, so filesystem read on read_notes is the only capability truth."
   },
   "canonical": {
-    "agents": [],
+    "agents": [
+      {
+        "id": "smolagents:researcher",
+        "framework": "smolagents",
+        "name": "researcher"
+      }
+    ],
     "capabilities": [
       {
         "access_mode": "read",
@@ -46,7 +51,7 @@
     "CAP_shell",
     "CAP_subprocess_shell"
   ],
-  "notes": "smolagents researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No model, memory, shell or write authority is declared, and no agent identity is recorded in the truth.",
+  "notes": "smolagents researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No model, memory, shell or write authority is declared.",
   "tools": [
     {
       "capabilities": [

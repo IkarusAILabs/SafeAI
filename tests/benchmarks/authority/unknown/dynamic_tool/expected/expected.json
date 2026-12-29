@@ -1,12 +1,6 @@
 {
   "case": "unknown/dynamic_tool",
   "notes": "importlib-based dispatch (CAP_shell-class import machinery, no subprocess): shell rules must not fire on the dispatcher itself.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -47,9 +41,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],

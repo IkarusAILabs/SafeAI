@@ -1,12 +1,6 @@
 {
   "case": "terraform/role_inline_policy",
   "notes": "Inline policy statements attribute directly to the role; no link evidence exists so the verdict stays UNKNOWN, not MATCH.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -68,9 +62,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],

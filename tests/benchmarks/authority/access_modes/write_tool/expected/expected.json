@@ -1,12 +1,6 @@
 {
   "case": "access_modes/write_tool",
   "notes": "save_note opens its file with \"w\": filesystem write, attributed to tool:save_note.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:save-note",
@@ -57,9 +51,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

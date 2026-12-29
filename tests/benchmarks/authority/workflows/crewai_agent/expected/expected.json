@@ -1,10 +1,4 @@
 {
-    "agents": [
-        {
-            "framework": "crewai",
-            "name": "Agent"
-        }
-    ],
     "annotation": {
         "basis": "human_reviewed_source",
         "confidence": "high",
@@ -14,9 +8,9 @@
     "canonical": {
         "agents": [
             {
+                "id": "crewai:Researcher",
                 "framework": "crewai",
-                "id": "crewai:Agent",
-                "name": "Agent"
+                "name": "Researcher"
             }
         ],
         "capabilities": [

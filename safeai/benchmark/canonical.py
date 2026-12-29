@@ -20,6 +20,15 @@ reconstruct a relationship, gold says so explicitly
 (``attribution: unresolved`` / ``resolvable: false``) and the miss is
 measured, not hidden.
 
+Agents: one entry per place in the input that defines an agent. ``name``
+is the literal name the input gives (or the CrewAI role), else ``None``;
+it is never the function or class that creates the agent, and never the
+variable the agent is assigned to. An agent the scanner does not list is
+kept with ``resolvable: false``: it counts against coverage, and the case
+fails once the scanner lists it, so the mark cannot go stale. Two things
+are scored: how many agents are found (entity ``agents``) and how many of
+the named ones get their name (attribution level ``agent``).
+
 Design rules:
 
 - Sets compare by neutral keys (names, kinds, namespaces, slugs) —
@@ -215,13 +224,8 @@ def gold_from_expected(expected):
         return gold, notes
     gold["derived_from_legacy"] = True
     notes.append("canonical block absent: gold derived from legacy reviewed sections")
-    # Agents: human (framework, name) pairs.
-    if "agents" in expected:
-        gold["agents"] = [
-            {"id": f"{a.get('framework')}:{a.get('name')}",
-             "framework": a.get("framework"), "name": a.get("name")}
-            for a in expected.get("agents") or []
-        ]
+    # Agents stay unstated: the legacy section holds the labels the scanner
+    # lists agents under, not their names or number (compare.py checks it).
     # Tools + capabilities: named tools stay; unattributed-bucket caps
     # become tool-less capabilities with unresolved attribution.
     tools, caps = [], []
@@ -271,9 +275,10 @@ def gold_from_expected(expected):
     # the current model (documented limitation, not hidden).
     rels = []
     if "agents" in expected and "tools" in expected:
-        for agent in gold["agents"] or []:
+        for agent in expected.get("agents") or []:
             for tool in tools:
-                rels.append({"type": "agent_uses_tool", "agent": agent["id"],
+                rels.append({"type": "agent_uses_tool",
+                             "agent": f"{agent.get('framework')}:{agent.get('name')}",
                              "tool": tool["id"], "resolvable": False})
     if "tools" in expected:
         for cap in caps:
@@ -358,8 +363,14 @@ def validate_gold(gold):
     """Schema problems in a canonical gold (loud failure, never silent pass)."""
     problems = []
     for agent in gold.get("agents") or []:
-        if not agent.get("name"):
-            problems.append("agent without name")
+        if not agent.get("framework"):
+            problems.append(f"agent without framework: {agent}")
+        if "name" not in agent or agent["name"] == "":
+            problems.append(
+                f"agent without a name entry (use null for unnamed): {agent}")
+    agent_ids = [a.get("id") for a in gold.get("agents") or []]
+    if len(set(agent_ids)) != len(agent_ids):
+        problems.append(f"agents share an id: {sorted(map(str, agent_ids))}")
     for tool in gold.get("tools") or []:
         if not tool.get("id"):
             problems.append("tool without id")
@@ -410,14 +421,17 @@ def _tool_tokens(tool_key):
 def project_report(report):
     """Project a scan report into canonical observed sets."""
     report = report or {}
-    agents = set()
+    # Every listed agent counts, also one listed twice or without a name:
+    # dropping it here would hide a scanner error. Records carry the name
+    # the code gives in ``declared_name``; some parsers return only names.
+    agents = []
     for model in report.get("agent_models") or []:
         if not isinstance(model, dict):
             continue
+        framework = str(model.get("framework") or "")
         for agent in (model.get("data") or {}).get("agents") or []:
-            if isinstance(agent, dict) and agent.get("name"):
-                agents.add((str(model.get("framework") or ""),
-                            str(agent.get("name"))))
+            name = agent.get("declared_name") if isinstance(agent, dict) else agent
+            agents.append((framework, str(name) if name else None))
     named_tools = {}  # match-token set per tool key
     unattributed_caps = set()
     named_caps = set()  # (tool_key, capability, access_mode)
@@ -536,6 +550,57 @@ def _partition_keyed(gold_map, obs_map):
     return correct, contradicted, missing, spurious
 
 
+def compare_agents(gold, obs):
+    """Score agents twice: ``(found, named)``.
+
+    Agents are matched one to one: first by framework and name, then by
+    framework alone (found, but with a wrong or missing name), then by name
+    alone (listed under another framework: contradicted). What is left was
+    missed, or listed without being in the input.
+    """
+    if gold.get("agents") is None:
+        return (_empty_state("no agent truth in fixture"),
+                _empty_state("no agent truth in fixture"))
+    truth = [(str(a.get("framework") or ""), a.get("name"))
+             for a in gold["agents"]]
+    expected = [key for key, agent in zip(truth, gold["agents"])
+                if agent.get("resolvable", True)]
+    listed = sorted(obs["agents"], key=str)
+    expected.sort(key=str)
+
+    def pair(same):
+        pairs = []
+        for want in list(expected):
+            got = next((o for o in listed if same(want, o)), None)
+            if got is not None:
+                expected.remove(want)
+                listed.remove(got)
+                pairs.append((want[1], got[1]))
+        return pairs
+
+    exact = pair(lambda want, got: want == got)
+    renamed = pair(lambda want, got: want[0] == got[0])
+    misplaced = pair(lambda want, got: want[1] == got[1])
+
+    found = _prf_counts(len(exact) + len(renamed), len(listed), len(expected),
+                        contradicted=len(misplaced))
+    resolvable = len(exact) + len(renamed) + len(misplaced) + len(expected)
+    found.update(_coverage_block(len(exact) + len(renamed), len(misplaced),
+                                 len(truth), resolvable))
+
+    correct = sum(want is not None for want, _ in exact)
+    wrong = (sum(want is not None and got is not None for want, got in renamed)
+             + sum(want is not None for want, _ in misplaced))
+    missing = (sum(want is not None and got is None for want, got in renamed)
+               + sum(name is not None for _, name in expected))
+    invented = sum(want is None for want, _ in renamed)
+    named = _prf_counts(correct, invented, missing, contradicted=wrong)
+    named.update(_coverage_block(
+        correct, wrong, sum(name is not None for _, name in truth),
+        correct + wrong + missing))
+    return found, named
+
+
 def compare_entities(gold, obs):
     """Per-entity discovery with three-state outcomes + coverage.
 
@@ -545,28 +610,7 @@ def compare_entities(gold, obs):
     """
     out = {}
 
-    if gold.get("agents") is None:
-        out["agents"] = _empty_state("no agent truth in fixture")
-    else:
-        gold_keys = {(str(a.get("framework") or ""), str(a.get("name") or ""))
-                     for a in gold["agents"] if a.get("name")}
-        obs_keys = set(obs["agents"])
-        correct = gold_keys & obs_keys
-        missing = gold_keys - obs_keys
-        spurious = obs_keys - gold_keys
-        contra = set()
-        for miss in list(missing):
-            for spur in list(spurious):
-                if spur[1] == miss[1]:
-                    missing.discard(miss)
-                    spurious.discard(spur)
-                    contra.add(miss)
-                    break
-        res = _prf_counts(len(correct), len(spurious), len(missing),
-                          contradicted=len(contra))
-        res.update(_coverage_block(len(correct), len(contra),
-                                   len(gold_keys), len(gold_keys)))
-        out["agents"] = res
+    out["agents"], _ = compare_agents(gold, obs)
 
     if gold.get("tools") is None:
         out["tools"] = _empty_state("no tool truth in fixture")
@@ -805,32 +849,8 @@ def compare_attribution(gold, obs):
                                    sum(1 for _, r in gold_keys.values() if r)))
         out["capability"] = res
 
-    # L3 agent attribution: exact (framework, name) identification.
-    # Keyed by pair: same-name agents under different frameworks are
-    # distinct expectations (name-keyed maps would collapse them by
-    # nondeterministic set order).
-    if gold.get("agents") is None:
-        out["agent"] = _empty_state("no agent truth in fixture")
-    else:
-        gold_keys = {(str(a.get("framework") or ""), str(a.get("name") or ""))
-                     for a in gold["agents"] if a.get("name")}
-        obs_keys = set(obs["agents"])
-        correct = gold_keys & obs_keys
-        missing = gold_keys - obs_keys
-        spurious = obs_keys - gold_keys
-        contra = set()
-        for miss in list(missing):
-            for spur in list(spurious):
-                if spur[1] == miss[1]:
-                    missing.discard(miss)
-                    spurious.discard(spur)
-                    contra.add(miss)
-                    break
-        res = _prf_counts(len(correct), len(spurious), len(missing),
-                          contradicted=len(contra))
-        res.update(_coverage_block(len(correct), len(contra),
-                                   len(gold_keys), len(gold_keys)))
-        out["agent"] = res
+    # L3 agent names: of the agents the input names, how many get that name.
+    _, out["agent"] = compare_agents(gold, obs)
 
     # L4 identity attribution: full (kind, name, namespace) triples.
     if gold.get("identities") is None:
@@ -1422,7 +1442,7 @@ def check_consistency(expected):
 
     # Agents: (framework, name) sets.
     in_legacy, in_canon = present("agents"), canon_present("agents")
-    if in_legacy and not in_canon and derived_present("agents"):
+    if in_legacy and not in_canon and legacy.get("agents"):
         problems.append("legacy agents with no canonical truth: canonical "
                         "must carry the truth")
     elif in_legacy and in_canon:

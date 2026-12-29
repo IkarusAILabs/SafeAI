@@ -1,12 +1,6 @@
 {
   "case": "workflows/openai_agents_agent",
   "notes": "OpenAI Agents researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No shell or write authority is declared.",
-  "agents": [
-    {
-      "framework": "openai_agents",
-      "name": "Agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:read-notes",
@@ -39,9 +33,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "openai_agents:Agent",
+        "id": "openai_agents:researcher",
         "framework": "openai_agents",
-        "name": "Agent"
+        "name": "researcher"
       }
     ],
     "tools": [

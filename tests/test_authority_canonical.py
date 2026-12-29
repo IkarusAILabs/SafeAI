@@ -9,6 +9,8 @@ asserts the harness measures honestly — hits pass, mutations fail.
 import json
 import os
 
+import pytest
+
 from safeai.benchmark import canonical as canon_mod
 from safeai.benchmark import compare, metrics, report, runner
 
@@ -184,7 +186,7 @@ def test_zero_rates_are_insufficient_not_zero():
 # --- 8-area mutation sensitivity ---
 
 MUTATION_BASE = {
-    "agents": [{"framework": "langchain", "name": "initialize_agent"}],
+    "agents": [{"framework": "langchain", "name": "helper"}],
     "tools": [{"id": "storage", "name": "storage", "kind": "mcp_server",
                "attributable": True}],
     "capabilities": [
@@ -221,7 +223,8 @@ def _v2_legacy(**over):
 
 SCAN_BASE = {
     "agent_models": [{"framework": "langchain",
-                      "data": {"agents": [{"name": "initialize_agent"}]}}],
+                      "data": {"agents": [{"name": "helper",
+                                           "declared_name": "helper"}]}}],
     "tool_surface": [{"tool_key": "mcp_server:storage", "capabilities": [
         {"name": "cloud", "access_mode": "read"}]}],
     "iac_correlations": {
@@ -404,12 +407,92 @@ def test_wrong_agent_framework_is_contradicted():
 
     scan = copy.deepcopy(SCAN_BASE)
     scan["agent_models"] = [{"framework": "crewai",
-                             "data": {"agents": [{"name": "initialize_agent"}]}}]
+                             "data": {"agents": [{"name": "helper",
+                                                  "declared_name": "helper"}]}}]
     result = compare.compare_case(_v2_legacy(**copy.deepcopy(MUTATION_BASE)),
                                   _report(**scan))
     assert not result["passed"]
     level = result["parts"]["canonical"]["attribution"]["agent"]
     assert level["contradicted"] == 1
+
+
+def _agents(truth, listed):
+    """(found, named) for ``(framework, name[, resolvable])`` truth."""
+    gold = {"agents": [{"id": str(i), "framework": a[0], "name": a[1],
+                        "resolvable": a[2] if len(a) > 2 else True}
+                       for i, a in enumerate(truth)]}
+    models = [{"framework": fw, "data": {"agents": [
+        {"name": "Agent", "declared_name": name}]}} for fw, name in listed]
+    return canon_mod.compare_agents(
+        gold, canon_mod.project_report({"agent_models": models}))
+
+
+def _counts(res):
+    return (res["true_positives"], res["false_positives"],
+            res["false_negatives"], res["contradicted"], res["applicable"])
+
+
+@pytest.mark.parametrize(("truth", "listed", "found", "named"), [
+    # Each definition counts, also under the same name or without one.
+    ([("f", "a"), ("f", "b")], [("f", "b"), ("f", "a")], (2, 0, 0, 0, 2), (2, 0, 0, 0, 2)),
+    ([("f", "a"), ("f", "a")], [("f", "a")], (1, 0, 1, 0, 2), (1, 0, 1, 0, 2)),
+    ([("f", None), ("f", None)], [("f", None)], (1, 0, 1, 0, 2), (0, 0, 0, 0, 0)),
+    # Found, but the name is missing, wrong or invented.
+    ([("f", "a")], [("f", None)], (1, 0, 0, 0, 1), (0, 0, 1, 0, 1)),
+    ([("f", "a")], [("f", "b")], (1, 0, 0, 0, 1), (0, 0, 0, 1, 1)),
+    ([("f", None)], [("f", "b")], (1, 0, 0, 0, 1), (0, 1, 0, 0, 0)),
+    # Listed twice, listed for nothing, listed under another framework.
+    ([("f", "a")], [("f", "a"), ("f", None)], (1, 1, 0, 0, 1), (1, 0, 0, 0, 1)),
+    ([], [("f", "a")], (0, 1, 0, 0, 0), (0, 0, 0, 0, 0)),
+    ([("f", "a")], [("g", "a")], (0, 0, 0, 1, 1), (0, 0, 0, 1, 1)),
+    # Known not to be listed: lowers coverage; fails once it is listed.
+    ([("f", "a", False)], [], (0, 0, 0, 0, 1), (0, 0, 0, 0, 1)),
+    ([("f", "a", False)], [("f", "a")], (0, 1, 0, 0, 1), (0, 0, 0, 0, 1)),
+])
+def test_agents_are_found_and_named_separately(truth, listed, found, named):
+    got_found, got_named = _agents(truth, listed)
+    assert _counts(got_found) == found
+    assert _counts(got_named) == named
+
+
+def test_agents_a_parser_returns_as_text_count():
+    report = {"agent_models": [{"framework": "f", "data": {"agents": ["a"]}}]}
+    assert canon_mod.project_report(report)["agents"] == [("f", "a")]
+
+
+def test_labels_of_the_older_section_are_not_taken_as_names():
+    expected = {"agents": [{"framework": "f", "name": "Agent"}]}
+    gold, _ = canon_mod.gold_from_expected(expected)
+    assert gold["agents"] is None
+    current = _report(agent_models=[
+        {"framework": "f", "data": {"agents": [{"name": "Agent", "declared_name": "a"}]}}])
+    assert compare.compare_case(expected, current)["passed"]
+    assert not compare.compare_case(expected, _report())["passed"]
+
+
+def test_agent_truth_needs_a_name_entry_and_unique_ids():
+    problems = canon_mod.validate_gold({"agents": [
+        {"id": "x", "framework": "f", "name": None}, {"id": "x", "framework": "f"}]})
+    assert len(problems) == 2
+
+
+def test_agent_truth_never_uses_the_creating_function():
+    """Read from the input: a truth name has to be written there as text."""
+    import glob
+
+    for path in glob.glob(os.path.join(
+            REPO_ROOT, "tests", "benchmarks", "authority", "*", "*",
+            "expected", "expected.json")):
+        with open(path, encoding="utf-8") as fh:
+            agents = json.load(fh)["canonical"].get("agents") or []
+        case = os.path.dirname(os.path.dirname(path))
+        text = ""
+        for source in glob.glob(os.path.join(case, "input", "**", "*.*"), recursive=True):
+            with open(source, encoding="utf-8") as fh:
+                text += fh.read()
+        for agent in agents:
+            if agent["name"] is not None:
+                assert f'"{agent["name"]}"' in text, (path, agent)
 
 
 def test_wrong_identity_kind_is_contradicted():
