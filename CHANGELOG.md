@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tool safety checks now run on tools written as classes**
+  ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
+  `TOOL_MISSING_VALIDATION` check the `_run`/`_arun` method of a
+  `BaseTool` subclass, the `forward` method of a smolagents `Tool`, and
+  the function wrapped by `Tool(name=..., func=...)`, the same as an
+  `@tool` function. **Projects using tool classes can get new findings**
+  where the class version was previously unchecked.
 - **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
   ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
   `map_tool_implementations()` now treats Python call-argument registrations

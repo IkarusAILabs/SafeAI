@@ -67,72 +67,97 @@ class ToolDefAnalyzer:
             except Exception:
                 continue
 
-            # Find the tool function definition in the AST
             tool_name = comp.get("name")
-            func_node = None
-            if tool_name:
-                for node in ast.walk(tree):
-                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == tool_name:
-                        func_node = node
-                        break
-
-            if func_node is None:
+            func_nodes = self._tool_bodies(tree, comp)
+            if not func_nodes:
                 continue
 
-            # --- Missing input validation ---
-            has_validation = self._has_input_validation(func_node)
-            if not has_validation:
-                findings.append(_base_finding(
-                    "TOOL_MISSING_VALIDATION",
-                    rule_map.get("TOOL_MISSING_VALIDATION", {}),
-                    f"Tool function '{tool_name}' lacks input validation",
-                    path, func_node.lineno,
-                    evidence=f"Function {tool_name} has no type checks, isinstance, or validation calls",
-                    score_contribution=7,
-                ))
+            for func_node in func_nodes:
 
-            # --- Dangerous parameter names ---
-            dangerous = self._find_dangerous_params(func_node)
-            if dangerous:
-                findings.append(_base_finding(
-                    "TOOL_DANGEROUS_PARAMS",
-                    rule_map.get("TOOL_DANGEROUS_PARAMS", {}),
-                    f"Tool function '{tool_name}' accepts dangerous parameters: {', '.join(dangerous)}",
-                    path, func_node.lineno,
-                    evidence=f"params={dangerous}",
-                    reason="Parameter names like cmd/command/shell suggest command execution risk.",
-                    score_contribution=12,
-                ))
+                # --- Missing input validation ---
+                has_validation = self._has_input_validation(func_node)
+                if not has_validation:
+                    findings.append(_base_finding(
+                        "TOOL_MISSING_VALIDATION",
+                        rule_map.get("TOOL_MISSING_VALIDATION", {}),
+                        f"Tool function '{tool_name}' lacks input validation",
+                        path, func_node.lineno,
+                        evidence=f"Function {tool_name} has no type checks, isinstance, or validation calls",
+                        score_contribution=7,
+                    ))
 
-            # --- Shell access ---
-            func_source = ast.get_source_segment(content, func_node) or ""
-            if _SHELL_RE.search(func_source):
-                findings.append(_base_finding(
-                    "TOOL_SHELL_ACCESS",
-                    rule_map.get("TOOL_SHELL_ACCESS", {}),
-                    f"Tool function '{tool_name}' invokes shell execution",
-                    path, func_node.lineno,
-                    evidence=func_source[:200],
-                    score_contribution=15,
-                ))
+                # --- Dangerous parameter names ---
+                dangerous = self._find_dangerous_params(func_node)
+                if dangerous:
+                    findings.append(_base_finding(
+                        "TOOL_DANGEROUS_PARAMS",
+                        rule_map.get("TOOL_DANGEROUS_PARAMS", {}),
+                        f"Tool function '{tool_name}' accepts dangerous parameters: {', '.join(dangerous)}",
+                        path, func_node.lineno,
+                        evidence=f"params={dangerous}",
+                        reason="Parameter names like cmd/command/shell suggest command execution risk.",
+                        score_contribution=12,
+                    ))
 
-            # --- Excessive permissions in decorator kwargs ---
-            excessive = self._find_excessive_permissions(func_node, comp.get("decorator"), content)
-            if excessive:
-                findings.append(_base_finding(
-                    "TOOL_EXCESSIVE_PERMISSIONS",
-                    rule_map.get("TOOL_EXCESSIVE_PERMISSIONS", {}),
-                    f"Tool '{tool_name}' grants excessive permissions",
-                    path, line,
-                    evidence=excessive,
-                    score_contribution=12,
-                ))
+                # --- Shell access ---
+                func_source = ast.get_source_segment(content, func_node) or ""
+                if _SHELL_RE.search(func_source):
+                    findings.append(_base_finding(
+                        "TOOL_SHELL_ACCESS",
+                        rule_map.get("TOOL_SHELL_ACCESS", {}),
+                        f"Tool function '{tool_name}' invokes shell execution",
+                        path, func_node.lineno,
+                        evidence=func_source[:200],
+                        score_contribution=15,
+                    ))
+
+                # --- Excessive permissions in decorator kwargs ---
+                excessive = self._find_excessive_permissions(func_node, comp.get("decorator"), content)
+                if excessive:
+                    findings.append(_base_finding(
+                        "TOOL_EXCESSIVE_PERMISSIONS",
+                        rule_map.get("TOOL_EXCESSIVE_PERMISSIONS", {}),
+                        f"Tool '{tool_name}' grants excessive permissions",
+                        path, line,
+                        evidence=excessive,
+                        score_contribution=12,
+                    ))
 
         return findings
 
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _tool_bodies(tree, comp):
+        """The function bodies that run this tool.
+
+        A decorated function or a ``Tool(func=...)`` wrapper runs the named
+        function. A tool class runs its ``_run``/``_arun`` method (LangChain,
+        CrewAI) or ``forward`` (smolagents); each one present is checked, so
+        a shell call in either the sync or the async entry point is found.
+        Other methods of the class are helpers, not the tool.
+        """
+        class_name = comp.get("class_name")
+        if class_name:
+            for node in tree.body:
+                if isinstance(node, ast.ClassDef) and node.name == class_name:
+                    methods = {
+                        item.name: item
+                        for item in node.body
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    }
+                    return [methods[name] for name in ("_run", "_arun", "forward")
+                            if name in methods]
+            return []
+        function_name = comp.get("function_name") or comp.get("name")
+        if not function_name:
+            return []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function_name:
+                return [node]
+        return []
 
     @staticmethod
     def _has_input_validation(func_node):
@@ -142,6 +167,8 @@ class ToolDefAnalyzer:
                 cname = _name_of(node.func) or ""
                 base = cname.rsplit(".", 1)[-1] if "." in cname else cname
                 if base in {"isinstance", "issubclass", "validate", "check", "assert_"}:
+                    return True
+                if base.lstrip("_").startswith(("validate_", "check_")):
                     return True
             if isinstance(node, ast.Assert):
                 return True

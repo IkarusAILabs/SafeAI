@@ -20,6 +20,7 @@ import re
 import yaml
 
 from safeai.analysis.semantic import _literal_value, _name_of, build_semantic_document
+from safeai.analysis.tool_bodies import tool_class_units
 from safeai.kya.util import sha256_text
 
 # ---------------------------------------------------------------------------
@@ -154,8 +155,15 @@ def _extract_prompt_files(path, content):
     return comps
 
 
+def _ref_name(value):
+    """The referenced name in a semantic ``("ref", name)`` value, or ``None``."""
+    if isinstance(value, tuple) and len(value) == 2 and value[0] == "ref":
+        return value[1]
+    return None
+
+
 def _extract_tool_definitions(path, content, semantic_doc=None):
-    """Detect ``@tool``-decorated functions and ``Tool()`` constructor calls in Python."""
+    """Detect tool functions, tool classes and ``Tool()`` calls in Python."""
     if not path.endswith(".py"):
         return []
 
@@ -189,23 +197,49 @@ def _extract_tool_definitions(path, content, semantic_doc=None):
                     "source": "ast",
                 })
 
+    # --- Tool classes (BaseTool subclasses, smolagents Tool) ---
+    for class_name, tool_name in tool_class_units(content).items():
+        comps.append({
+            "type": "tool",
+            "subtype": "tool_class",
+            "file": path,
+            "name": tool_name,
+            "class_name": class_name,
+            "line": (semantic_doc.classes.get(class_name) or {}).get("line", 1),
+            "source": "ast",
+        })
+
     # --- Tool() / function_tool() calls ---
     for call in semantic_doc.calls:
         cname = call.get("name", "")
         base = cname.rsplit(".", 1)[-1] if "." in cname else cname
         if base in _TOOL_CALL_NAMES:
-            name_kwarg = call.get("kwargs", {}).get("name")
+            kwargs = call.get("kwargs", {})
+            name_kwarg = kwargs.get("name")
+            function_name = None
+            for key in ("func", "fn", "function", "coroutine"):
+                function_name = _ref_name(kwargs.get(key))
+                if function_name:
+                    break
             if name_kwarg is None and call.get("args"):
-                name_kwarg = call["args"][0]
-            comps.append({
+                first = call["args"][0]
+                if isinstance(first, str):
+                    name_kwarg = first
+                elif function_name is None:
+                    # Tool(run_cmd): the function is the first argument.
+                    function_name = _ref_name(first)
+            comp = {
                 "type": "tool",
                 "subtype": "constructor_call",
                 "file": path,
-                "name": name_kwarg or base,
+                "name": name_kwarg or function_name or base,
                 "line": call["line"],
                 "call_name": cname,
                 "source": "ast",
-            })
+            }
+            if function_name:
+                comp["function_name"] = function_name
+            comps.append(comp)
 
     return comps
 
