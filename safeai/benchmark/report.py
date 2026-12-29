@@ -143,6 +143,15 @@ def render_markdown(aggregate):
     )
     lines.append("")
     lines.append(
+        "Agent names in the truth are the function that creates the agent, "
+        "such as `Agent` or `initialize_agent`, as the scanner reports it. "
+        "They are not the names or roles given in the code, and agents of "
+        "one framework created by the same function count once per case. The "
+        "agents row therefore cannot show whether SafeAI names or counts "
+        "agents correctly."
+    )
+    lines.append("")
+    lines.append(
         "| Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |")
     lines.append(
         "| --- | --- | --- | --- | --- | --- | --- | --- |")
