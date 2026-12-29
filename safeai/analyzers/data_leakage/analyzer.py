@@ -14,6 +14,10 @@ import re
 from safeai.analyzers import register_analyzer
 from safeai.kya.util import mask_value
 
+# Real keys mix upper case, lower case and digits. Ordinary hyphenated
+# names and placeholders do not, so they are not reported as keys.
+_MIXED = r"(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[0-9])"
+
 PATTERNS = {
     "API_KEY": re.compile(r"(api[_-]?key)\s*=\s*[\"']?[A-Za-z0-9_-]{16,}" , re.IGNORECASE),
     "TOKEN": re.compile(r"(token)\s*=\s*[\"']?[A-Za-z0-9._-]{16,}", re.IGNORECASE),
@@ -47,15 +51,21 @@ PATTERNS = {
     # Formats per provider docs: Anthropic/OpenAI sk- keys, GitHub
     # ghp_/github_pat_ tokens, GitLab glpat-, Google AIza, Hugging
     # Face hf_, Slack xox*/xapp-, Stripe sk_live_/rk_live_.
-    "ANTHROPIC_API_KEY": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
-    "OPENAI_API_KEY": re.compile(r"sk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{20,}"),
+    "ANTHROPIC_API_KEY": re.compile(
+        r"(?<![A-Za-z0-9])sk-ant-" + _MIXED + r"[A-Za-z0-9_-]{20,}"
+    ),
+    "OPENAI_API_KEY": re.compile(
+        r"(?<![A-Za-z0-9])sk-(?!ant-)(?:proj-)?" + _MIXED + r"[A-Za-z0-9_-]{20,}"
+    ),
     "GITHUB_TOKEN": re.compile(
         r"(?:gh[opusr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})"
     ),
     "GITLAB_TOKEN": re.compile(r"glpat-[A-Za-z0-9_-]{20,}"),
     "GOOGLE_API_KEY": re.compile(r"AIza[A-Za-z0-9_-]{35}"),
     "HUGGINGFACE_TOKEN": re.compile(r"hf_[A-Za-z0-9]{34,}"),
-    "SLACK_TOKEN": re.compile(r"(?:xox[baprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,})"),
+    "SLACK_TOKEN": re.compile(
+        r"(?<![A-Za-z0-9])(?:xox[baprs]-|xapp-)" + _MIXED + r"[A-Za-z0-9-]{10,}"
+    ),
     "STRIPE_SECRET_KEY": re.compile(r"[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
 }
 

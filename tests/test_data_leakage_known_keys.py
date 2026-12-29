@@ -41,3 +41,17 @@ def test_known_key_with_telling_name_reported_once():
     assert [f["message"] for f in findings] == [
         "Potential secret exposure: OPENAI_API_KEY"
     ]
+
+
+@pytest.mark.parametrize("text", [
+    "css = 'task-management-system-for-agents'",
+    "name = 'disk-snapshot-controller-manager'",
+    "x = 'sk-your-api-key-goes-here-please'",
+    "k = 'sk-ant-your-anthropic-key-here'",
+    "t = 'xoxb-your-slack-token-here'",
+])
+def test_ordinary_text_and_placeholders_not_reported_as_keys(text):
+    findings = DataLeakageAnalyzer().run({"agent.py": text}, [])
+    assert not any(
+        name in f["message"] for f in findings for name in KEYS
+    )
