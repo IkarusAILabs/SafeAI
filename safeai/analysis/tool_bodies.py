@@ -10,7 +10,8 @@ detected (the forms are framework-neutral, so a parser only opts in):
 
 - a decorator whose last name is one of :data:`TOOL_DECORATORS`
   (``@tool``, ``@tool("name")``, ``@function_tool``, ``@kernel_function``,
-  ``@ai_function``, AutoGen's ``register_for_llm``);
+  ``@ai_function``, AutoGen's ``register_for_llm``), on a module-level
+  function or on a class method (Semantic Kernel plugins);
 - a tool constructor (:data:`TOOL_CONSTRUCTORS`) given the function as
   ``func=``, ``fn=``, ``function=``, ``coroutine=`` or its first positional
   argument; ``ToolNode([f, g])``;
@@ -53,6 +54,7 @@ _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 _SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
+_CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
 _PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
 
@@ -216,17 +218,32 @@ def tool_units(content):
         if unit in functions:
             units.setdefault(unit, name or unit)
 
-    for node in tree.body:
-        if not isinstance(node, _FUNCTION_NODES):
-            continue
+    def decorated_name(node):
         for dec in node.decorator_list:
             if _last(_call_name(dec)) not in TOOL_DECORATORS:
                 continue
-            name = None
             if isinstance(dec, ast.Call):
-                name = _literal_str(_kwarg(dec, "name")) or (
-                    _literal_str(dec.args[0]) if dec.args else None)
-            add(node.name, name)
+                return _literal_str(_kwarg(dec, "name")) or (
+                    _literal_str(dec.args[0]) if dec.args else None) or node.name
+            return node.name
+        return None
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            name = decorated_name(node)
+            if name is not None:
+                add(node.name, name)
+        elif isinstance(node, ast.ClassDef) and node.name not in units:
+            # Semantic Kernel plugins register decorated methods, not the
+            # class. Each method is its own unit, keyed as the semantic
+            # document names its calls ("Class.method"), so an undecorated
+            # method of the same class stays unattributed.
+            for method in node.body:
+                if not isinstance(method, _FUNCTION_NODES):
+                    continue
+                name = decorated_name(method)
+                if name is not None:
+                    units.setdefault(f"{node.name}.{method.name}", name)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -273,7 +290,7 @@ def _in_function(call, lambdas):
 
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, file and HTTP calls in function bodies.
+    """Capabilities of the shell, code, file and HTTP calls in function bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -287,7 +304,11 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
+        if name in _CODE_EXEC:
+            caps.append(make_capability("code_exec", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
+        elif any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
@@ -307,15 +328,17 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
 
 def tool_records(units, doc):
     """Tool entries for a parser's ``tools`` list, one per registered unit."""
-    return [{"name": name, "line": (doc.functions.get(unit) or doc.classes.get(unit) or {}).get("line"),
+    return [{"name": name,
+             "line": (doc.functions.get(unit) or doc.classes.get(unit)
+                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line"),
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
 #: Capabilities this module reports for function bodies; a parser's own
 #: unattributed copy of one is dropped when every call behind it is in a
 #: function body (it is now reported, with its line, from here).
-BODY_CAPABILITIES = frozenset({"shell_execution", "filesystem_access", "package_manager",
-                               "external_apis"})
+BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_access",
+                               "package_manager", "external_apis"})
 
 
 def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):
