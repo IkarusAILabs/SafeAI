@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-29
+
 ### Added
 
 - **Strands authority benchmark fixture**
@@ -14,11 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflows case with a researcher agent and one read-only file tool.
 - **LangChain authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
-  workflows case with a model and one read-only file tool. Corpus
+  workflows case with a model and one read-only file tool.
 - **Haystack authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool, so
-  filesystem read attribution is covered for Haystack as well. Corpus
+  filesystem read attribution is covered for Haystack as well.
 - **LlamaIndex authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
   Adds a `workflows/llamaindex_agent` case: a researcher agent whose only
   tool reads a file read-only, with hand-written canonical truth. Corpus
