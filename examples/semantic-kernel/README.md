@@ -16,10 +16,11 @@ python -m safeai scan examples/semantic-kernel --no-registry --all-findings
 ## Expected findings
 
 The scan recognises the `semantic_kernel` framework and one agent, with a
-risk score of 85: 0 critical, 3 high, 25 medium, 3 low, 2 info.
+risk score of 85: 0 critical, 5 high, 41 medium, 5 low, 2 info.
 
-The findings are the read-only filesystem capability from the plugin tools,
-plus safeguard observations for each tool, such as the missing
+The two plugin methods are recognised as tools. The findings are the
+read-only filesystem capability from those tools, plus safeguard
+observations for each tool, such as the missing
 `max_iterations` declaration behind the high findings. There are no shell,
 network, or credential findings. Note that `read_notes` joins the file name
 onto the notes folder without checking it, which a production version
