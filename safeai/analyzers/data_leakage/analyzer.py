@@ -12,6 +12,11 @@ full secret values.
 import re
 
 from safeai.analyzers import register_analyzer
+from safeai.kya.util import mask_value
+
+# Real keys mix upper case, lower case and digits. Ordinary hyphenated
+# names and placeholders do not, so they are not reported as keys.
+_MIXED = r"(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[0-9])"
 
 PATTERNS = {
     "API_KEY": re.compile(r"(api[_-]?key)\s*=\s*[\"']?[A-Za-z0-9_-]{16,}" , re.IGNORECASE),
@@ -42,7 +47,42 @@ PATTERNS = {
         r"""(?:secret|key|token|password)\s*[:=]\s*["']?[0-9a-fA-F]{32,}["']?""",
         re.IGNORECASE,
     ),
+    # Well-known key formats, found whatever the variable is called.
+    # Formats per provider docs: Anthropic/OpenAI sk- keys, GitHub
+    # ghp_/github_pat_ tokens, GitLab glpat-, Google AIza, Hugging
+    # Face hf_, Slack xox*/xapp-, Stripe sk_live_/rk_live_.
+    "ANTHROPIC_API_KEY": re.compile(
+        r"(?<![A-Za-z0-9])sk-ant-" + _MIXED + r"[A-Za-z0-9_-]{20,}"
+    ),
+    "OPENAI_API_KEY": re.compile(
+        r"(?<![A-Za-z0-9])sk-(?!ant-)(?:proj-)?" + _MIXED + r"[A-Za-z0-9_-]{20,}"
+    ),
+    "GITHUB_TOKEN": re.compile(
+        r"(?:gh[opusr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})"
+    ),
+    "GITLAB_TOKEN": re.compile(r"glpat-[A-Za-z0-9_-]{20,}"),
+    "GOOGLE_API_KEY": re.compile(r"AIza[A-Za-z0-9_-]{35}"),
+    "HUGGINGFACE_TOKEN": re.compile(r"hf_[A-Za-z0-9]{34,}"),
+    "SLACK_TOKEN": re.compile(
+        # Numeric ids, then a random part that has a digit in it. User tokens
+        # (xoxp-) end in lower-case hex, so upper case can't be required.
+        r"(?<![A-Za-z0-9])(?:xox[baprs]-(?:[0-9]+-)+|xapp-[0-9]+-[A-Z0-9]+-[0-9]+-)"
+        r"(?=[A-Za-z]*[0-9])[A-Za-z0-9]{10,}"
+    ),
+    "STRIPE_SECRET_KEY": re.compile(
+        r"(?<![A-Za-z0-9])[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"
+    ),
 }
+
+_KNOWN_KEY_NAMES = (
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN",
+    "GITLAB_TOKEN", "GOOGLE_API_KEY", "HUGGINGFACE_TOKEN",
+    "SLACK_TOKEN", "STRIPE_SECRET_KEY",
+)
+
+_KNOWN_KEY_RE = re.compile(
+    "|".join(PATTERNS[name].pattern for name in _KNOWN_KEY_NAMES)
+)
 
 # Matches ``key = value`` style assignments for credential-like names so the
 # value portion can be masked in report evidence.
@@ -63,20 +103,29 @@ _SEVERITY_WEIGHTS = {
     "TOKEN": "high",
     "PASSWORD": "critical",
     "ENV_SECRET": "medium",
+    "ANTHROPIC_API_KEY": "critical",
+    "OPENAI_API_KEY": "critical",
+    "GITHUB_TOKEN": "critical",
+    "GITLAB_TOKEN": "critical",
+    "GOOGLE_API_KEY": "high",
+    "HUGGINGFACE_TOKEN": "high",
+    "SLACK_TOKEN": "high",
+    "STRIPE_SECRET_KEY": "critical",
 }
 
 
 def mask_secret_evidence(line):
     """Mask credential values in a source line for safe inclusion in reports.
 
-    Keeps the first four characters of the value for identification and
-    replaces the remainder with ``***MASKED***``.
+    Keeps the first four characters of a long value for identification and
+    replaces the remainder with ``***MASKED***``. Every other secret format
+    is masked by ``redact_secrets`` before a report is written.
     """
     def _repl(match):
-        value = match.group(2)
-        return f"{match.group(1)}{value[:4]}***MASKED***"
+        return f"{match.group(1)}{mask_value(match.group(2))}"
 
-    return _SECRET_VALUE_RE.sub(_repl, line.strip())
+    masked = _SECRET_VALUE_RE.sub(_repl, line.strip())
+    return _KNOWN_KEY_RE.sub(lambda m: mask_value(m.group(0)), masked)
 
 
 @register_analyzer
@@ -89,26 +138,38 @@ class DataLeakageAnalyzer:
 
         for path, content in file_cache.items():
             for i, line in enumerate(content.splitlines(), 1):
-                for key, pattern in PATTERNS.items():
-                    if pattern.search(line):
-                        rule = rule_map.get("DATA_LEAKAGE", {})
-                        severity = _SEVERITY_WEIGHTS.get(
-                            key, rule.get("severity", "high")
-                        )
-                        findings.append({
-                            "rule_id": "DATA_LEAKAGE",
-                            "evidence_type": "static-pattern",  # #94 - regex patterns over source text
-                            "severity": severity,
-                            "message": f"Potential secret exposure: {key}",
-                            "file": path,
-                            "line": i,
-                            "owasp_llm": rule.get("owasp_llm", "LLM02"),
-                            "evidence": mask_secret_evidence(line),
-                            "reason": "Static pattern indicates potential credential leakage.",
-                            "risk_category": "Identity",
-                            "affected_framework": "generic",
-                            "affected_capability": "Identity",
-                            "score_contribution": 16,
-                            "remediation": "Remove hardcoded secrets and use secure secret storage.",
-                        })
+                matched = [
+                    key for key, pattern in PATTERNS.items()
+                    if pattern.search(line)
+                ]
+                # A known format already identifies the secret on this
+                # line; the generic name-based patterns would report the
+                # same value again with the same fingerprint.
+                if any(key in _KNOWN_KEY_NAMES for key in matched):
+                    matched = [
+                        key for key in matched
+                        if key not in ("API_KEY", "TOKEN", "BASE64_SECRET",
+                                       "HEX_SECRET")
+                    ]
+                for key in matched:
+                    rule = rule_map.get("DATA_LEAKAGE", {})
+                    severity = _SEVERITY_WEIGHTS.get(
+                        key, rule.get("severity", "high")
+                    )
+                    findings.append({
+                        "rule_id": "DATA_LEAKAGE",
+                        "evidence_type": "static-pattern",  # #94 - regex patterns over source text
+                        "severity": severity,
+                        "message": f"Potential secret exposure: {key}",
+                        "file": path,
+                        "line": i,
+                        "owasp_llm": rule.get("owasp_llm", "LLM02"),
+                        "evidence": mask_secret_evidence(line),
+                        "reason": "Static pattern indicates potential credential leakage.",
+                        "risk_category": "Identity",
+                        "affected_framework": "generic",
+                        "affected_capability": "Identity",
+                        "score_contribution": 16,
+                        "remediation": "Remove hardcoded secrets and use secure secret storage.",
+                    })
         return findings

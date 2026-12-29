@@ -1,3 +1,5 @@
+import pytest
+
 from safeai.analyzers.capability.analyzer import CapabilityAnalyzer
 
 
@@ -10,6 +12,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_s3", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -93,6 +96,25 @@ def test_s3_client_class_and_methods():
     assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("s3.get_object(Bucket='b', Key='k')\n"))
 
 
+def test_s3_client_over_several_lines_is_reported_where_the_call_starts():
+    code = 'import boto3\nclient = boto3.client(\n    "s3",\n    region_name="eu-west-1",\n)\n'
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_s3"]
+    assert [f["line"] for f in findings] == [2]
+
+
+def test_s3_service_name_after_a_nested_call():
+    for code in (
+        'c = boto3.client(config=Config(a=1), service_name="s3")\n',
+        'c = boto3.client(\n    config=Config(a=1),\n    service_name="s3",\n)\n',
+    ):
+        assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer(code)), code
+
+
+def test_s3_attribute_with_a_prefix():
+    for call in ("self._s3.put_object(Bucket='b')", "self.s3.upload_file('a', 'b', 'c')"):
+        assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer(call + "\n")), call
+
+
 def test_boto3_non_s3_services_are_not_reported_as_s3():
     for code in (
         'import boto3\nclient = boto3.client("bedrock-runtime")\n',
@@ -120,6 +142,46 @@ def test_slack_socket():
 def test_jira_import():
     findings = _run_analyzer("from jira import JIRA\njira = JIRA(server='https://example.atlassian.net')\n")
     assert any(f["rule_id"] == "CAP_jira" for f in findings)
+
+
+@pytest.mark.parametrize("line", [
+    "import smtplib",
+    "import os, smtplib as mail",
+    "    import smtplib",
+    "from smtplib import SMTP_SSL",
+    "smtplib.SMTP('mail.example.com').send_message(message)",
+    "import aiosmtplib",
+    "import sendgrid",
+    "from sendgrid.helpers.mail import Mail",
+    "client = SendGridAPIClient(key)",
+    "import resend",
+    "from resend import Emails",
+    "resend.Emails.send(params)",
+    'import sgMail from "@sendgrid/mail";',
+    "const { Resend } = require('resend');",
+    "service.users().messages().send(userId='me', body=body).execute()",
+    "SCOPES = ['https://www.googleapis.com/auth/gmail.send']",
+])
+def test_sending_email(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_email"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("medium", "Email")]
+
+
+@pytest.mark.parametrize("line", [
+    "resend_count = 3",
+    "resend = True",
+    "resend(code)",
+    "from app.codes import resend",
+    "import resender",
+    "import email",
+    "from email.message import EmailMessage",
+    "import imaplib",
+    "SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']",
+    "service.users().messages().list(userId='me').execute()",
+    "bot.messages.send(text)",
+])
+def test_an_email_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_email" for f in _run_analyzer(line + "\n"))
 
 
 def test_teams_import():

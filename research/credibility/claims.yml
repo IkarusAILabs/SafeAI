@@ -84,19 +84,19 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 23 AI agent frameworks
+  quote: Detects and parses 24 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 23
+  claimed: 24
   status: counted
   note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 23 parsers
+  quote: Framework Detection — 24 parsers
   kind: count
   count: frameworks
-  claimed: 23
+  claimed: 24
   status: counted
   note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
@@ -184,10 +184,10 @@ claims:
 
 - id: readme-release-badge
   source: README.md
-  quote: latest-v2.20.0
+  quote: latest-v2.22.0
   kind: count
   count: release
-  claimed: 2.20.0
+  claimed: 2.22.0
   status: counted
   note: Badge link also points to IkarusAILabs/SafeAI (updated in #389).
 
@@ -521,14 +521,20 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.20.0'
+  quote: 'Current release: v2.22.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.20.0
+  claimed: 2.22.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.21.0'
+    until: '2026-12-29'
+    why: release v2.22.0
+  - quote: 'Current release: v2.20.0'
+    until: '2026-12-28'
+    why: release v2.21.0
   - quote: 'Current release: v2.19.0'
     until: '2026-12-28'
     why: release v2.20.0

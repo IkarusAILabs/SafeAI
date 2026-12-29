@@ -29,7 +29,11 @@ Risk bands reuse the documented HTML gauge bands
 """
 
 from safeai.analysis.evidence_metrics import summary_lines
-from safeai.kya.assurance import unread_source_sentence, unrecognised_tools_sentence
+from safeai.kya.assurance import (
+    script_tools_sentence,
+    unread_source_sentence,
+    unrecognised_tools_sentence,
+)
 
 SCHEMA_VERSION = 1
 
@@ -419,6 +423,9 @@ def build_coverage(report):
     unrecognised = unrecognised_tools_sentence(report.get("analysis_completeness"))
     if unrecognised:
         lines.append(f"Tools: {unrecognised}")
+    scripts = script_tools_sentence(report.get("analysis_completeness"))
+    if scripts:
+        lines.append(f"Tools: {scripts}")
     boundary = report.get("assurance_boundary") or {}
     inferred = boundary.get("inferred_value_count") or 0
     lines.append(f"Inferred values in this scan: {inferred}")

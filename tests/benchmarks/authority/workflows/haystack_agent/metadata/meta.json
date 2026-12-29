@@ -1,0 +1,1 @@
+{"case":"workflows/haystack_agent","category":"workflows","description":"Haystack agent with a read-only file tool; filesystem read attributed to the tool, no write or shell authority.","version":"v2.6"}

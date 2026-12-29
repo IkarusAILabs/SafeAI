@@ -68,6 +68,10 @@ RULE_MAPPINGS = {
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC06"),
     ],
+    "CAP_email": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC06"),
+    ],
     "CAP_jira": [
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC06"),
@@ -91,6 +95,10 @@ RULE_MAPPINGS = {
     "CAP_gcp": [
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC07"),
+    ],
+    "CAP_other": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC02"),
     ],
     # Data leakage
     "DATA_private_key": [
