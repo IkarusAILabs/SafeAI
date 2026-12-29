@@ -4,10 +4,6 @@ The agent answers questions from local notes. It can read a notes file
 and list the notes folder, but it has no shell, network, or write
 access. SafeAI only reads this code, so no API key is needed to scan
 it, and Google ADK itself does not need to be installed.
-
-Run it for real with the ADK CLI, which looks for ``root_agent``:
-
-    adk run examples/google-adk
 """
 
 import os

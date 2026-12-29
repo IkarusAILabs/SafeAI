@@ -4,8 +4,7 @@
 from local notes. The `research_agent` has two read-only tools,
 `read_notes` and `list_notes`, passed as plain functions, which ADK
 wraps as tools automatically. There is no shell tool, no write access,
-and no API key in the code. The agent is exposed as `root_agent`, the
-name the ADK CLI looks for.
+and no API key in the code. The agent is exposed as `root_agent`.
 
 SafeAI only reads the code, so you do not need Google ADK installed or
 an API key to scan it:
