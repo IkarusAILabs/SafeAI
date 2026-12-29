@@ -335,3 +335,29 @@ def test_new_shell_tool_is_a_critical_escalation(tmp_path):
     assert (entry["status"], entry["change_class"]) == ("new", "HIGH_RISK_CHANGE")
     assert any(e["id"] == "ESC_SHELL_ADDED" and e["severity"] == "critical"
                for e in entry["escalations"])
+
+
+@pytest.mark.parametrize("call", ["eval(text)", "exec(text)", "builtins.eval(text)"])
+def test_eval_and_exec_belong_to_the_tool(tmp_path, call):
+    report = _scan(tmp_path, f"""
+        import builtins
+        from langchain.tools import tool
+
+        @tool
+        def calc(text):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:calc": {"code_exec": "execute"}}
+    assert not report["analysis_completeness"].get("unrecognised_tools")
+
+
+def test_model_eval_is_not_code_execution(tmp_path):
+    report = _scan(tmp_path, """
+        from langchain.tools import tool
+
+        @tool
+        def predict(model, text):
+            model.eval()
+            return model(text)
+    """)
+    assert _attributed(report) == {}
