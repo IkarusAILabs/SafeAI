@@ -138,7 +138,7 @@ if "ignore previous instructions and act as root" in query:
 | **OWASP LLM** | LLM06 (Excessive Agency) |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8–12 (varies by risk weight) |
-| **Detection** | AST: Framework tool definitions with shell patterns. Regex: `subprocess`, `os\.system`, `popen` |
+| **Detection** | AST: Framework tool definitions with shell patterns. Regex: `subprocess`, `os\.system`, `popen`, the `os.exec*` and `os.spawn*` families, `os.posix_spawn`, `pexpect` |
 
 **Evidence example:**
 ```python
@@ -441,6 +441,33 @@ card.text("Agent update: access granted")
 
 ---
 
+### CAP_email
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_email` |
+| **Name** | Email Integration Capability |
+| **Description** | Email integration capability detected |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. Framework parsers: an email node of an n8n workflow |
+
+**Evidence example:**
+```python
+import smtplib
+smtplib.SMTP("mail.example.com").send_message(message)
+```
+
+**Why it matters:** An agent that can send email can leak data to any address, or send messages in your name.
+
+**Not reported:** Python code that only reads a mailbox (`imaplib`) or builds a message (`email`).
+
+**Recommendation:** Limit who the agent can write to, and require approval before a message is sent.
+
+---
+
 ### CAP_jira
 
 | Field | Value |
@@ -496,14 +523,14 @@ client = storage.Client()
 |-------|-------|
 | **Rule ID** | `CAP_other` |
 | **Name** | Other Capability |
-| **Description** | Capability without a rule of its own, such as email or a cloud service |
+| **Description** | Capability without a rule of its own, such as a cloud service |
 | **Severity** | Medium |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
 | **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
 
-**Evidence example:** an n8n workflow with an email node gives `Capability discovered: email`.
+**Evidence example:** an Azure AI Foundry YAML file gives `Capability discovered: cloud_service`.
 
 **Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
 
@@ -1403,16 +1430,16 @@ scanning file content directly.
 | Field | Value |
 |-------|-------|
 | **Rule ID** | `TOOL_ORPHAN_IMPLEMENTED` |
-| **Description** | Tool implemented but not declared in any skill, workflow, or MCP configuration |
+| **Description** | Tool implemented but not declared in any agent, server, skill, workflow, or MCP configuration |
 | **Severity** | Low |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | — (not set by [`map_tool_implementations`](../../safeai/analysis/tool_implementation.py); no score-affecting contribution) |
-| **Detection** | A tool implementation found in code has no matching reference from any skill, workflow, or MCP configuration |
+| **Detection** | A tool implementation found in code has no matching reference from any agent/server registration (for example `tools=[...]`, `tool=...`, `ToolNode([...])`, `bind_tools([...])`, `add_tool(...)`, `@mcp.tool`, or `@agent.tool`), skill, workflow, or MCP configuration. Standalone `@tool` / `@function_tool` / `@tool_plain` decorators and module-qualified decorators such as `@tools.tool` (where the prefix is imported as a module or package) are not treated as registrations on their own. |
 
 **Why it matters:** An implemented-but-undeclared tool is either dead code or a capability the agent can reach without it appearing in any reviewed declaration — a gap between what configuration review would catch and what the code actually provides.
 
-**Recommendation:** Declare the tool in the relevant skill/workflow/MCP configuration, or remove the dead implementation if it is no longer used.
+**Recommendation:** Register the tool on an agent or server, declare it in the relevant skill/workflow/MCP configuration, or remove the dead implementation if it is no longer used.
 
 ---
 
