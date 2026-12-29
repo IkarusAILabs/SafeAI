@@ -1,0 +1,59 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: an OpenClaw configuration naming a model and one declared tool, read_file, with no tool implementation in the case. The configuration grants filesystem read access at config level; it cannot be attributed to a tool body, so it is recorded as unresolved. No shell, network or write authority is declared."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "unresolved",
+        "capability": "filesystem",
+        "tool": null
+      }
+    ],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "filesystem"
+      }
+    ]
+  },
+  "case": "workflows/openclaw_agent",
+  "evidence_refs": [
+    "config.json"
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "OpenClaw researcher agent configuration with one declared tool, read_file, and no tool implementation: filesystem read authority recorded as unresolved, no shell or write authority declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "filesystem"
+        }
+      ],
+      "tool_key": "unknown:unattributed"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "filesystem"
+    }
+  ]
+}

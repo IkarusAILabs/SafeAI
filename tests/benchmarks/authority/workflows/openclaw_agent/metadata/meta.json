@@ -1,0 +1,1 @@
+{"case": "workflows/openclaw_agent", "category": "workflows", "description": "OpenClaw agent configuration with one declared read-file tool; filesystem read recorded as unresolved.", "version": "v2.6"}
