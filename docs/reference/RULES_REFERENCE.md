@@ -162,7 +162,7 @@ tool(name="shell", func=subprocess.run)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8–10 (varies by risk weight) |
-| **Detection** | AST: Tool definitions with filesystem patterns. Regex: `open(`, `os\.remove`, `os\.write`, `pathlib` |
+| **Detection** | AST: Tool definitions with filesystem patterns. Regex: `open(`, `os\.remove`, `os\.write`, `pathlib` as whole names (not `urlopen(` or `Popen(`). In Python, comments, annotations and `pathlib` without any file access do not count |
 
 **Evidence example:**
 ```python

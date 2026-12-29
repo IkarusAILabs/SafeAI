@@ -12,6 +12,7 @@ import ast
 import re
 
 from safeai.analysis.capabilities import PROCESS_CALLS
+from safeai.analysis.file_mentions import uses_no_file
 from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
 
@@ -22,7 +23,9 @@ CAP_PATTERNS = {
         r"subprocess|os\.system|popen|" + PROCESS_CALLS
         + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b",
         re.IGNORECASE),
-    "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
+    # Whole names only: not ``urlopen(`` or ``Popen(``. The four longer names open files.
+    "filesystem": re.compile(
+        r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
@@ -287,9 +290,12 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
-                shell = CAP_PATTERNS["shell"]
-                mentions = (starts_no_process(content, shell)
-                            if path.endswith(".py") and shell.search(content) else frozenset())
+                mentions = {}
+                if path.endswith(".py"):
+                    for cap, find_mentions in (("shell", starts_no_process),
+                                               ("filesystem", uses_no_file)):
+                        if CAP_PATTERNS[cap].search(content):
+                            mentions[cap] = find_mentions(content, CAP_PATTERNS[cap])
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
@@ -328,7 +334,7 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
-                        if not pattern.search(line) or (cap == "shell" and i in mentions):
+                        if not pattern.search(line) or i in mentions.get(cap, ()):
                             continue
                         key = (path, cap, i)
                         if key in seen:
