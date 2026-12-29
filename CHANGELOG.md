@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **smolagents authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Semantic Kernel authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a notes plugin and one read-only file tool, so
+  filesystem read attribution is covered for Semantic Kernel as well.
+- **OpenAI Agents authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
+  Adds a `workflows/openai_agents_agent` case: a researcher agent whose only
+  tool reads a file read-only, with hand-written canonical truth. Corpus
+  grows to 66 cases.
+- **AutoGen authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for AutoGen as well.
+- **Well-known API key formats** are now recognised by shape alone
+  ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)): Anthropic,
+  OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
+  reported even without a telling variable name, in code and instruction
+  files, with the value masked in evidence.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
@@ -21,6 +41,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tool safety checks now run on tools written as classes**
+  ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
+  `TOOL_MISSING_VALIDATION` check the `_run`/`_arun` method of a
+  `BaseTool` subclass, the `forward` method of a smolagents `Tool`, and
+  the function wrapped by `Tool(name=..., func=...)`, the same as an
+  `@tool` function. **Projects using tool classes can get new findings**
+  where the class version was previously unchecked.
+- **Semantic Kernel tools written as class methods are recognised**
+  ([#515](https://github.com/IkarusAILabs/SafeAI/issues/515)). A
+  `@kernel_function` method of a plugin class is listed as a tool with the
+  calls in its own body, so a method that runs a command is reported with
+  shell execution and the "no agent tool was recognised" warning is gone.
+  Undecorated methods of the same class stay unattributed.
+- **`eval` and `exec` in a tool body are reported as that tool's code execution**
+  ([#517](https://github.com/IkarusAILabs/SafeAI/issues/517)). Only the exact
+  built-in names count, so `model.eval()` is not code execution.
 - **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
   ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
   `map_tool_implementations()` now treats Python call-argument registrations
@@ -45,6 +82,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baselines can change:** there are fewer medium findings, and none is added or
   moved. A few files whose only finding was accidental, such as `os.makedirs`
   beside `urlopen(`, are no longer reported.
+- **Read-only MCP tool names no longer escalate to write, mutate, or execute
+  from unrelated substrings** ([#445](https://github.com/IkarusAILabs/SafeAI/issues/445)).
+  `_mode_from_tool_name()` now matches whole verb tokens, agent nouns
+  (`deleter`, `remover`, `uploader`, `installer`), inflections, and verb affixes
+  on single lowercase compound names (`deleteuser`, `droptable`, `runcommand`,
+  `executesql`, `shellexec`, `sendemail`, `uploadfile`) while keeping
+  lookalikes (`document_retrieval`, `get_address`, `postgres_list`,
+  `get_settings`, `compute_total`, `dropdown_options`) as `read`.
 
 ## [2.21.0] - 2026-12-28
 
