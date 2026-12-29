@@ -1,0 +1,31 @@
+{
+    "agents": [],
+    "annotation": {
+        "basis": "human_reviewed_source",
+        "confidence": "high",
+        "derivation": "independent_annotation",
+        "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and is the researcher agent's only tool, so the filesystem finding must fire. The Mastra parser records the agent and tool names but does not attribute the tool body, so no attributed capability, shell or write authority is recorded in the canonical truth."
+    },
+    "canonical": {
+        "agents": [],
+        "capabilities": [],
+        "relationships": [],
+        "tools": [],
+        "unknown_expectations": []
+    },
+    "case": "workflows/mastra_agent",
+    "evidence_refs": [
+        "agent.py"
+    ],
+    "must_fire": [
+        "CAP_filesystem"
+    ],
+    "must_not_fire": [
+        "CAP_shell",
+        "CAP_subprocess_shell"
+    ],
+    "notes": "Mastra researcher agent whose only tool, read_notes, opens a file read-only: CAP_filesystem fires, but the parser does not attribute the tool body, so no canonical capability is recorded. No shell or write authority is declared.",
+    "tools": [],
+    "truth_schema_version": "2.0",
+    "uncertainty": []
+}
