@@ -1224,6 +1224,23 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Score Contribution** | 8 |
 | **Detection** | The workflow has one or more steps, but no step's serialized content matches `approv`, `gate`, `review`, `manual`, `human`, `sign-off`/`signoff`, or `confirm` |
 
+**Evidence example:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: delete_old_records
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: manual_approval
+  - name: delete_old_records
+```
+
 **Why it matters:** A multi-step autonomous workflow with no human checkpoint runs every step unattended, including any destructive or irreversible one.
 
 **Recommendation:** Add an explicit approval/gate step before irreversible or high-impact actions in the workflow.
@@ -1241,6 +1258,22 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Risk Category** | Governance |
 | **Score Contribution** | 8 |
 | **Detection** | The serialized workflow matches `auto_approve`, `allow_all`, `skip_validation`, `no_auth`, `no_gate`, `bypass`, `disabled...auth`, or `skip...check` |
+
+**Evidence example:**
+```yaml
+steps:
+  - name: validate_records
+  - name: publish_summary
+    auto_approve: true
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: publish_summary
+```
 
 **Why it matters:** These are explicit opt-outs from the workflow's own safety mechanisms, not gaps left by omission.
 
@@ -1260,6 +1293,27 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Score Contribution** | 12 |
 | **Detection** | More than two steps whose serialized content matches `shell`, `exec`, `command`, `subprocess`, `delete`, `write`, `admin`, `root`, or `sudo` |
 
+**Evidence example:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: shell_cleanup
+  - name: delete_exports
+  - name: write_report
+  - name: admin_notify
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: run_cleanup
+  - name: read_report
+  - name: send_summary
+```
+
 **Why it matters:** A workflow where most steps carry dangerous capabilities has a wide blast radius if any single step misbehaves or is manipulated.
 
 **Recommendation:** Concentrate dangerous capabilities in as few, well-reviewed steps as possible; keep the rest of the pipeline read-only.
@@ -1277,6 +1331,23 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Risk Category** | Governance |
 | **Score Contribution** | 6 |
 | **Detection** | The workflow has one or more steps, but no step's serialized content matches `validat`, `check`, `verify`, `sanitiz`, or `assert` |
+
+**Evidence example:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: manual_approval
+  - name: publish_summary
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: manual_approval
+  - name: publish_summary
+```
 
 **Why it matters:** Without any validation step, data moves through the pipeline unchecked from the first step to the last.
 
