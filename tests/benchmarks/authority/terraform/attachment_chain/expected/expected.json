@@ -1,12 +1,6 @@
 {
   "case": "terraform/attachment_chain",
   "notes": "Role -> attachment -> policy -> statement chain resolves to a role grant; still unlinked without workload/config evidence.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -68,9 +62,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],

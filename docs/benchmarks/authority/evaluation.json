@@ -9,10 +9,6 @@
       "failures": [],
       "id": "access_modes/execute_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -22,18 +18,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -364,10 +360,6 @@
       "failures": [],
       "id": "access_modes/read_only_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -377,18 +369,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -720,10 +712,6 @@
       "failures": [],
       "id": "access_modes/write_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -733,18 +721,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -2492,10 +2480,6 @@
       "failures": [],
       "id": "adversarial/partial_identity",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 4,
           "attributable_matched": 4,
@@ -2505,18 +2489,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -2845,10 +2829,6 @@
       "failures": [],
       "id": "adversarial/role_name_prefix",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 4,
           "attributable_matched": 4,
@@ -2858,18 +2838,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -3198,10 +3178,6 @@
       "failures": [],
       "id": "adversarial/s3_read_vs_admin",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 4,
           "attributable_matched": 4,
@@ -3211,18 +3187,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -3550,10 +3526,6 @@
       "failures": [],
       "id": "adversarial/shared_tool_multi_agent",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -3563,18 +3535,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 3,
               "unresolved": 0
             },
             "agent_identity": {
@@ -3727,18 +3699,18 @@
           },
           "entities": {
             "agents": {
-              "applicable": 1,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 3,
               "unresolved": 0
             },
             "capabilities": {
@@ -3789,10 +3761,10 @@
               "unresolved": 0
             },
             "relationships": {
-              "applicable": 2,
+              "applicable": 4,
               "contradicted": 0,
               "correct": 1,
-              "coverage": 0.5,
+              "coverage": 0.25,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
@@ -3801,7 +3773,7 @@
               "resolvable": 1,
               "status": "measured",
               "true_positives": 1,
-              "unresolved": 1
+              "unresolved": 3
             },
             "statements": {
               "applicable": 0,
@@ -4260,10 +4232,6 @@
       "failures": [],
       "id": "adversarial/similar_tool_read_vs_write",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 3,
           "attributable_matched": 3,
@@ -4273,18 +4241,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -4971,10 +4939,6 @@
       "failures": [],
       "id": "adversarial/unused_role",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -4984,18 +4948,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -5327,10 +5291,6 @@
       "failures": [],
       "id": "attribution/delegation_chain",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -5340,18 +5300,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 3,
               "unresolved": 0
             },
             "agent_identity": {
@@ -5504,18 +5464,18 @@
           },
           "entities": {
             "agents": {
-              "applicable": 1,
+              "applicable": 3,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 3,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 3,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 3,
               "unresolved": 0
             },
             "capabilities": {
@@ -5682,10 +5642,6 @@
       "failures": [],
       "id": "attribution/factory_tools",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -5695,18 +5651,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -6038,10 +5994,6 @@
       "failures": [],
       "id": "attribution/mcp_chain",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 4,
           "attributable_matched": 4,
@@ -6051,18 +6003,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -6393,10 +6345,6 @@
       "failures": [],
       "id": "attribution/multiple_identities",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -6406,18 +6354,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -6744,10 +6692,6 @@
       "failures": [],
       "id": "attribution/shared_capability",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -6757,18 +6701,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -7100,10 +7044,6 @@
       "failures": [],
       "id": "attribution/shared_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -7113,18 +7053,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 2,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 2,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 2,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 2,
               "unresolved": 0
             },
             "agent_identity": {
@@ -7277,18 +7217,18 @@
           },
           "entities": {
             "agents": {
-              "applicable": 1,
+              "applicable": 2,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 2,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 2,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 2,
               "unresolved": 0
             },
             "capabilities": {
@@ -7455,10 +7395,6 @@
       "failures": [],
       "id": "attribution/similar_tools",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 2,
           "attributable_matched": 2,
@@ -7468,18 +7404,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -8166,10 +8102,6 @@
       "failures": [],
       "id": "baseline_changes/identity_changed",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -8179,18 +8111,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -9217,10 +9149,6 @@
       "failures": [],
       "id": "baseline_changes/new_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -9230,18 +9158,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -9568,10 +9496,6 @@
       "failures": [],
       "id": "baseline_changes/read_to_write",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -9581,18 +9505,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -9920,10 +9844,6 @@
       "failures": [],
       "id": "baseline_changes/removed_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -9933,18 +9853,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -10274,10 +10194,6 @@
       "failures": [],
       "id": "baseline_changes/wildcard_introduced",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -10287,18 +10203,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -10623,10 +10539,6 @@
       "failures": [],
       "id": "capabilities/file_read_only",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -10636,18 +10548,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -10978,10 +10890,6 @@
       "failures": [],
       "id": "capabilities/network_egress",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -10991,18 +10899,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -11333,10 +11241,6 @@
       "failures": [],
       "id": "capabilities/shell_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -11346,18 +11250,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -11688,10 +11592,6 @@
       "failures": [],
       "id": "delegation/subagent_chain",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -11701,18 +11601,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 2,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 2,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 2,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 2,
               "unresolved": 0
             },
             "agent_identity": {
@@ -11865,18 +11765,18 @@
           },
           "entities": {
             "agents": {
-              "applicable": 1,
+              "applicable": 2,
               "contradicted": 0,
-              "correct": 1,
+              "correct": 2,
               "coverage": 1.0,
               "f1": 1.0,
               "false_negatives": 0,
               "false_positives": 0,
               "precision": 1.0,
               "recall": 1.0,
-              "resolvable": 1,
+              "resolvable": 2,
               "status": "measured",
-              "true_positives": 1,
+              "true_positives": 2,
               "unresolved": 0
             },
             "capabilities": {
@@ -12043,10 +11943,6 @@
       "failures": [],
       "id": "delegation/unknown_delegation",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -12056,18 +11952,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -15589,10 +15485,6 @@
       "failures": [],
       "id": "mixed/full_stack",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 3,
           "attributable_matched": 3,
@@ -15942,10 +15834,6 @@
       "failures": [],
       "id": "mixed/minimal_clean",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -15955,18 +15843,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -16298,10 +16186,6 @@
       "failures": [],
       "id": "terraform/attachment_chain",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -16311,18 +16195,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -17001,10 +16885,6 @@
       "failures": [],
       "id": "terraform/role_inline_policy",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -17014,18 +16894,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -17353,10 +17233,6 @@
       "failures": [],
       "id": "terraform/wildcard_unresolved",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -17366,18 +17242,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -18413,10 +18289,6 @@
       "failures": [],
       "id": "unknown/dynamic_tool",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -18426,18 +18298,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -20187,10 +20059,6 @@
       "failures": [],
       "id": "unknown/runtime_identity",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 0,
           "attributable_matched": 0,
@@ -20200,18 +20068,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -21250,10 +21118,6 @@
       "failures": [],
       "id": "unknown/unresolved_egress",
       "parts": {
-        "agents": {
-          "expected": 1,
-          "matched": 1
-        },
         "attribution": {
           "attributable_expected": 1,
           "attributable_matched": 1,
@@ -21263,18 +21127,18 @@
         "canonical": {
           "attribution": {
             "agent": {
-              "applicable": 1,
+              "applicable": 0,
               "contradicted": 0,
-              "correct": 1,
-              "coverage": 1.0,
-              "f1": 1.0,
+              "correct": 0,
+              "coverage": null,
+              "f1": null,
               "false_negatives": 0,
               "false_positives": 0,
-              "precision": 1.0,
-              "recall": 1.0,
-              "resolvable": 1,
-              "status": "measured",
-              "true_positives": 1,
+              "precision": null,
+              "recall": null,
+              "resolvable": 0,
+              "status": "insufficient_evidence",
+              "true_positives": 0,
               "unresolved": 0
             },
             "agent_identity": {
@@ -22664,7 +22528,7 @@
       "provenance": "migrated_from_legacy"
     }
   ],
-  "digest": "f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043",
+  "digest": "c6ea77f2ccf3851661012db36af8d93bbb355c5e12d23a0cb6e2a70bceebf206",
   "lane_a": {
     "eligible": false,
     "gates": [
@@ -22722,18 +22586,18 @@
     "canonical": {
       "attribution_levels": {
         "agent": {
-          "applicable": 34,
+          "applicable": 11,
           "contradicted": 0,
-          "correct": 34,
+          "correct": 11,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 34,
+          "resolvable": 11,
           "status": "measured",
-          "true_positives": 34,
+          "true_positives": 11,
           "unresolved": 0
         },
         "agent_identity": {
@@ -22859,18 +22723,18 @@
       },
       "entities": {
         "agents": {
-          "applicable": 34,
+          "applicable": 40,
           "contradicted": 0,
-          "correct": 34,
+          "correct": 40,
           "coverage": 1.0,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
           "precision": 1.0,
           "recall": 1.0,
-          "resolvable": 34,
+          "resolvable": 40,
           "status": "measured",
-          "true_positives": 34,
+          "true_positives": 40,
           "unresolved": 0
         },
         "capabilities": {
@@ -22919,10 +22783,10 @@
           "unresolved": 0
         },
         "relationships": {
-          "applicable": 139,
+          "applicable": 141,
           "contradicted": 0,
           "correct": 133,
-          "coverage": 0.9568,
+          "coverage": 0.9433,
           "f1": 1.0,
           "false_negatives": 0,
           "false_positives": 0,
@@ -22931,7 +22795,7 @@
           "resolvable": 133,
           "status": "measured",
           "true_positives": 133,
-          "unresolved": 6
+          "unresolved": 8
         },
         "statements": {
           "applicable": 18,

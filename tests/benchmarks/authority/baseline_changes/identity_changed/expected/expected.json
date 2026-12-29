@@ -1,12 +1,6 @@
 {
   "case": "baseline_changes/identity_changed",
   "notes": "agent-role replaced by deployer-role with admin scope. Identities differ across scans, but no mechanism compares them: recorded miss.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -86,9 +80,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],
