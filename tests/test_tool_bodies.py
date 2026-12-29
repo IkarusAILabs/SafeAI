@@ -232,6 +232,27 @@ def test_direct_calls_leave_no_unattributed_copy(tmp_path):
         assert "shell_execution" not in surface.get("unknown:unattributed", {}), framework
 
 
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import pexpect", "pexpect.run(q)"),
+    ("import pexpect as px", "px.spawn(q)"),
+    ("from pexpect import spawn", "spawn(q)"),
+    ("import os", "os.execvp(q, [q])"),
+    ("import os", "os.spawnlp(os.P_WAIT, q, q)"),
+    ("import os", "os.posix_spawn(q, [q], {})"),
+    ("from os import execvp", "execvp(q, [q])"),
+])
+def test_other_ways_to_start_a_program_are_shell_calls(tmp_path, imports, call):
+    source = f"{imports}\n" + _helper_project("langchain", "pass", call)
+    assert _surface(_scan(tmp_path, source))["tool:act"] == {"shell_execution": "execute"}
+
+
+@pytest.mark.parametrize("call", [
+    "multiprocessing.set_start_method('spawn')", "exec(q)", "repos.execute(q)"])
+def test_a_lookalike_is_not_a_shell_call(tmp_path, call):
+    source = "import multiprocessing\n" + _helper_project("langchain", "pass", call)
+    assert "shell_execution" not in _surface(_scan(tmp_path, source)).get("tool:act", {})
+
+
 def test_authority_in_a_lambda_tool_is_unattributed(tmp_path):
     surface = _surface(_scan(tmp_path, """
         import subprocess
