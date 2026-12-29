@@ -13,3 +13,8 @@ A generated report is evidence for review, not a substitute for review. Teams sh
 ## Reproducibility
 
 Pin the SafeAI version used by CI, record the input manifest path, and publish the machine-readable report alongside the human-readable summary. When a policy changes, update the baseline in a separate pull request so the reason for the change remains visible.
+
+## Examples
+
+- [GitHub Actions](github-actions-example.md)
+- [GitLab CI](gitlab-ci-example.md)
