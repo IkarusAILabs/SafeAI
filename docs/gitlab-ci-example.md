@@ -54,7 +54,7 @@ SafeAI does not post comments on GitLab merge requests. Reviewers read the job l
 A baseline lets an existing project adopt the gate without fixing every old finding first. Create the manifest from a clean checkout of your default branch, using the same SafeAI version as CI:
 
 ```bash
-safeai scan . --no-registry --manifest safeai-baseline.json --sarif ""
+safeai scan . --no-registry --manifest safeai-manifest.json --sarif ""
 ```
 
 This command exits with code 1 if there are critical findings, but it still writes the manifest. Review the file and commit it. Then replace the scan command in the job with:
@@ -63,7 +63,7 @@ This command exits with code 1 if there are critical findings, but it still writ
     - >
       safeai scan .
       --no-registry
-      --baseline safeai-baseline.json
+      --baseline safeai-manifest.json
       --fail-on high
       --fail-on-new
       --html safeai-reports/safeai.html
@@ -71,6 +71,6 @@ This command exits with code 1 if there are critical findings, but it still writ
       --sarif ""
 ```
 
-The severity gate now fails only on **new or regressed** findings at high severity or above. The job reads the baseline from the branch being scanned, so a merge request can change it. Review any change to `safeai-baseline.json` carefully, and preferably update it in a separate merge request.
+The severity gate now fails only on **new or regressed** findings at high severity or above. The job reads the baseline from the branch being scanned, so a merge request can change it. Review any change to `safeai-manifest.json` carefully, and preferably update it in a separate merge request.
 
 See [CI Integration Guidance](ci-integration.md) for general advice.
