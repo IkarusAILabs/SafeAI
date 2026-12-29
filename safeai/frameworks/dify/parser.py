@@ -11,6 +11,7 @@ import re
 import yaml
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
+from safeai.analysis.config_text import settings_text
 from safeai.frameworks import register_parser
 
 
@@ -95,8 +96,8 @@ class DifyParser:
                 elif isinstance(agent, str):
                     result["agents"].append(agent)
 
-        # Capability inference from config keys
-        config_text = json.dumps(data, default=str).lower()
+        # Capability inference from settings, not from descriptions or prompts
+        config_text = settings_text(data)
         if re.search(r"shell|exec|command|subprocess", config_text):
             caps.append(make_capability("shell", "Shell", "dify", "config shell reference", confidence=0.7, source="config"))
         if re.search(r"http|api|request|fetch", config_text):
