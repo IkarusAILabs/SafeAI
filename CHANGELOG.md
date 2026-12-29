@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Semantic Kernel authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a notes plugin and one read-only file tool, so
+  filesystem read attribution is covered for Semantic Kernel as well.
 - **OpenAI Agents authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
   Adds a `workflows/openai_agents_agent` case: a researcher agent whose only
   tool reads a file read-only, with hand-written canonical truth. Corpus
