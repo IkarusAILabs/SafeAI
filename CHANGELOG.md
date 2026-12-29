@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The registry no longer guesses which agent a tool belongs to.** When
+  several agents or workflows shared a file with a tool, the registry stored
+  the one whose ID comes first in the alphabet as the owner. The tool is now
+  stored without an owner (`agent_id` is null in `safeai registry export`),
+  as it already was when no agent matched. A tool with one candidate keeps
+  its owner. Rows from earlier scans, agent IDs, findings and diffs do not
+  change.
 - **`CAP_s3` no longer flags every `boto3` import as S3 access**
   ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)). Bare
   `import boto3` / `from boto3` statements and calls for other AWS services
