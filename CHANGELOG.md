@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`CAP_email`** (medium) reports code that can send email
+  ([#523](https://github.com/IkarusAILabs/SafeAI/issues/523)): `smtplib`,
+  SendGrid, Resend, and sending through the Gmail API. The email node of an
+  n8n workflow has this rule now instead of `CAP_other`.
+
 ### Fixed
 
 - **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
@@ -19,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
   `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
   `@tools.tool` definitions are still reported.
+- **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
+  `pexpect` are reported as `CAP_shell`**
+  ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
+  execution of the tool whose body starts them. Lookalikes such as
+  `multiprocessing.set_start_method("spawn")` are not.
 
 ## [2.21.0] - 2026-12-28
 
