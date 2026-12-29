@@ -9,12 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **AutoGen authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for AutoGen as well.
 - **Well-known API key formats** are now recognised by shape alone
   ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)): Anthropic,
   OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
   reported even without a telling variable name, in code and instruction
   files, with the value masked in evidence.
-
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
