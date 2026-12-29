@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`CAP_s3` no longer flags every `boto3` import as S3 access**
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)). Bare
+  `import boto3` / `from boto3` statements and calls for other AWS services
+  such as `bedrock-runtime`, `dynamodb`, `ses`, or `secretsmanager` no longer
+  trigger `CAP_s3`. S3 clients and resources are still found, also when the
+  call is written over several lines. A service name that is only known at
+  run time, as in `boto3.client(service)`, is not reported.
 - **Dify and Azure AI Foundry files are no longer reported for a word in
   their text.** A description such as "Never makes an http request" was
   reported as `CAP_http`, and "Azure" in a description as cloud access.
