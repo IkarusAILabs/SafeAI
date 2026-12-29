@@ -112,3 +112,154 @@ def test_output_is_deterministic():
 
     assert first["mappings"] == second["mappings"]
     assert first == second
+
+
+def test_dotted_decorator_registers_tool_for_servers_and_agents():
+    for decorator in ("mcp.tool", "agent.tool"):
+        components = [{
+            "type": "tool",
+            "name": "lookup",
+            "decorator": decorator,
+            "file": "server.py",
+            "line": 7,
+        }]
+        findings, summary = map_tool_implementations(_report([], components))
+
+        assert findings == []
+        assert summary["orphaned_implemented"] == 0
+        assert summary["mappings"][0]["status"] == "matched"
+        declaration = summary["mappings"][0]["declarations"][0]
+        assert declaration["source"] == "code_registration"
+        assert declaration["path"] == "server.py"
+        assert declaration["line"] == 7
+
+
+def test_plain_tool_decorator_without_use_is_still_orphan():
+    components = [{
+        "type": "tool",
+        "name": "orphan",
+        "decorator": "tool",
+        "file": "tools.py",
+        "line": 4,
+    }]
+    findings, summary = map_tool_implementations(_report([], components))
+
+    assert len(findings) == 1
+    assert findings[0]["rule_id"] == "TOOL_ORPHAN_IMPLEMENTED"
+    assert summary["orphaned_implemented"] == 1
+
+
+def test_tools_argument_registers_tool():
+    components = [{
+        "type": "tool",
+        "name": "add",
+        "decorator": "tool",
+        "file": "agent.py",
+        "line": 5,
+    }]
+    report = _report([], components)
+    report["agent_models"] = [{
+        "file": "agent.py",
+        "data": {
+            "agents": [{
+                "name": "create_agent",
+                "line": 9,
+                "kwargs": {"tools": [["ref", "add"]]},
+            }],
+        },
+    }]
+    findings, summary = map_tool_implementations(report)
+
+    assert findings == []
+    assert summary["declared_tools"] == 1
+    declaration = summary["mappings"][0]["declarations"][0]
+    assert declaration["source"] == "code_registration"
+    assert declaration["path"] == "agent.py"
+    assert declaration["line"] == 9
+
+
+def test_tools_argument_accepts_nested_lists_and_dotted_refs():
+    components = [
+        {
+            "type": "tool",
+            "name": "search",
+            "decorator": "tool",
+            "file": "agent.py",
+            "line": 5,
+        },
+        {
+            "type": "tool",
+            "name": "other",
+            "decorator": "tool",
+            "file": "agent.py",
+            "line": 6,
+        },
+    ]
+    report = _report([], components)
+    report["agent_models"] = [{
+        "file": "agent.py",
+        "data": {
+            "agents": [{
+                "name": "Agent",
+                "line": 8,
+                "kwargs": {"tools": [["ref", "helpers.search"], ["ref", "other"]]},
+            }],
+        },
+    }]
+    findings, summary = map_tool_implementations(report)
+
+    assert findings == []
+    assert {m["tool_key"] for m in summary["mappings"]} == {"tool:search", "tool:other"}
+    assert all(m["status"] == "matched" for m in summary["mappings"])
+
+
+def test_scan_recognises_tools_registered_by_agents_and_servers(tmp_path):
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "registered"
+    project.mkdir()
+    (project / "agent.py").write_text(
+        "from langchain.tools import tool\n"
+        "from langchain.agents import create_agent\n"
+        "@tool\n"
+        "def add(a: int, b: int) -> int:\n"
+        "    \"\"\"Add two numbers.\"\"\"\n"
+        "    return a + b\n"
+        "agent = create_agent(\"openai:gpt-5\", tools=[add])\n"
+    )
+    (project / "openai_agent.py").write_text(
+        "from agents import Agent, function_tool\n"
+        "@function_tool\n"
+        "def mul(a: int, b: int) -> int:\n"
+        "    return a * b\n"
+        "agent = Agent(tools=[mul])\n"
+    )
+    (project / "mcp_server.py").write_text(
+        "from fastmcp import FastMCP\n"
+        "mcp = FastMCP(\"demo\")\n"
+        "@mcp.tool\n"
+        "def sub(a: int, b: int) -> int:\n"
+        "    return a - b\n"
+    )
+
+    report = run_scan(str(project))
+    orphans = [f for f in report["findings"] if f.get("rule_id") == "TOOL_ORPHAN_IMPLEMENTED"]
+    assert orphans == []
+
+
+def test_scan_keeps_unused_plain_tool_as_orphan(tmp_path):
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "unused"
+    project.mkdir()
+    (project / "tools.py").write_text(
+        "from langchain.tools import tool\n"
+        "@tool\n"
+        "def orphan(x: int) -> int:\n"
+        "    return x\n"
+    )
+
+    report = run_scan(str(project))
+    orphans = [f for f in report["findings"] if f.get("rule_id") == "TOOL_ORPHAN_IMPLEMENTED"]
+    assert len(orphans) == 1
+    assert orphans[0]["message"].startswith("Tool 'tool:orphan'")

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tools registered in code are no longer reported as undeclared.**
+  `TOOL_ORPHAN_IMPLEMENTED` now treats a tool as declared when it is passed
+  in a `tools=[...]` argument or registered with a dotted decorator such as
+  `@mcp.tool` or `@agent.tool`. A plain `@tool` function that nothing uses
+  is still reported ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
+
 ## [2.21.0] - 2026-12-28
 
 ### Added

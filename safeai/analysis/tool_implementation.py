@@ -7,7 +7,8 @@ static analysis).  Surfaces two orphan states:
 - **Declared but unimplemented** — a tool is referenced in configuration
   but no corresponding implementation was found in the scanned codebase.
 - **Implemented but undeclared** — a tool implementation exists but is
-  not referenced by any declared configuration.
+  not referenced by any declared configuration and is not registered in
+  code (for example in a `tools=[...]` argument or with `@mcp.tool`).
 
 Both states are informational; they help reviewers understand the gap
 between what an agent *says* it uses and what the code actually provides.
@@ -127,6 +128,98 @@ def _tool_refs_from_workflows(components):
     return refs
 
 
+# Decorator base names that mark a tool implementation (kept in sync with
+# ``safeai.analysis.components``).
+_TOOL_DECORATOR_NAMES = {
+    "tool", "tool_plain", "Tool", "function_tool", "mcp_tool",
+    "kernel_function", "skill_function",
+}
+
+
+def _short_ref_name(value):
+    """Return the tool name from a literal reference value, or ``None``."""
+    if isinstance(value, str):
+        name = value.strip()
+        if not name:
+            return None
+        return name.rsplit(".", 1)[-1]
+    if isinstance(value, (list, tuple)) and len(value) == 2 and value[0] == "ref":
+        return _short_ref_name(value[1])
+    return None
+
+
+def _iter_tool_ref_names(value):
+    """Yield tool names from a literal ``tools=[...]`` argument value."""
+    name = _short_ref_name(value)
+    if name:
+        yield name
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _iter_tool_ref_names(item)
+    elif isinstance(value, dict):
+        for key in ("ref", "name", "tool"):
+            if key in value:
+                yield from _iter_tool_ref_names(value[key])
+
+
+def _tool_refs_from_code_registrations(report):
+    """Extract declarations made by code that registers tools.
+
+    A tool is declared by code when it is registered on a server or agent
+    object with a dotted decorator (for example ``@mcp.tool`` or
+    ``@agent.tool``), or when it is passed in a ``tools=[...]`` argument to
+    an agent or client constructor. A bare ``@tool`` decorator alone does
+    not register the tool anywhere, so it stays an orphan.
+    """
+    refs = {}
+    components = report.get("components") or []
+    for comp in components:
+        if comp.get("type") != "tool":
+            continue
+        decorator = comp.get("decorator") or ""
+        name = comp.get("name") or ""
+        if not name or "." not in decorator:
+            continue
+        base = decorator.rsplit(".", 1)[-1]
+        if base not in _TOOL_DECORATOR_NAMES and not base.endswith("_tool"):
+            continue
+        key = f"tool:{name}"
+        if key not in refs:
+            refs[key] = {
+                "tool_key": key,
+                "kind": "tool",
+                "name": name,
+                "source": "code_registration",
+                "path": comp.get("path") or comp.get("file"),
+                "line": comp.get("line"),
+            }
+
+    for model in report.get("agent_models") or []:
+        data = model.get("data") or {}
+        path = model.get("file")
+        for agent in data.get("agents") or []:
+            if not isinstance(agent, dict):
+                continue
+            kwargs = agent.get("kwargs") or {}
+            tools_arg = kwargs.get("tools")
+            if tools_arg is None:
+                continue
+            for name in _iter_tool_ref_names(tools_arg):
+                key = f"tool:{name}"
+                if key in refs:
+                    continue
+                refs[key] = {
+                    "tool_key": key,
+                    "kind": "tool",
+                    "name": name,
+                    "source": "code_registration",
+                    "path": path,
+                    "line": agent.get("line"),
+                }
+    return refs
+
+
 def map_tool_implementations(report):
     """Map declared tools to implementations and surface orphan states.
 
@@ -142,11 +235,13 @@ def map_tool_implementations(report):
     component_refs = _tool_refs_from_components(components)
     skill_refs = _tool_refs_from_skills(components)
     workflow_refs = _tool_refs_from_workflows(components)
+    registration_refs = _tool_refs_from_code_registrations(report)
 
-    # All declared tool references (skills + workflows)
+    # All declared tool references (skills, workflows, and code registrations)
     declared_refs = {}
     declared_refs.update(skill_refs)
     declared_refs.update(workflow_refs)
+    declared_refs.update(registration_refs)
 
     # Implementation refs = tools found in code (surface + component defs)
     implementation_refs = {}
@@ -215,14 +310,15 @@ def map_tool_implementations(report):
                 "owasp_llm": "LLM06",
                 "risk_category": "Capability",
                 "affected_capability": "Tool",
-                "message": f"Tool '{key}' is implemented but not declared in any skill, workflow, or MCP configuration",
+                "message": f"Tool '{key}' is implemented but not declared in any skill, workflow, MCP configuration, or code registration",
                 "confidence": 0.6,
                 "source": "tool_implementation_mapping",
                 "file": impl.get("path") or "",
                 "line": impl.get("line") or 0,
                 "remediation": (
                     "Declare the tool in the relevant skill/workflow configuration, "
-                    "or remove the dead implementation if it is no longer used."
+                    "register it with an agent or MCP server, or remove the dead "
+                    "implementation if it is no longer used."
                 ),
             })
 
