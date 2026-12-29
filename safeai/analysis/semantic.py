@@ -174,7 +174,12 @@ def _build_semantic_document(path, content, module_name):
             kwargs = {}
             for kw in node.keywords:
                 if kw.arg:
-                    kwargs[kw.arg] = _literal_value(kw.value)
+                    value = _literal_value(kw.value)
+                    if kw.arg == "tools" and isinstance(kw.value, ast.Name):
+                        assigned = doc.assignments.get(kw.value.id)
+                        if isinstance(assigned, (list, dict)):
+                            value = assigned
+                    kwargs[kw.arg] = value
             call = {
                 "name": call_name,
                 "line": node.lineno,

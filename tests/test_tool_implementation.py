@@ -263,3 +263,57 @@ def test_scan_keeps_unused_plain_tool_as_orphan(tmp_path):
     orphans = [f for f in report["findings"] if f.get("rule_id") == "TOOL_ORPHAN_IMPLEMENTED"]
     assert len(orphans) == 1
     assert orphans[0]["message"].startswith("Tool 'tool:orphan'")
+
+
+def test_call_tagged_tool_list_does_not_declare_call_marker(tmp_path):
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "calltag"
+    project.mkdir()
+    (project / "agent.py").write_text(
+        "from agents import Agent, WebSearchTool\n"
+        "agent = Agent(tools=[WebSearchTool()])\n"
+    )
+
+    report = run_scan(str(project))
+    orphans = [f for f in report["findings"] if f.get("rule_id", "").startswith("TOOL_ORPHAN_")]
+    assert orphans == []
+
+
+def test_tools_collection_variable_resolves_members(tmp_path):
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "collection"
+    project.mkdir()
+    (project / "agent.py").write_text(
+        "from langchain.tools import tool\n"
+        "from langchain.agents import create_agent\n"
+        "@tool\n"
+        "def add(a: int, b: int) -> int:\n"
+        "    \"\"\"Add two numbers.\"\"\"\n"
+        "    return a + b\n"
+        "registered_tools = [add]\n"
+        "agent = create_agent(\"openai:gpt-5\", tools=registered_tools)\n"
+    )
+
+    report = run_scan(str(project))
+    orphans = [f for f in report["findings"] if f.get("rule_id", "").startswith("TOOL_ORPHAN_")]
+    assert orphans == []
+
+
+def test_module_qualified_decorator_does_not_register_tool(tmp_path):
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "moduledecorator"
+    project.mkdir()
+    (project / "tools.py").write_text(
+        "import agents\n"
+        "@agents.function_tool\n"
+        "def lonely(x: int) -> int:\n"
+        "    return x\n"
+    )
+
+    report = run_scan(str(project))
+    orphans = [f for f in report["findings"] if f.get("rule_id") == "TOOL_ORPHAN_IMPLEMENTED"]
+    assert len(orphans) == 1
+    assert orphans[0]["message"].startswith("Tool 'tool:lonely'")

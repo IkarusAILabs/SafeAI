@@ -136,20 +136,44 @@ _TOOL_DECORATOR_NAMES = {
 }
 
 
+def _tagged_literal(value):
+    """Return ``(tag, payload)`` for a tagged literal, or ``None``.
+
+    ``semantic._literal_value`` encodes a bare name as ``("ref", name)``
+    and a call expression as ``("call", callee)``.  A call tagged value in
+    a ``tools=[...]`` list is a constructor call, not a tool name, and must
+    not be walked as a sequence of names.
+    """
+    if (isinstance(value, (list, tuple)) and len(value) == 2
+            and value[0] in ("ref", "call")):
+        return value[0], value[1]
+    return None
+
+
 def _short_ref_name(value):
     """Return the tool name from a literal reference value, or ``None``."""
+    tag = _tagged_literal(value)
+    if tag is not None:
+        if tag[0] == "ref":
+            return _short_ref_name(tag[1])
+        return None
     if isinstance(value, str):
         name = value.strip()
         if not name:
             return None
         return name.rsplit(".", 1)[-1]
-    if isinstance(value, (list, tuple)) and len(value) == 2 and value[0] == "ref":
-        return _short_ref_name(value[1])
     return None
 
 
 def _iter_tool_ref_names(value):
     """Yield tool names from a literal ``tools=[...]`` argument value."""
+    tag = _tagged_literal(value)
+    if tag is not None:
+        if tag[0] == "ref":
+            name = _short_ref_name(tag[1])
+            if name:
+                yield name
+        return
     name = _short_ref_name(value)
     if name:
         yield name
@@ -179,7 +203,7 @@ def _tool_refs_from_code_registrations(report):
             continue
         decorator = comp.get("decorator") or ""
         name = comp.get("name") or ""
-        if not name or "." not in decorator:
+        if not name or "." not in decorator or comp.get("decorator_module"):
             continue
         base = decorator.rsplit(".", 1)[-1]
         if base not in _TOOL_DECORATOR_NAMES and not base.endswith("_tool"):

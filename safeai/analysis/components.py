@@ -172,6 +172,10 @@ def _extract_tool_definitions(path, content, semantic_doc=None):
         semantic_doc = build_semantic_document(path, content, module_name=module_name)
 
     comps = []
+    # A decorator reached through an imported module (``@agents.function_tool``)
+    # only builds a tool object; it does not register the tool on any agent or
+    # server instance.
+    imported_modules = set(semantic_doc.imports)
 
     # --- @tool decorators on functions/classes ---
     for fname, fdef in semantic_doc.functions.items():
@@ -179,7 +183,7 @@ def _extract_tool_definitions(path, content, semantic_doc=None):
         for dec in decorators:
             base = dec.rsplit(".", 1)[-1]
             if base in _TOOL_DECORATOR_NAMES or base.endswith("_tool"):
-                comps.append({
+                comp = {
                     "type": "tool",
                     "subtype": "decorated_function",
                     "file": path,
@@ -187,7 +191,10 @@ def _extract_tool_definitions(path, content, semantic_doc=None):
                     "line": fdef["line"],
                     "decorator": dec,
                     "source": "ast",
-                })
+                }
+                if "." in dec and dec.split(".", 1)[0] in imported_modules:
+                    comp["decorator_module"] = True
+                comps.append(comp)
 
     # --- Tool() / function_tool() calls ---
     for call in semantic_doc.calls:
