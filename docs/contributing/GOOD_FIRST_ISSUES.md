@@ -3,12 +3,12 @@
 Welcome, and thank you for considering contributing to SafeAI!
 
 This document indexes **beginner-friendly issues** designed for first-time
-contributors (22 currently open, 47 completed on GitHub). Each issue includes the files you'll need to modify, the tests you should write, and
+contributors (12 currently open, 76 completed on GitHub). Each issue includes the files you'll need to modify, the tests you should write, and
 the acceptance criteria.
 
 > **For maintainers:** Issues are opened directly in the [GitHub issue tracker](https://github.com/IkarusAILabs/SafeAI/issues?q=is%3Aissue+label%3A%22good+first+issue%22) with the `good first issue` label. Once created, this document serves as a curated index.
 
-> **47 issues have already been completed** by community and internal
+> **76 issues have already been completed** by community and internal
 contributors. See the [Completed Issues](#-completed-issues) section at the bottom.
 
 ---
@@ -298,6 +298,10 @@ These issues have been implemented by community contributors and are now part of
 | — | Add `.cursorrules` config-file adapter | @i-safonoff (PR #113) |
 | #155 | Add OpenClaw and GitHub Copilot config-file adapters | @YaoSong808 (PR #159) |
 | #224 | Improve HTML presentation of Authority Evidence Benchmark results | @Golden007-prog (PR #239, #240) |
+| #484 | Add Python MCP server adapter | @Alexander683 (PR #497) |
+| #485 | Add Pydantic AI adapter | @Alexander683 (PR #498) |
+| #486 | Add smolagents adapter | @zok213 (PR #500) |
+| #504 | FastMCP clients no longer labelled as MCP servers | @Alexander683 (PR #506) |
 
 ### Capability Detection
 
@@ -372,6 +376,34 @@ These issues have been implemented by community contributors and are now part of
 | #267 | Good-first-issues index refreshed against the tracker | @chiragjangiir (PR #276) |
 | #286 | Telemetry state isolated for every test | @MarioZhang420 (PR #287) |
 | #197, #333 | Authority gates fail closed | @tyza66 (PRs #257, #258, #260, #335) |
+| #50 | Baseline gating test workflow | @vithursika (PR #431) |
+| #225 | Adversarial authority attribution fixtures | @zigma51 (PR #429) |
+| #380 | Insufficient-evidence policy outcome for fail-closed gates | @zigma51 (PR #419) |
+| #394 | Five undocumented rules added to the rules reference, with a parity test | @DAR3D3V1L (PR #405) |
+| #395 | Schema version in the JSON scan report | @DAR3D3V1L (PR #403) |
+| #430 | Capability domains no longer matched inside longer words | @shanatheundead1127-cloud (PR #437) |
+| #441 | `--version` shown in the command-line help | @qianeric-backup (PR #451) |
+| #442 | Lookalike-word tests for capability detection | @vaibhav-pyy (PR #467) |
+| #443 | Error when the `--rules` folder does not exist | @qianeric-backup (PR #452) |
+| #444 | Error when a report's output folder does not exist | @qwerty0024 (PR #470) |
+| #480 | Error when the `--suppressions` or `--exceptions` file does not exist | @Arxiel (PR #488) |
+| #481 | Error when `safeai benchmark` matches no cases | @Alexander683 (PR #489) |
+| #482 | Error when the output folder of the remaining export options does not exist | @Alexander683 (PR #490) |
+| #483 | Real severity of findings in GitHub code scanning | @imanhaikal (PR #499) |
+
+### Documentation & Community
+
+| # | Issue | Contributor |
+|---|-------|-------------|
+| #49 | SARIF results validated in GitHub code scanning | @npgamesbazar-sudo (PR #474) |
+| #381 | Claims ledger extended to more documents | @zigma51 (PR #413) |
+| #396 | FAQ for common questions and troubleshooting | @zigma51 (PR #407) |
+| #399 | Plain-language guide to the five policy decisions | @zigma51 (PR #408) |
+| #446 | Labels guide matched to the real labels | @npgamesbazar-sudo (PR #472) |
+| #447 | Glossary of SafeAI terms | @Arxiel (PR #454) |
+| #448 | Issue forms for bugs, false positives and feature requests | @npgamesbazar-sudo (PR #471) |
+| #476 | Wrong rule IDs, a dead link and a missing adapter step fixed in the docs | @drdixit (PR #494) |
+| #479 | Help text for every `safeai scan` option | @iamsiddharthm (PR #493) |
 
 ---
 

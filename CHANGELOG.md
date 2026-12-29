@@ -7,10 +7,153 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Read-only MCP tool names no longer escalate to write, mutate, or execute
+  from unrelated substrings** ([#445](https://github.com/IkarusAILabs/SafeAI/issues/445)).
+  `_mode_from_tool_name()` now matches whole verb tokens, agent nouns
+  (`deleter`, `remover`, `uploader`, `installer`), inflections, and verb affixes
+  on single lowercase compound names (`deleteuser`, `droptable`, `runcommand`,
+  `executesql`, `shellexec`, `sendemail`, `uploadfile`) while keeping
+  lookalikes (`document_retrieval`, `get_address`, `postgres_list`,
+  `get_settings`, `compute_total`, `dropdown_options`) as `read`.
+
+## [2.21.0] - 2026-12-28
+
+### Added
+
+- **Agent tools in JavaScript and TypeScript are listed, for review only.** A
+  report on a TypeScript agent used to name no tool at all. It now gives the
+  name, file and line of the tools it finds: Vercel AI SDK, OpenAI Agents SDK,
+  LangChain, Mastra and MCP server definitions, tool classes, hand-written
+  tool objects, and tools given to a model as plain data (`type: "function"`,
+  `functionDeclarations`, `input_schema`). The JSON report has them under `script_tools`, the HTML report
+  as a table, and the other outputs as a count with examples. Where the calls of
+  a tool can be followed, at most three deep, to a shell, file, network or
+  code-running call, the tool shows that call and the path to it; otherwise
+  what it can do is reported as not determined. Findings, scores, gates, exit codes and the
+  `incomplete` status of such a project do not change. No new dependency.
+- **`CAP_other`** (medium) reports a capability that has no rule of its own,
+  such as email or a cloud service, under its own name.
+- **smolagents framework adapter**
+  ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
+  `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
+  `MultiStepAgent`, `@tool` functions, `Tool` subclasses, and model
+  references, and attributes tool-body capabilities plus `CodeAgent`
+  code-execution risk.
+- **Pydantic AI framework adapter (`pydantic_ai`)**
+  ([#485](https://github.com/IkarusAILabs/SafeAI/issues/485)). SafeAI now
+  detects Pydantic AI agents via `pydantic_ai` AST imports, recognises tools
+  registered with `@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`,
+  and `FunctionToolset`, and attributes shell, filesystem, and HTTP calls
+  inside those tools.
+- **Python MCP server adapter (`mcp_server`)**
+  ([#484](https://github.com/IkarusAILabs/SafeAI/issues/484)). SafeAI now
+  detects Python MCP servers using `mcp.server` (`mcp.server.fastmcp`,
+  `mcp.server.lowlevel`) or `fastmcp` via AST imports and attributes shell,
+  filesystem, and HTTP calls inside registered tools to those tools.
+- **`safeai scan --help` descriptions for core scan options**
+  ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
+  and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,
+  `--fail-on`, and `--verbose`, along with a regression test ensuring every
+  `scan` argument defines help text.
+- **Severity in SARIF reports**
+  ([#483](https://github.com/IkarusAILabs/SafeAI/issues/483)). Each result has
+  a `level` and each rule a `security-severity`, so GitHub code scanning shows
+  Critical, High, Medium or Low instead of **Warning** for every alert. A rule
+  with findings of several severities gets the highest one. Findings, scores
+  and exit codes do not change.
+
+### Fixed
+
+- **Secrets in call arguments and configuration are masked too.** The JSON
+  report showed the arguments of calls as they are in the code, so
+  `ChatOpenAI(api_key="...")` put the key in the report. Command options
+  (`--password abc`), `Bearer` tokens, variables such as `DB_PASS` in
+  `.mcp.json` and `auth=("user", "...")` could be read in the JSON, SARIF and
+  HTML reports, the manifest and the registry. The whole result is now masked
+  once, before any output is made from it. A value is also masked for the name
+  of its field. Rules, severities, fingerprints and agent IDs do not change.
+- **Tool permission findings now inspect decorator arguments.** Wildcard,
+  `all`, and `admin` permission values are detected, including in multiline
+  decorators, without flagging function names containing those words.
+- **An agent that only calls a model is no longer reported as accessing files**
+  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)). A capability
+  without a rule of its own was reported as `CAP_filesystem`. How an agent is
+  built (model, memory, planner, delegation, retrieval, MCP connections) now
+  gives no capability finding; the report still lists it under the agent and in
+  the tool surface. A framework's browser capability is reported as
+  `CAP_browser`, and other access as `CAP_other`. **Findings, scores and
+  baselines can change:** false `CAP_filesystem` findings disappear, and a
+  suppression or policy on `CAP_filesystem` does not match `CAP_other`.
+- **Detected secrets are masked in every report.** SafeAI
+  detected some hardcoded secrets but showed them, in full or in part, in the
+  JSON, SARIF and HTML reports, the manifest and the local registry: JSON Web
+  Tokens, temporary AWS keys (`ASIA...`), private keys written on one line,
+  connection strings without a user name or with `@` in the password, long
+  base64 or hex values of a `...key`, and passwords that are very short or
+  contain spaces, commas or braces. These are now masked, as are GitHub,
+  GitLab, Google, Hugging Face and Stripe keys on a reported line. Masked
+  values shorter than 12 characters no longer show their first four.
+  Findings, scores and fingerprints do not change, so baselines and
+  suppressions still match. **Reports and registries written by earlier
+  versions are not changed:** if one may contain a real secret, delete it and
+  replace the secret.
+- **An email address or URL in `CLAUDE.md` is no longer read as a tool
+  mention.** `me@example.com` listed a tool called `example`.
+- **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
+- **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
+  ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes
+  inheriting from `smolagents`'s `Tool` are recognised, so unrelated `Tool`
+  base classes from other libraries are not misattributed.
+- **Check `@mcp.tool`, `@agent.tool`, and `@agent.tool_plain` tools for shell access, dangerous parameters, and missing validation**
+  ([#501](https://github.com/IkarusAILabs/SafeAI/issues/501)).
+  `_extract_tool_definitions()` in `safeai/analysis/components.py` now checks
+  the trailing decorator segment and includes `tool_plain`, so projects using
+  attribute tool decorators such as MCP or Pydantic AI tools can receive new
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS`, and `TOOL_MISSING_VALIDATION`
+  findings.
+- **`mcp_server` adapter no longer flags FastMCP client-only imports (`fastmcp.Client`, `fastmcp.client.*`) as MCP servers**
+  ([#504](https://github.com/IkarusAILabs/SafeAI/issues/504)). Files that import
+  both `Client` and `FastMCP` or `import fastmcp` are still detected.
+- **`SKILL_HARDCODED_SECRET` points at the line of the secret.** It pointed
+  at the line that defines the skill, which could be far from the secret.
+  Severity, message and fingerprint do not change, so baselines and
+  suppressions still match. The fingerprint is still computed from the line
+  of the skill.
+- **`safeai scan` validates output directories for `--ocsf`, `--ssf-set`, `--digest-file`, and `--experimental-attestation` before scanning.**
+  Missing or non-directory parent paths now print a one-line error and exit
+  with code 2 before the scan starts instead of failing with a traceback
+  afterward.
+- **`safeai benchmark` exits with code 2 when `--case` matches no cases or `--corpus` is empty.**
+  Previously an unknown `--case` or an empty `--corpus` directory printed
+  `all 0 cases hold` and exited 0. It now prints a one-line error naming the
+  unmatched value and exits with code 2.
+- **A mistyped `--suppressions` or `--exceptions` path is an error.** A file
+  that did not exist was read as empty, so the scan ran without it and said
+  nothing. The scan now stops before it starts, with exit code 2. The default
+  files under `.safeai/` remain optional.
+- **`import logging, subprocess` no longer counts as running a shell** when
+  only `logging` is used. Using any module from the same import line kept the
+  line as a high `CAP_shell` finding. An import stays reported when it is the
+  only sign of a call, as in `import logging, subprocess as sp` with
+  `sp.run()`. Findings are only removed, so a gate that compares with a
+  baseline does not fail. With `--strict-suppressions`, delete a suppression
+  whose finding is gone.
+
+## [2.20.0] - 2026-12-28
+
 ### Added
 
 - **`safeai scan --all-findings`** prints one terminal entry per finding,
   as earlier versions did.
+- **A warning when a project can run commands but no tool was recognised.**
+  An agent whose shell tool is written as its own class was reported with an
+  empty tool list and nothing to say that tools could be missing. The
+  terminal, HTML, scorecard, PR comment and coverage notes now say so and
+  name up to three locations, also in the new optional field
+  `analysis_completeness.unrecognised_tools` (JSON, manifest, SARIF).
+  Findings, scores, status, exit codes and `--strict-analysis` do not change.
 
 ### Changed
 
@@ -32,6 +175,107 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A JSON report works as a baseline when a finding contains a secret.**
+  SafeAI recomputed each fingerprint from the report's evidence, where
+  secrets are already masked. The result could differ from the stored
+  fingerprint, so the finding was reported as new and `--fail-on-new`
+  failed on unchanged code. The stored fingerprint is now used. Reports
+  without one, and manifest baselines, work as before.
+- **`PROMPT_INJECTION` reports only text that a model reads.** Any Python
+  line with an f-string or `.format()` and the letters "input", "request" or
+  "response" was a critical finding, so log lines, exceptions and URLs made
+  up most critical findings. The string must now reach a chat message, a
+  prompt argument, a model call, or a variable or function named as a
+  prompt. In the product code of eight public projects 1,225 findings become
+  36. Text that passes through another function before it becomes a prompt is
+  no longer reported. Claude Code command files and Python files that do not
+  parse are matched as before.
+- **`PROMPT_INJECTION` has three severities.** Critical is kept for text
+  that looks user-supplied inside system instructions. The same text in
+  another prompt is medium, and any other value is low.
+  **Upgrade note** for both: findings are only removed or lowered, never
+  added or moved, and fingerprints do not change, so a gate that compares
+  with a baseline does not fail. The risk score can rise, and a policy that
+  blocks on a critical `PROMPT_INJECTION` blocks less often. With
+  `--strict-suppressions`, delete a suppression whose finding is gone.
+- **Naming `subprocess` no longer counts as running a shell.** Imports, type
+  annotations, comments, docstrings and constants such as
+  `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
+- **`exec(` and `eval(` no longer match inside a longer name,** such as
+  `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
+  **Upgrade note** for both: findings are only removed, never added or moved,
+  so a gate that compares with a baseline does not fail. The risk score can
+  rise. With `--strict-suppressions`, delete a suppression whose finding is
+  gone.
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
+- **JSON and YAML files are no longer read as MCP configuration because
+  they mention "mcp".** Lockfiles, translations, compiler paths and test
+  recordings each got `MCP_AUTH_MISSING`, `MCP_PERMISSIONS_MISSING` and
+  `MCP_SCHEMA_REQUIRED`. A file now counts when it defines servers or
+  tools, at any depth and whatever its name, or is named like
+  `mcp.json`. `docs/reference/MCP_SECURITY.md` lists the shapes. Files of
+  other types, and CI workflows, are treated as before. On LibreChat,
+  findings went from 3,319 to 791, and on OpenHands from 450 to 394. No
+  finding was added except the count of MCP files. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** removed findings do not fail a gate that compares with
+  an earlier baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry. A format
+  SafeAI does not recognise
+  is no longer picked up by a mention alone: name the file `*mcp.json` or
+  `*mcp.yaml` to have it checked.
+- **A missing `--rules` folder is now an error (exit 2)** instead of
+  silently falling back to built-in rules, so CI cannot pass with custom
+  rules never loaded. The one-line error names the invalid path.
+- **Missing report output directories now fail before scanning (exit 2)**
+  ([#444](https://github.com/IkarusAILabs/SafeAI/issues/444)). Passing
+  `--json`, `--sarif`, `--html`, `--manifest`, or `--pr-comment` with a
+  missing parent directory now prints a one-line error naming the option
+  and directory without a traceback or creating the directory. Plain
+  filenames and the project's own `.safeai/` directory on fresh projects
+  continue to work.
+- **A scan no longer reads as complete when most of the source was never
+  read.** A TypeScript agent with a shell tool beside a two-field
+  `package.json` was reported as `complete` with a score of 100, and
+  `--strict-analysis` exited 0. The analysis is now `incomplete` when
+  source files in languages SafeAI cannot analyse outnumber the Python
+  files read. Any number of them is shown with the score in the terminal,
+  HTML and scorecard, in the PR comment and the coverage notes, and in the
+  new optional field `analysis_completeness.unread_source` (JSON, manifest,
+  SARIF). A scorecard with no findings says `warn`, not `pass`, when the
+  analysis is not complete. The user guide lists what counts.
+  **Upgrade note:** `--strict-analysis` now exits 2 on a project with more
+  unread source files than Python files, such as a TypeScript project, a
+  notebook collection, or a small Python service beside a larger web
+  frontend. Scan the Python folder on its own, or drop the flag for that
+  project. Exit codes without the flag, findings, scores, fingerprints and
+  baselines do not change, and the manifest contract stays at 1.4.0.
+- **The documentation no longer says SafeAI detects Mastra projects without
+  a limit.** The adapter reads `.py` files, and Mastra is a TypeScript
+  framework, so a TypeScript Mastra project is not detected.
 - **MCP tool names no longer gain capabilities from unrelated words**
   ([#430](https://github.com/IkarusAILabs/SafeAI/issues/430)). Domain terms
   match whole words and product families instead of any substring, so
@@ -43,12 +287,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`external_apis`). With a baseline from an earlier version,
   `--fail-on-escalation` and `--fail-on-authority-change` can report these
   on unchanged files. Review them once, then refresh the baseline.
-- **Read-only MCP tool names no longer escalate to write, mutate, or execute
-  from unrelated substrings** ([#445](https://github.com/IkarusAILabs/SafeAI/issues/445)).
-  `_mode_from_tool_name()` now matches whole verb tokens and inflections using
-  `_tokens_of()` so tools such as `document_retrieval`, `get_address`,
-  `postgres_list`, `get_settings`, `compute_total`, and `dropdown_options` are
-  reported as `read`.
+- **MCP authentication is checked for each server**
+  ([#450](https://github.com/IkarusAILabs/SafeAI/issues/450)). `auth` on an
+  individual server was ignored. A server that sets it to `none` is now
+  reported even when the file has a top-level `auth`, and a file whose
+  servers all have their own `auth` no longer gets `MCP_AUTH_MISSING`.
+  **Upgrade note:** when only some servers have `auth`, one
+  `MCP_AUTH_MISSING` per remaining server replaces the finding for the
+  file. These, and servers with `auth` turned off, count as new findings
+  against an earlier baseline. Files with no `auth` anywhere keep the same
+  finding.
+- **Two documentation examples pinned an old action.** The developer guide
+  and the support matrix showed `IkarusAILabs/SafeAI@v2`, a tag that points
+  to a commit of 2026-09-27. They now show the README's pin. If you copied
+  `@v2` from either page, change it to a release tag or a commit SHA.
+- **Three outdated figures in the authority validation report** (cases,
+  surface-blind entries, relationship coverage) now match
+  `evaluation.json`. No benchmark result changed.
 
 ## [2.19.0] - 2026-12-28
 

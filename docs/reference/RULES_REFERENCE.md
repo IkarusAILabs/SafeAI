@@ -26,15 +26,25 @@ Rules are defined in YAML format in `rules/base_rules.yaml`. Custom rules can be
 | **Rule ID** | `PROMPT_INJECTION` |
 | **Name** | Prompt Injection |
 | **Description** | Untrusted input interpolated into prompt |
-| **Severity** | Critical |
+| **Severity** | Critical, medium or low (see below) |
 | **OWASP LLM** | LLM01 (Prompt Injection) |
 | **Risk Category** | Safety |
-| **Score Contribution** | 18 |
-| **Detection** | Lines containing f-strings or `.format()` combined with user-controlled variable names (`user_input`, `request`, `input`, `response`) |
+| **Score Contribution** | 18, 10 or 6 |
+| **Detection** | Lines with an f-string or `.format()` and the text `input`, `request` or `response`. In Python, the string must also reach a model |
 
-**Evidence example:**
+**Where a model reads it:** a chat message, a prompt argument (`instructions=`, `system_prompt=`), a model or agent call, or a variable or function named as a prompt. The string is followed through local variables inside one function. Text that passes through another function or file is not followed, and neither is the text a tool returns.
+
+| What is inserted | Where | Severity |
+|---|---|---|
+| A value named like text from outside (`user_input`, `query`, `message`, `response`) | System instructions | Critical |
+| The same | Any other prompt | Medium |
+| Any other value, such as a number or a setting | Any prompt | Low |
+
+The name of a value is a hint, not proof of where it comes from. Python files that do not parse, and Claude Code command and agent files, are matched by line and stay critical. A rule file can lower these severities.
+
+**Evidence example (critical):**
 ```python
-prompt = f"System: do X {user_input}"
+system_prompt = f"Help with {user_input}"
 ```
 
 **Why it matters:** Untrusted input directly interpolated into prompts allows users to inject instructions, override system prompts, and manipulate agent behavior.
@@ -477,6 +487,27 @@ client = storage.Client()
 **Why it matters:** `google.cloud` covers a broad API surface (storage, BigQuery, Pub/Sub, and more); an over-scoped service account credential grants the agent all of it, not just the API it calls.
 
 **Recommendation:** Use least-privilege IAM roles scoped to the specific GCP API and resource the agent needs, not project-level Editor/Owner roles.
+
+---
+
+### CAP_other
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_other` |
+| **Name** | Other Capability |
+| **Description** | Capability without a rule of its own, such as email or a cloud service |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
+
+**Evidence example:** an n8n workflow with an email node gives `Capability discovered: email`.
+
+**Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
+
+**Recommendation:** Check what the capability can reach, and limit its credentials and approval to what the agent needs.
 
 ---
 
@@ -984,6 +1015,22 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Score Contribution** | 7 |
 | **Detection** | AST walk of the tool's function body finds no `isinstance`/`issubclass`/`validate`/`check`/`assert_` call, no `assert` statement, and no `if` statement anywhere in the body |
 
+**Evidence example:**
+```python
+@tool
+def refund(order_id: str, amount: float) -> str:
+    return payments.refund(order_id, amount)
+```
+
+**Safer version:**
+```python
+@tool
+def refund(order_id: str, amount: float) -> str:
+    if not 0 < amount <= 100:
+        raise ValueError("amount must be between 0 and 100")
+    return payments.refund(order_id, amount)
+```
+
 **Why it matters:** A tool function with no branching or validation at all applies its logic unconditionally to whatever arguments it receives.
 
 **Recommendation:** Validate argument types and value ranges before the tool acts on them.
@@ -1001,6 +1048,23 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
 | **Detection** | A positional, keyword-only, `*args`, or `**kwargs` parameter named `cmd`, `command`, `shell`, `script`, `code`, `expression`, `eval`, `exec`, `query`, `sql`, `path`, `filename`, `file_path`, `filepath`, `url`, `uri`, or `endpoint` |
+
+**Evidence example:**
+```python
+@tool
+def find_orders(sql: str) -> list:
+    return db.execute(sql).fetchall()
+```
+
+**Safer version:**
+```python
+@tool
+def find_orders(customer_id: int) -> list:
+    if customer_id <= 0:
+        raise ValueError("customer_id must be positive")
+    query = "SELECT * FROM orders WHERE customer_id = ?"
+    return db.execute(query, (customer_id,)).fetchall()
+```
 
 **Why it matters:** Parameter names like these suggest the tool passes model-chosen text almost directly into a command, query, or file-path context — the model effectively picks part of a sensitive operation.
 
@@ -1020,6 +1084,22 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Score Contribution** | 15 |
 | **Detection** | The tool function's source contains `subprocess`, `os.system`, `popen`, `os.popen`, or `shell=True` |
 
+**Evidence example:**
+```python
+@tool
+def free_space(folder: str) -> str:
+    return subprocess.check_output(f"df -h {folder}", shell=True, text=True)
+```
+
+**Safer version:**
+```python
+@tool
+def free_space(folder: str) -> int:
+    if folder not in ALLOWED_FOLDERS:
+        raise ValueError("unknown folder")
+    return shutil.disk_usage(folder).free
+```
+
 **Why it matters:** A declared tool that shells out gives the agent OS-command execution scoped to whatever the tool's arguments allow.
 
 **Recommendation:** Avoid shelling out from tool implementations; if unavoidable, pass arguments as a list without `shell=True` and validate them strictly.
@@ -1036,7 +1116,21 @@ which uses AST analysis on the Python function backing each declared tool.
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
-| **Detection** | The tool's decorator line contains a permission-related keyword (`permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, `all`, `*`) together with `all`, `*`, or `admin` |
+| **Detection** | A keyword argument named `permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, or `all` on a tool decorator has a literal string value of `*`, `all`, or `admin`, either directly or in a list, tuple, or set (case-insensitive). Dynamic values are not evaluated. |
+
+**Evidence example:**
+```python
+@tool(scopes=["*"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
+
+**Safer version:**
+```python
+@tool(scopes=["calendar.read"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
 
 **Why it matters:** An unscoped or administrative permission on a tool's own declaration removes any ceiling the framework's permission model would otherwise enforce.
 

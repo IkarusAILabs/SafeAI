@@ -169,32 +169,32 @@ _CONTEXT_DOMAIN_TERMS = {
 }
 
 _WRITE_VERBS = (
-    "create", "creates", "created", "creating", "creation", "recreate", "recreates",
-    "write", "writes", "writing", "written", "rewrite", "rewrites", "rewriting", "writefile",
-    "update", "updates", "updated", "updating",
+    "create", "creates", "created", "creating", "creation", "creator", "creators", "recreate", "recreates",
+    "write", "writes", "writing", "written", "writer", "writers", "rewrite", "rewrites", "rewriting", "writefile",
+    "update", "updates", "updated", "updating", "updater", "updaters",
     "insert", "inserts", "inserted", "inserting", "insertion",
     "upsert", "upserts", "upserted", "upserting",
     "add", "adds", "added", "adding",
-    "send", "sends", "sending", "resend", "resends", "resending", "sendmail",
-    "post", "posts", "posted", "posting", "repost", "reposting",
+    "send", "sends", "sending", "sender", "senders", "resend", "resends", "resending", "sendmail",
+    "post", "posts", "posted", "posting", "poster", "posters", "repost", "reposting",
     "put", "puts", "putting",
     "patch", "patches", "patched", "patching",
-    "upload", "uploads", "uploaded", "uploading",
-    "publish", "publishes", "published", "publishing", "republish", "unpublish",
+    "upload", "uploads", "uploaded", "uploading", "uploader", "uploaders",
+    "publish", "publishes", "published", "publishing", "publisher", "publishers", "republish", "unpublish",
     "set", "sets", "reset", "resets", "resetting", "unset", "unsets", "unsetting",
-    "install", "installs", "installed", "installing", "reinstall", "uninstall",
+    "install", "installs", "installed", "installing", "installer", "installers", "reinstall", "uninstall",
 )
 _MUTATE_VERBS = (
-    "delete", "deletes", "deleted", "deleting", "deletion", "deletions", "deletefile",
-    "remove", "removes", "removed", "removing", "removal",
+    "delete", "deletes", "deleted", "deleting", "deletion", "deletions", "deleter", "deleters", "deletefile",
+    "remove", "removes", "removed", "removing", "removal", "remover", "removers",
     "drop", "drops", "dropped", "dropping",
-    "destroy", "destroys", "destroyed", "destroying", "destruction",
+    "destroy", "destroys", "destroyed", "destroying", "destruction", "destroyer", "destroyers",
     "purge", "purges", "purged", "purging",
     "revoke", "revokes", "revoked", "revoking", "revocation",
     "truncate", "truncates", "truncated", "truncating", "truncation",
-    "overwrite", "overwrites", "overwrote", "overwritten", "overwriting",
-    "cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation",
-    "terminate", "terminates", "terminated", "terminating", "termination",
+    "overwrite", "overwrites", "overwrote", "overwritten", "overwriting", "overwriter", "overwriters",
+    "cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation", "canceler", "canceller",
+    "terminate", "terminates", "terminated", "terminating", "termination", "terminator", "terminators",
 )
 _EXECUTE_VERBS = (
     "exec", "execs", "execed", "execing", "execute", "executes", "executed", "executing",
@@ -212,16 +212,60 @@ _WRITE_VERB_TOKENS = frozenset(_WRITE_VERBS)
 _MUTATE_VERB_TOKENS = frozenset(_MUTATE_VERBS)
 _EXECUTE_VERB_TOKENS = frozenset(_EXECUTE_VERBS)
 
+# Base verb stems recognised at the start or end of single lowercase compounds
+# (e.g. "deleteuser", "droptable", "shellexec", "runcommand") so compounds do not
+# fall back to "read".
+_VERB_AFFIXES = (
+    ("execute", (
+        "exec", "execute", "run", "shell", "command", "invoke", "eval", "spawn",
+    )),
+    ("mutate", (
+        "delete", "remove", "drop", "destroy", "purge", "revoke",
+        "truncate", "overwrite", "cancel", "terminate",
+    )),
+    ("write", (
+        "create", "write", "update", "insert", "upsert", "add", "send",
+        "post", "put", "patch", "upload", "publish", "set", "install",
+    )),
+)
+
+# Ordinary words that start or end with a verb stem above while remaining read-only.
+_VERB_AFFIX_EXCEPTIONS = frozenset((
+    "address", "addressed", "addressee", "addressees", "addresses", "addressing",
+    "addendum", "addenda",
+    "asset", "assets", "backdrop", "backdrops", "bitset", "bitsets", "bombshell",
+    "changeset", "changesets", "charset", "charsets", "closet", "closets",
+    "coeval", "commandment", "commandments", "compost", "computation", "computations",
+    "compute", "computed", "computer", "computers", "computes", "computing",
+    "dataset", "datasets", "dropdown", "dropdowns", "droplet", "droplets",
+    "dropoff", "dropoffs", "eavesdrop", "eavesdropped", "eavesdropping", "eavesdrops",
+    "eggshell", "eggshells", "executive", "executives",
+    "fieldset", "fieldsets", "input", "inputs",
+    "medieval", "nutshell", "offset", "offsets", "output", "outputs",
+    "outpost", "outposts", "postage", "postcard", "postcards", "postcode", "postcodes",
+    "postgre", "postgres", "postgresql", "postman", "postmark", "postmortem",
+    "posture", "postures", "preset", "presets", "primeval",
+    "raindrop", "raindrops", "resultset", "resultsets", "retrieval", "retrievals",
+    "ruleset", "rulesets", "runtime", "runtimes", "runway", "runways",
+    "seashell", "seashells", "setting", "settings", "settle", "settled",
+    "settlement", "settlements", "settles", "settling", "shellfish",
+    "signpost", "signposts", "subset", "subsets", "teardrop", "teardrops",
+    "throughput", "throughputs", "toolset", "toolsets", "upheaval",
+))
+
 
 def _mode_from_tool_name(text):
     """Infer an access mode from an MCP/tool name or description."""
-    _, token_set = _tokens_of(text, prose=True)
+    tokens, token_set = _tokens_of(text, prose=True)
     if token_set & _EXECUTE_VERB_TOKENS:
         return "execute"
     if token_set & _MUTATE_VERB_TOKENS:
         return "mutate"
     if token_set & _WRITE_VERB_TOKENS:
         return "write"
+    for mode, stems in _VERB_AFFIXES:
+        if _matches_affixes(tokens, stems, stems, exceptions=_VERB_AFFIX_EXCEPTIONS):
+            return mode
     return "read"
 
 
@@ -263,10 +307,10 @@ def _matches_terms(tokens, token_set, terms):
     return False
 
 
-def _matches_affixes(tokens, prefixes, suffixes):
+def _matches_affixes(tokens, prefixes, suffixes, exceptions=_AFFIX_EXCEPTIONS):
     """Whether a single token starts or ends with one of the given stems."""
     return any(
-        token not in _AFFIX_EXCEPTIONS
+        token not in exceptions
         and (token.startswith(prefixes) or token.endswith(suffixes))
         for token in tokens
     )

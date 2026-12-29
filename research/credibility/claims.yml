@@ -84,21 +84,21 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 20 AI agent frameworks
+  quote: Detects and parses 23 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 20
+  claimed: 23
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20).
+  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 20 parsers
+  quote: Framework Detection — 23 parsers
   kind: count
   count: frameworks
-  claimed: 20
+  claimed: 23
   status: counted
-  note: Read 16 until 2026-11-08.
+  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
 
 - id: readme-capability-categories
   source: README.md
@@ -184,10 +184,10 @@ claims:
 
 - id: readme-release-badge
   source: README.md
-  quote: latest-v2.19.0
+  quote: latest-v2.21.0
   kind: count
   count: release
-  claimed: 2.19.0
+  claimed: 2.21.0
   status: counted
   note: Badge link also points to IkarusAILabs/SafeAI (updated in #389).
 
@@ -509,9 +509,11 @@ claims:
   retrieved: '2026-11-08'
   quote: SafeAI currently detects and analyzes 20 AI agent frameworks and platforms
   kind: count
-  status: counted
+  status: stale
   count: frameworks
   claimed: 20
+  note: Marked stale when new adapters were added (2026-12-28); the owner updates the website, then
+    the quote is re-taken with --web and the status returns to counted.
   replaced:
   - quote: SafeAI currently detects and analyzes 15 AI agent frameworks and platforms
     until: '2026-11-08'
@@ -519,14 +521,20 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.19.0'
+  quote: 'Current release: v2.21.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.19.0
+  claimed: 2.21.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.20.0'
+    until: '2026-12-28'
+    why: release v2.21.0
+  - quote: 'Current release: v2.19.0'
+    until: '2026-12-28'
+    why: release v2.20.0
   - quote: 'Current release: v2.18.0'
     until: '2026-12-28'
     why: release v2.19.0

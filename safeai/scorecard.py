@@ -28,7 +28,7 @@ import json
 import os
 from datetime import datetime
 
-from safeai.kya.assurance import build_assurance_boundary
+from safeai.kya.assurance import COMPLETE, analysis_gap, build_assurance_boundary
 from safeai.kya.util import redact_secrets
 from safeai.severity import SEVERITIES
 
@@ -101,6 +101,7 @@ _CATEGORY_MAP = [
     ("CAP_docker", "Tool and capability risk"),
     ("CAP_kubernetes", "Tool and capability risk"),
     ("CAP_gcp", "Tool and capability risk"),
+    ("CAP_other", "Tool and capability risk"),
     ("CAP_redis", "Tool and capability risk"),
     ("CAP_s3", "Tool and capability risk"),
     ("CAP_slack", "Tool and capability risk"),
@@ -352,6 +353,7 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
         if _severity_index(f.get("severity", "medium")) >= threshold_index
     ]
     refused = policy_outcome == "insufficient-evidence"
+    completeness = report.get("analysis_completeness") or {}
     if policy_outcome == "block":
         status = "fail"
         blocking = active
@@ -364,6 +366,9 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
         status = "fail"
     elif active:
         # Findings exist but none are at or above the blocking threshold.
+        status = "warn"
+    elif completeness and completeness.get("status") != COMPLETE:
+        # No findings, but the analysis is not complete: not a clean result.
         status = "warn"
     else:
         # No active findings at all.
@@ -469,6 +474,9 @@ def build_scorecard(report: dict, scan_meta: dict, policy_decision: dict,
     }
     if failed_gates:
         scorecard["summary"]["failed_gates"] = failed_gates
+    gap = analysis_gap(completeness)
+    if gap:
+        scorecard["summary"]["analysis_gap"] = redact_secrets(gap)
     if refused:
         scorecard["summary"]["insufficient_evidence"] = {
             "reason_codes": list(policy_decision.get("reason_codes") or []),
@@ -554,6 +562,8 @@ def render_scorecard_md(scorecard: dict) -> str:
         "",
         *([(f"**A requested gate could not be evaluated.** {_escape_md(refusal['message'])} "
             "The score covers only what was analysed."), ""] if refusal else []),
+        *([f"**The score covers only what was analysed:** {_escape_md(summary['analysis_gap'])}.", ""]
+          if summary.get("analysis_gap") and not refusal else []),
         *([f"**Failed gates:** {', '.join(f'`{g}`' for g in summary['failed_gates'])}", ""]
           if summary.get("failed_gates") else []),
         "## Category scores",

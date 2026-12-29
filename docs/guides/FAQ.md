@@ -18,7 +18,7 @@ A deterministic finding has a sufficiently definite evidence basis for a machine
 
 ## Why did my CI step fail when no findings were printed?
 
-An enabled authority gate may be unable to evaluate an old baseline, or an incomplete scan may be rejected under `--strict-analysis`. Check the exit code and stderr, and inspect `analysis_completeness` in your report. Exit code 2 signals an operational error or unevaluable required check. See [exit codes](../../README.md#exit-codes) and [baseline guidance](../ci-integration.md).
+An enabled authority gate may be unable to evaluate an old baseline, or an incomplete scan may be rejected under `--strict-analysis`, for example because most of the source is TypeScript, which SafeAI's rules do not read. Check the exit code and stderr, and inspect `analysis_completeness` in your report. Exit code 2 signals an operational error or unevaluable required check. See [exit codes](../../README.md#exit-codes) and [baseline guidance](../ci-integration.md).
 
 ## How do I suppress a known false positive, and can the suppression expire?
 

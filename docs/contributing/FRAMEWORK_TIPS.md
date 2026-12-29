@@ -185,8 +185,8 @@ python -m safeai scan . --no-registry
 ```
 
 **Tips:**
-- SafeAI detects Mastra agents, workflows, and tools
-- Model provider integrations are detected
+- SafeAI reads Mastra references in `.py` files only
+- A Mastra project written in TypeScript is not detected as Mastra: its tools are listed for review only, its source is counted as unread, and the analysis is `incomplete` when unread files outnumber the Python files read
 
 ## Troubleshooting
 

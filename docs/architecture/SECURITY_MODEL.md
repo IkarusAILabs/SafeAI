@@ -60,7 +60,7 @@ These are detection groupings (not the 7 scoring categories — see
 [RISK_MODEL.md](RISK_MODEL.md)).
 
 ### Safety (Prompt Injection Prevention)
-- **PROMPT_INJECTION**: Direct user input interpolation into prompt strings
+- **PROMPT_INJECTION**: Interpolation into strings that reach a model; critical for user input in system instructions
 - **PROMPT_DELIMITER**: Missing separation between system and user content
 - **PROMPT_SYSTEM_LEAK**: Potential exposure of system prompts
 - **PROMPT_ROLE_OVERRIDE**: Attempts to bypass system instructions

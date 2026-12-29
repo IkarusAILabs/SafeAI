@@ -7,6 +7,7 @@ import tempfile
 import pytest
 
 from safeai.engine.scan import run_scan
+from safeai.kya.fingerprints import compute_fingerprint, fingerprint_finding
 
 
 def _write(tmpdir, name, content):
@@ -36,6 +37,22 @@ class TestSkillAnalyzer:
             secrets = [f for f in report["findings"] if f["rule_id"] == "SKILL_HARDCODED_SECRET"]
             assert len(secrets) == 1
             assert secrets[0]["severity"] == "critical"
+
+    @pytest.mark.parametrize("name, source, skill_line, secret_line", [
+        ("catalog.py", "from lib import Client, Skill\n\ns = Skill()\n\n\nc = Client(api_key='placeholder')\n",
+         3, 6),
+        ("s.skill.yaml", "name: hi\nprompt: hello\napi_key: 'sk-1234567890abcdef'\n", 1, 3),
+        ("s.skill.yaml", "api_key: 'sk-1234567890abcdef'\n", 1, 1),
+    ])
+    def test_a_skill_secret_is_reported_at_its_own_line(self, name, source, skill_line, secret_line):
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, name, source)
+            report = run_scan(td)
+            secrets = [f for f in report["findings"] if f["rule_id"] == "SKILL_HARDCODED_SECRET"]
+            assert [f["line"] for f in secrets] == [secret_line]
+            # Baselines written before the line was corrected still match.
+            assert fingerprint_finding({**secrets[0], "file": name}) == compute_fingerprint(
+                "SKILL_HARDCODED_SECRET", name, skill_line, "secret pattern found in skill content")
 
     def test_embedded_prompt_in_skill(self):
         with tempfile.TemporaryDirectory() as td:
@@ -120,6 +137,38 @@ class TestPromptFileAnalyzer:
 # ------------------------------------------------------------------
 
 class TestToolDefAnalyzer:
+    @pytest.mark.parametrize(("decorator", "function_name", "expected"), [
+        ('@tool(scopes=["*"])', "read_calendar", True),
+        ("@tool", "read_all_events", False),
+        ('@tool(permissions="admin")', "read_calendar", True),
+        ('@tool(scopes=["calendar.read"])', "read_calendar", False),
+        ('@tool(\n    scopes=["calendar.read", "all"],\n)', "read_calendar", True),
+        ('@tool(roles=("ADMIN",))', "read_calendar", True),
+        ('@tool(scopes={"calendar.read", "*"})', "read_calendar", True),
+        ('@tool(scopes=["read_all_events"])', "read_calendar", False),
+        ('@tool(permissions="superadmin")', "read_calendar", False),
+        ('@agent.tool(scopes=["*"])', "read_calendar", True),
+        ('@other(scopes=["*"])\n@agent.tool(scopes=["calendar.read"])', "read_calendar", False),
+        ('@tool(name="admin")', "read_calendar", False),
+        ('@other(scopes=["*"])\n@tool', "read_calendar", False),
+        ('@tool(scopes=get_scopes("admin"))', "read_calendar", False),
+    ])
+    def test_tool_excessive_permissions(self, tmp_path, decorator, function_name, expected):
+        source = (
+            "from langchain.tools import tool\n\n"
+            f"{decorator}\n"
+            f"def {function_name}(day: str) -> str:\n"
+            '    """Read events."""\n'
+            "    return day\n"
+        )
+        (tmp_path / "tools.py").write_text(source, encoding="utf-8")
+        report = run_scan(str(tmp_path))
+        findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_EXCESSIVE_PERMISSIONS"]
+        assert len(findings) == int(expected)
+        if expected:
+            assert findings[0]["evidence"] == f"decorator={decorator[1:]}"
+            assert findings[0]["line"] == source[:source.index("def ")].count("\n") + 1
+
     def test_tool_missing_validation(self):
         with tempfile.TemporaryDirectory() as td:
             code = (

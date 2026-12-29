@@ -166,7 +166,7 @@ usage: safeai scan [-h] [--sarif SARIF] [--json JSON_PATH]
 | `--registry` | string | shared | Override registry database path (default: `SAFEAI_REGISTRY` env var or `~/.safeai/registry.db`) |
 | `--no-registry` | flag | off | Do not persist scan state to local registry |
 | `--strict-registry` | flag | off | Fail scan on registry persistence errors |
-| `--strict-analysis` | flag | off | Exit 2 when the analysis is incomplete (unreadable file, failed parser, extractor or analyser plugin, or no file read). See `analysis_completeness` in the JSON report |
+| `--strict-analysis` | flag | off | Exit 2 when the analysis is incomplete (unreadable file, failed parser, extractor or analyser plugin, no file read, or more unread source files than Python files read). See [Source code SafeAI cannot read](#source-code-safeai-cannot-read) and `analysis_completeness` in the JSON report |
 | `--pr-comment` | string | — | Write a reviewer-facing Markdown summary of capability escalations to this path. SafeAI never posts it anywhere. |
 | `--pr-comment-stdout` | flag | off | Print the PR comment Markdown to stdout, in addition to or instead of writing it to a file |
 | `--fail-on-escalation` | choice | — | Fail the scan when a capability escalation at or above `critical`, `high`, or `medium` is detected. Requires `--baseline`; this is a separate axis from `--fail-on`/`--fail-on-new`, which gate on findings rather than capability escalations. |
@@ -469,7 +469,8 @@ manifest, and registry history.
   findings classified `new` or `regressed` at or above `--fail-on` severity.
 - Without `--fail-on-new`, `--fail-on` semantics are unchanged (any active
   finding at/above threshold fails).
-- Baselines accept the canonical manifest or a legacy SafeAI JSON report.
+- Baselines accept the canonical manifest (preferred) or a SafeAI JSON report
+  (`--json`).
 - Regressed classification (previously resolved, now reintroduced) uses
   registry history when available.
 
@@ -543,6 +544,112 @@ happened, it says so as well, rather than omitting the field. Treat this
 as an instrument-accuracy statement, not a pass/fail judgment — it tells you
 how much to trust the rest of the report, not whether the scanned project
 is safe. See `KYA_MANIFEST.md` and `LIMITATIONS.md`.
+
+### Source code SafeAI cannot read
+
+SafeAI analyses Python source. Its rules do not read other languages: source
+files in them are counted, and the count is shown with the score in the terminal, HTML and
+scorecard, in the PR comment, in `coverage_notes`, and in the JSON report,
+manifest and SARIF under `analysis_completeness.unread_source`:
+
+```json
+"unread_source": {"files": 3, "by_type": {".ts": 3}, "python_files_read": 0}
+```
+
+**The rule:** the analysis is `incomplete`, and `--strict-analysis` exits 2,
+when unread source files outnumber the Python files read. A few JavaScript
+files beside a Python agent are reported but do not fail the gate. Without
+`--strict-analysis` the exit code does not change.
+
+- **Counted:** JavaScript, TypeScript, Vue, Svelte, Go, Rust, Java, Kotlin,
+  Scala, Clojure, C#, F#, Visual Basic, Ruby, PHP, Swift, Dart, Elixir, Lua,
+  Perl, R, Julia, C and C++, and Python in `.ipynb`, `.pyw` and `.pyx` files.
+- **Not counted:** documents, images, styles, markup, lock files, SQL and shell
+  scripts; type declarations (`.d.ts`) and minified files (`.min.js`);
+  settings of JavaScript tools (`eslint.config.js`, `vite.config.ts`); and code
+  below `vendor`, `vendored`, `third_party` or `bower_components`. Folders the
+  scan never enters, such as `node_modules`, `dist` and `build`, are not
+  counted either.
+
+The rule counts files, so it can miss one TypeScript agent among many Python
+files: read the count, not only the exit code. If a scan is refused because of
+code that is not part of the agent, scan the agent's own folder.
+
+### Tools in JavaScript and TypeScript
+
+SafeAI lists the agent tools it finds in JavaScript and TypeScript files, **for
+review only**. The HTML report shows the whole list. The terminal, PR comment,
+scorecard, manifest and SARIF give the number and up to three examples. The
+JSON report has the list under `script_tools`:
+
+```json
+"script_tools": {
+  "gateability": "review-only",
+  "call_limit_reached": false,
+  "files": 12, "test_files_left_out": 3, "files_not_read": 0, "files_partly_followed": [],
+  "tools": [{"file": "src/agent.ts", "name": "runShell", "name_from": "key", "line": 5, "form": "call",
+             "authority": "partly_determined",
+             "access": [{"access": "shell", "file": "src/run.ts", "line": 12, "path": ["runInFolder", "execSync"]}]}]
+}
+```
+
+- **What a tool can do is shown only where its calls lead to it.** `access`
+  gives the kind (`shell`, `code`, `file_read`, `file_write`, `file_delete`,
+  `network`), the place of the call and the `path` of calls from the tool to
+  it. One place is given for each kind. SafeAI follows at most three calls,
+  also into other files of the scan.
+- **`not_determined` does not mean that a tool can do nothing.** Most tools get
+  this result. Read the code at the line given. A tool with `access` may do
+  more than is shown.
+- **Not followed:** methods of objects (`service.run()`), functions handed over
+  when the program starts, code inside packages, other packages of the same
+  repository, and calls inside template literals. A method that only prepares
+  or previews a tool call is not counted either.
+- `call_limit_reached` is `true` when a very large scan, or a tool that calls
+  very many functions, reached a limit of SafeAI. Results can then be missing
+  for that reason.
+- **Nothing else changes.** There are no findings for these tools, and they are
+  not in the score, the tool surface, the baseline comparison or any gate. The
+  files still count as unread, so a TypeScript project stays `incomplete`.
+- **Recognised:** `tool()`, `createTool()`, `defineTool()`, `dynamicTool()` and
+  LangChain's tool constructors; `registerTool()` and `server.tool()` on an MCP
+  server; a class that extends a class whose name ends in `Tool`; an object
+  with a name, a description, an input schema and a function to run; and tools
+  given to a model as plain data (`type: "function"`, `functionDeclarations`,
+  or a name with `input_schema`).
+- **Not recognised:** low-level `tools/list` handlers, helper functions with
+  other names, plain data whose name is copied from a variable
+  (`name: tool.name`), and Vue and Svelte files. An empty list does not mean that the
+  project has no tools.
+- **Left out:** test code, vendored code and the folders the scan never enters.
+- **Names:** a name held in a constant or an enum is looked up, also in another
+  file of the scan. When it cannot be found, `name` is `null` and `name_expression` holds
+  the code instead. Constants from other packages are not followed.
+- `files_partly_followed` names files whose brackets do not match up for
+  SafeAI, usually because of JSX text. Tools in them may be missing.
+
+### Tools SafeAI does not recognise
+
+SafeAI recognises a tool by how a [supported framework](../reference/FRAMEWORK_SUPPORT.md)
+declares it. A project that defines tools in its own way, for example as
+classes, gets a report without them. When no framework tool was recognised
+but the code can run commands or code, the report says so in the same places
+as above, and names up to three locations:
+
+```json
+"unrecognised_tools": {"calls": 1, "files": 1, "examples": ["agent.py:8"]}
+```
+
+- **It is a warning, not a finding.** It does not say that a tool exists. The
+  status, score, exit code and `--strict-analysis` do not change.
+- **Counted:** Python calls that start a process (`subprocess`, `os.system`,
+  `asyncio.create_subprocess_shell` and similar), `exec` and `eval`.
+- **Not counted:** imports, comments and type annotations; calls in tests,
+  docs, scripts, examples, vendored and hidden folders; file, network or
+  database access; and commands sent to another service, such as a remote
+  sandbox.
+- **One recognised tool silences it,** even if other tools were missed. An MCP
+  server in the configuration does not.
 
 ---
 
@@ -659,7 +766,7 @@ A: No. SafeAI detects static patterns that may lead to prompt injection. Runtime
 A: The current Early Preview focuses on Python projects. Framework detection uses Python imports and dependency manifests.
 
 **Q: Does SafeAI support JavaScript/TypeScript projects?**  
-A: Limited support via `package.json` dependency detection and JSON/YAML configuration scanning.
+A: Only in part. SafeAI lists the agent tools it finds in JavaScript and TypeScript files, for review only, and shows shell, file, network and code-running calls where it can follow them. Its rules do not read these files: it says how many there are, and reports the analysis as `incomplete` when unread files outnumber the Python files read. It does read the `package.json` dependencies and JSON/YAML configuration. See [Tools in JavaScript and TypeScript](#tools-in-javascript-and-typescript) and [Source code SafeAI cannot read](#source-code-safeai-cannot-read).
 
 **Q: How are trust scores calculated?**  
 A: Each finding contributes weighted penalty points to one of 7 categories. Scores start at 100 and decrease as penalties accumulate. The formula is: `category_score = clamp(100 - sum(weighted_contributions), 0, 100)`. The overall score is the average of all category scores.

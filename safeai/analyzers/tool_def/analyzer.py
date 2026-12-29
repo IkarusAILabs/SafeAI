@@ -116,8 +116,8 @@ class ToolDefAnalyzer:
                     score_contribution=15,
                 ))
 
-            # --- Excessive permissions in decorator/call kwargs ---
-            excessive = self._find_excessive_permissions(comp, content)
+            # --- Excessive permissions in decorator kwargs ---
+            excessive = self._find_excessive_permissions(func_node, comp.get("decorator"), content)
             if excessive:
                 findings.append(_base_finding(
                     "TOOL_EXCESSIVE_PERMISSIONS",
@@ -165,16 +165,21 @@ class ToolDefAnalyzer:
         return dangerous
 
     @staticmethod
-    def _find_excessive_permissions(comp, content):
-        """Check decorator or constructor kwargs for excessive permission values."""
-        # For decorated functions, look at the decorator line
-        if comp.get("decorator"):
-            # Search for permission-related kwargs in the decorator call
-            deco_line = comp.get("line", 1)
-            lines = content.splitlines()
-            if deco_line <= len(lines):
-                deco_text = lines[deco_line - 1]
-                for kw in _PERMISSION_KEYWORDS:
-                    if kw in deco_text.lower() and ("all" in deco_text.lower() or "*" in deco_text or "admin" in deco_text.lower()):
-                        return f"decorator={deco_text.strip()}"
+    def _find_excessive_permissions(func_node, decorator_name, content):
+        """Check literal permission values on the identified tool decorator."""
+        for decorator in func_node.decorator_list:
+            if not isinstance(decorator, ast.Call) or _name_of(decorator) != decorator_name:
+                continue
+            for keyword in decorator.keywords:
+                if not keyword.arg or keyword.arg.lower() not in _PERMISSION_KEYWORDS:
+                    continue
+                value = keyword.value
+                values = value.elts if isinstance(value, (ast.List, ast.Tuple, ast.Set)) else [value]
+                if any(
+                    isinstance(item, ast.Constant)
+                    and isinstance(item.value, str)
+                    and item.value.lower() in {"*", "all", "admin"}
+                    for item in values
+                ):
+                    return f"decorator={ast.get_source_segment(content, decorator)}"
         return None

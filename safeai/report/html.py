@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from html import escape
 
 from safeai.analysis.evidence_metrics import summary_lines
+from safeai.kya.assurance import analysis_gap
+from safeai.kya.util import redact_document
 from safeai.report import html_kit
 from safeai.report.grouping import group_findings
 from safeai.report.security_brief import (
@@ -483,6 +485,32 @@ def _tool_surface_section(report):
     </table>"""
 
 
+def _script_tools_section(report):
+    """List the agent tools found in JavaScript and TypeScript source."""
+    tools = (report.get("script_tools") or {}).get("tools")
+    if not tools:
+        return ""
+    rows = []
+    for tool in tools:
+        name = tool.get("name")
+        shown = f"<code>{escape(name)}</code>" if name else "<span class='muted'>name not found</span>"
+        if not name and tool.get("name_expression"):
+            shown += f" <code>{escape(tool['name_expression'])}</code>"
+        access = "<br>".join(
+            f"{escape(item['access'].replace('_', ' '))}: <code>{escape(' > '.join(item['path']))}</code> "
+            f"at {escape(item['file'])}:{item['line']}"
+            for item in tool.get("access") or []
+        ) or "<span class='muted'>not determined</span>"
+        rows.append(f"<tr><td>{shown}</td><td>{escape(tool['file'])}:{tool['line']}</td><td>{access}</td></tr>")
+    return f"""
+    <h2>JavaScript and TypeScript Tools</h2>
+    <p class='muted'>For review only. SafeAI found where these tools are defined and followed their calls, at most three deep, to shell, file, network and code-running calls. &ldquo;Not determined&rdquo; does not mean no access, and a tool may do more than is shown. They are not in the score, the findings or any gate.</p>
+    <table>
+      <thead><tr><th>Tool</th><th>Defined at</th><th>Access found</th></tr></thead>
+      <tbody>{''.join(rows)}</tbody>
+    </table>"""
+
+
 def _assurance_section(report):
     """Render the assurance boundary: what this scan did and did not verify."""
     boundary = report.get("assurance_boundary")
@@ -666,7 +694,9 @@ def _joined(item, key):
 
 
 def write_html(report, path, include_architecture=True, include_mermaid=False):
+    report = redact_document(report)
     trust = report.get("trust_score", {})
+    gap = analysis_gap(report.get("analysis_completeness"))
     categories = trust.get("categories", {})
     counts = report.get("counts", {})
     frameworks = report.get("detected_frameworks", [])
@@ -717,7 +747,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
 
     body = f"""
     <section class='hero'>
-      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), accent='#0f766e')}
+      {html_kit.kpi("Overall AI Risk Score", html_kit.risk_gauge(trust.get('overall_ai_risk_score')), gap and f'Covers only what was analysed: {gap}', accent='#0f766e')}
       {html_kit.kpi("Files Scanned", report.get('files_scanned', 0), accent='#2563eb')}
       {html_kit.kpi("Findings", len(findings), accent='#dc2626')}
       {html_kit.kpi("Frameworks", escape(', '.join(frameworks) if frameworks else 'None'), f"{len(report.get('mcp_assets', []))} MCP assets", accent='#7c3aed')}
@@ -818,6 +848,7 @@ def write_html(report, path, include_architecture=True, include_mermaid=False):
     {_kya_section(report)}
 
     {_tool_surface_section(report)}
+    {_script_tools_section(report)}
     """
 
     html = html_kit.page(

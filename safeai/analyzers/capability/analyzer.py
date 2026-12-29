@@ -11,6 +11,7 @@ Operates in two passes:
 import ast
 import re
 
+from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
 
 CAP_PATTERNS = {
@@ -18,7 +19,8 @@ CAP_PATTERNS = {
     "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
-    "code_exec": re.compile(r"exec\(|eval\(", re.IGNORECASE),
+    # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
+    "code_exec": re.compile(r"(?<!\w)(?:exec|eval)\(", re.IGNORECASE),
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),
     "kubernetes": re.compile(r"import kubernetes|from kubernetes|kubectl|kube_config|KubeConfig|k8s", re.IGNORECASE),
     "redis": re.compile(r"import redis|from redis|Redis\(|redis\.StrictRedis|redis\.Redis", re.IGNORECASE),
@@ -103,12 +105,32 @@ RULE_BY_CAP = {
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
     "jira": "CAP_jira",
+    "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
     "browser_selenium": "CAP_browser_selenium",
     "browser_use": "CAP_browser_use",
     "gcp": "CAP_gcp",
     "package_manager": "CAP_package_manager",
 }
+
+#: How an agent is built, not what it may touch. These are listed in the tool
+#: surface and the agent record, and get no finding of their own.
+DESCRIPTIVE_CAPABILITIES = frozenset({
+    "cloud_model", "delegation", "external_model_api", "human_approval", "mcp",
+    "mcp_integration", "memory", "multi_agent", "multi_agent_or_delegation", "planner",
+    "planner_chain", "planner_kernel", "rag",
+})
+#: A capability with neither a rule nor an entry above: shown as what it is.
+OTHER_RULE = "CAP_other"
+
+
+def capability_rule(name):
+    """The rule for a capability a framework parser found, or ``None`` for no finding."""
+    name = str(name).lower()
+    if name in DESCRIPTIVE_CAPABILITIES:
+        return None
+    return RULE_BY_CAP.get(name) or RULE_BY_CAP.get(name.split("_", 1)[0], OTHER_RULE)
+
 
 CATEGORY_BY_CAP = {
     "shell": "Shell",
@@ -208,9 +230,9 @@ class CapabilityAnalyzer:
             path = entry["path"]
             cap_name = entry["cap_name"]
             cap_category = entry["cap_category"]
-            normalized = cap_name.split("_", 1)[0] if "_" in cap_name else cap_name
-            normalized = normalized if normalized in RULE_BY_CAP else cap_name
-            rule_id = RULE_BY_CAP.get(normalized, "CAP_filesystem")
+            rule_id = capability_rule(cap_name)
+            if rule_id is None:
+                continue
             rule = rule_map.get(rule_id, {})
             key = (path, cap_name, cap_category)
             if key in seen:
@@ -247,6 +269,9 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
+                shell = CAP_PATTERNS["shell"]
+                mentions = (starts_no_process(content, shell)
+                            if path.endswith(".py") and shell.search(content) else frozenset())
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
@@ -285,13 +310,13 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
-                        if not pattern.search(line):
+                        if not pattern.search(line) or (cap == "shell" and i in mentions):
                             continue
                         key = (path, cap, i)
                         if key in seen:
                             continue
                         seen.add(key)
-                        rule_id = RULE_BY_CAP.get(cap, "CAP_filesystem")
+                        rule_id = RULE_BY_CAP[cap]
                         rule = rule_map.get(rule_id, {})
                         findings.append(_finding(
                             rule_id,

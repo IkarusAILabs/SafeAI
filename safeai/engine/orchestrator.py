@@ -33,8 +33,12 @@ from safeai.analysis.project_graph import build_project_graph
 from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
+from safeai.engine.script_tools import find_script_tools
+from safeai.engine.unread_source import unread_source_type
+from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
 from safeai.frameworks import discover_parsers
 from safeai.kya.assurance import build_analysis_completeness, build_assurance_boundary
+from safeai.kya.util import redact_document
 from safeai.rules.loader import load_rules
 from safeai.scoring.engine import score_report
 from safeai.severity import SEVERITIES
@@ -117,13 +121,20 @@ def _is_canonical_manifest_path(path, root):
     return rel.replace("\\", "/") in _EXCLUDED_FILES
 
 
-def collect_files(root, skipped=None, excluded_paths=None):
+def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
+                  unread_paths=None):
     """Collect scannable files, pruning excluded directories and oversized files.
 
     ``skipped`` is an optional dict that accumulates ``reason -> count`` for
     files the walk declined to read. It feeds the assurance boundary, which
     has to state honestly what the scan did not look at. Passing nothing
     keeps the historical single-return behaviour.
+
+    ``unread_source`` is an optional dict that accumulates ``extension ->
+    count`` for the skipped files that are source code SafeAI cannot
+    analyse (see :mod:`safeai.engine.unread_source`). ``unread_paths`` is an
+    optional list that receives the same files, relative to ``root`` with
+    ``/`` separators.
     """
     files = []
     counters = skipped if skipped is not None else {}
@@ -160,6 +171,12 @@ def collect_files(root, skipped=None, excluded_paths=None):
             ):
                 extension = os.path.splitext(f)[1].lower() or "(no extension)"
                 note(f"unsupported file type {extension}")
+                relative = os.path.relpath(full, root).replace(os.sep, "/")
+                source_type = unread_source_type(relative)
+                if unread_source is not None and source_type:
+                    unread_source[source_type] = unread_source.get(source_type, 0) + 1
+                if unread_paths is not None and source_type:
+                    unread_paths.append(relative)
                 continue
             try:
                 if os.path.getsize(full) > MAX_FILE_BYTES:
@@ -268,6 +285,8 @@ class ScanOrchestrator:
         self.mcp_ide_scopes = mcp_ide_scopes
 
         self.skipped_files = {}
+        self.unread_source = {}
+        self.unread_paths = []
         self.files = []
         self.rules = []
         self.dependencies = set()
@@ -302,7 +321,8 @@ class ScanOrchestrator:
     def prepare(self):
         """Stage 1: resolve the root, collect files, load rules/deps/parsers."""
         self.files = collect_files(
-            self.directory, skipped=self.skipped_files, excluded_paths=self.excluded_paths
+            self.directory, skipped=self.skipped_files, excluded_paths=self.excluded_paths,
+            unread_source=self.unread_source, unread_paths=self.unread_paths,
         )
         logger.info("Collected %d scannable files in %s", len(self.files), self.directory)
         self.rules, _ = load_rules(self.rules_dir, scan_root=self.directory)
@@ -747,15 +767,29 @@ class ScanOrchestrator:
         self.report["counts"] = self.counts
         self.report["trust_score"] = self.trust_score
         self._relativize_report()
+        # Tools of a JavaScript or TypeScript agent, for review only: kept out
+        # of the tool surface, findings and scores, which gates compare.
+        script_tools = find_script_tools(self.directory, self.unread_paths)
+        if script_tools is not None:
+            self.report["script_tools"] = script_tools
         # Assurance boundary (v1.4): what this scan did and did not verify.
         # Derived from the run itself, never a fixed disclaimer string.
-        self.report["analysis_completeness"] = build_analysis_completeness(self.report)
+        self.report["analysis_completeness"] = build_analysis_completeness(
+            self.report,
+            unread_source=self.unread_source,
+            python_files_read=sum(1 for path in self.file_cache if path.lower().endswith(".py")),
+            unrecognised_tools=find_unrecognised_tool_calls(
+                self.directory, self.semantic_docs, self.report.get("tool_surface")),
+            script_tools=script_tools,
+        )
         self.report["assurance_boundary"] = build_assurance_boundary(self.report)
         if self.baseline_report is not None:
             from safeai.analysis.capability_diff import compute_capability_diff
 
+            # A stored baseline has its secrets masked. Mask both sides, or a
+            # tool with a secret in its name would look new in every scan.
             self.report["capability_diff"] = compute_capability_diff(
-                self.report, self.baseline_report
+                redact_document(self.report), redact_document(self.baseline_report)
             )
         return self.report
 

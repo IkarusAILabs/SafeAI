@@ -107,7 +107,7 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 
 ## Methodology (what the numbers prove)
 
-- 56 cases pair minimal agent/IaC inputs with hand-verified,
+- 64 cases pair minimal agent/IaC inputs with hand-verified,
   implementation-independent canonical gold truth
   (`truth_schema_version: "2.0"`, `annotation: {basis:
   human_reviewed_source, confidence}`): human agents, tools,
@@ -126,7 +126,7 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 - Baseline pairs assert an expected materiality per entry
   (`NO_CHANGE … AUTHORITY_ESCALATION … UNKNOWN_CHANGE`) plus whether
   the surface should show it (`surface_expected`). Entries outside
-  the surface model are counted blind spots (3), with detection still
+  the surface model are counted blind spots (1), with detection still
   enforced via findings/summary channels — explicit per-entry gold,
   not a hidden hatch.
 - Lane-A verdicts are per-class (capability detection, identity
@@ -142,10 +142,10 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50`
+`f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043`
 
 Digest (default path with determinism checks, as run in CI):
-`a2b68e76ddc6b5ebacae952d04b76bf53f80ecf90cd44399e7a8ef0e04ed29fc`
+`b9c9fe38ced1b665cbb7d27d23d0d2f5ab91819b2773ca96da5ca85f5cfc994e`
 
 The two differ only because each case's `determinism.checked` flag is
 part of the digested evaluation; the measurements are identical. Both
@@ -159,7 +159,7 @@ identities 28/28, grants 20/20, relationships 133/133 resolvable
 (6 explicitly unresolvable agent→tool edges counted separately,
 coverage 0.9568), statements 18/18 (all P/R/F1 1.0, contradicted 0).
 Rule-level detection (rule firing only, not authority discovery):
-P/R/F1 1.0 (67 TP, 0 FP, 0 FN).
+P/R/F1 1.0 (63 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
 tool 44, capability 109 (applicable 174, resolvable 109, unresolved 65,
@@ -334,3 +334,25 @@ accuracy without coverage does not graduate.
   added cases, not because the scanner improved. No scanner code changed.
   Digests moved from `8ffa0c01…` and `f25c1b2e…` to `dd0d5edc…` and
   `a2b68e76…`.
+- 2026-12-28, text only: three figures outside the results section were
+  left from earlier versions and are corrected from `evaluation.json`.
+  The methodology said 56 cases; the corpus had 58 from its first
+  committed evaluation (`efbe3d3`) and has 64 since #429. It said 3 surface-blind entries,
+  which was right until #334 made it 1. The blind-spot list gave
+  relationship coverage 0.9451 (86/91), right for that first evaluation;
+  it was 0.9524 (100/105) from #334, 0.9519 (99/104) from #437 and is
+  0.9568 (133/139) since #429.
+  No truth, outcome or digest changed. `tests/test_validation_report.py`
+  now compares these figures with `evaluation.json`.
+- Unreleased (capabilities without a rule, #513): a capability that had no
+  rule of its own was reported as `CAP_filesystem`. Four cases expected that
+  false positive, all from LangChain's `planner_chain` and
+  `multi_agent_or_delegation`: `access_modes/read_only_tool`,
+  `attribution/factory_tools`, `attribution/shared_capability` and
+  `unknown/dynamic_tool`. No input of the four touches a file. In each,
+  `CAP_filesystem` moves from `must_fire` to `must_not_fire`; the note of
+  `read_only_tool` is corrected. The project owner accepts the revision by
+  merging the change. Before the revision these four cases, and no others,
+  were mismatched. Rule-level true positives go from 67 to 63; no other
+  measurement changed. The pending corpus holds 44/44, unedited. Digests moved
+  from `dd0d5edc…` and `a2b68e76…` to `f74b98e4…` and `b9c9fe38…`.

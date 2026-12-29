@@ -1,0 +1,6 @@
+{
+ "case": "adversarial/lookalikes",
+ "category": "adversarial",
+ "description": "Interpolated text that no model reads must not be reported as prompt injection.",
+ "version": "unreleased"
+}

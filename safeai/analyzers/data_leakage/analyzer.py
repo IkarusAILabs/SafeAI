@@ -12,6 +12,7 @@ full secret values.
 import re
 
 from safeai.analyzers import register_analyzer
+from safeai.kya.util import mask_value
 
 PATTERNS = {
     "API_KEY": re.compile(r"(api[_-]?key)\s*=\s*[\"']?[A-Za-z0-9_-]{16,}" , re.IGNORECASE),
@@ -69,12 +70,12 @@ _SEVERITY_WEIGHTS = {
 def mask_secret_evidence(line):
     """Mask credential values in a source line for safe inclusion in reports.
 
-    Keeps the first four characters of the value for identification and
-    replaces the remainder with ``***MASKED***``.
+    Keeps the first four characters of a long value for identification and
+    replaces the remainder with ``***MASKED***``. Every other secret format
+    is masked by ``redact_secrets`` before a report is written.
     """
     def _repl(match):
-        value = match.group(2)
-        return f"{match.group(1)}{value[:4]}***MASKED***"
+        return f"{match.group(1)}{mask_value(match.group(2))}"
 
     return _SECRET_VALUE_RE.sub(_repl, line.strip())
 

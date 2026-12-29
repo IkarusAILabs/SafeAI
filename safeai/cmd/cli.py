@@ -38,6 +38,7 @@ import os
 import sys
 
 from safeai.cmd.postprocess import FAIL_ON_CATEGORY_PREFIXES, ScanPostProcessor
+from safeai.version import SAFEAI_VERSION
 
 _POLICY_PROFILES = ("developer", "strict-ci", "mcp", "rag", "production-agent")
 
@@ -51,19 +52,50 @@ def _add_ssf_claim_options(parser):
 
 def _build_parser():
     parser = argparse.ArgumentParser(prog="safeai")
+    parser.add_argument(
+        "-V", "--version", action="version", version=SAFEAI_VERSION,
+        help="Show SafeAI version and exit",
+    )
     sub = parser.add_subparsers(dest="command")
 
     scan = sub.add_parser("scan", help="Statically scan a directory for AI agent capabilities and risks")
-    scan.add_argument("directory")
-    scan.add_argument("--sarif", default="report.sarif")
-    scan.add_argument("--json", dest="json_path")
-    scan.add_argument("--html", dest="html_path")
+    scan.add_argument("directory", help="Target project directory to scan")
+    scan.add_argument(
+        "--sarif",
+        default="report.sarif",
+        help='SARIF 2.1.0 output file path (default: report.sarif in the current '
+             'directory; pass "" to disable)',
+    )
+    scan.add_argument(
+        "--json",
+        dest="json_path",
+        help="Write the JSON scan report to this path",
+    )
+    scan.add_argument(
+        "--html",
+        dest="html_path",
+        help="Write a self-contained HTML report to this path",
+    )
     scan.add_argument("--architecture", action="store_true", default=True, help="Include architecture diagram in HTML report")
     scan.add_argument("--no-architecture", action="store_false", dest="architecture", help="Omit architecture diagram from HTML report")
     scan.add_argument("--architecture-mermaid", action="store_true", default=False, help="Include interactive Mermaid diagram (requires internet)")
-    scan.add_argument("--rules")
-    scan.add_argument("--fail-on", default="critical", choices=["critical", "high", "medium"])
-    scan.add_argument("--verbose", action="store_true")
+    scan.add_argument(
+        "--rules",
+        help="Custom rules YAML directory merged with built-in rules "
+             "(default: <scan-root>/.safeai/rules if present)",
+    )
+    scan.add_argument(
+        "--fail-on",
+        default="critical",
+        choices=["critical", "high", "medium"],
+        help="Minimum finding severity to fail the scan with exit 1 "
+             "(default: critical)",
+    )
+    scan.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose debug logging output",
+    )
     scan.add_argument("--all-findings", action="store_true",
                       help="Print one terminal entry per finding instead of grouping repeated "
                            "governance and capability findings. Reports and gates are unaffected")
@@ -99,7 +131,9 @@ def _build_parser():
                       help="Exit 2 when the analysis is incomplete: a file could "
                            "not be read, a parser, component extractor or analyser "
                            "plugin failed, a configuration file could not be parsed, "
-                           "or no file was read at all. Without this flag the same "
+                           "no file was read at all, or unread source files in "
+                           "languages SafeAI cannot analyse outnumber the Python "
+                           "files read. Without this flag the same "
                            "facts are reported (analysis_completeness) and printed as "
                            "a warning, and the exit code is unchanged.")
     scan.add_argument("--pr-comment", dest="pr_comment_path",

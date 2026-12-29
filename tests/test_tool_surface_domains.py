@@ -1,5 +1,7 @@
 """Regression tests for token-aware MCP domain inference (issue #430)."""
 
+import pytest
+
 from safeai.analysis.tool_surface import (
     _domains_for,
     build_tool_surface,
@@ -41,6 +43,24 @@ def test_substring_collisions_do_not_trigger_false_domains():
     assert _domains_for("get_profile") == []
     assert _domains_for("digital_signature") == []
     assert _domains_for("rapid_check") == []
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "expected_domains"),
+    [
+        ("get_laws", []),  # aws
+        ("check_stable", []),  # table
+        ("run_executive_summary", []),  # exec
+        ("list_directories", ["filesystem"]),  # plural that must still match
+        ("parse_paragraph", []),  # rag
+        ("list_capital_cities", []),  # api
+        ("check_legitimacy", []),  # git
+        ("reposition_window", []),  # repo
+    ],
+)
+def test_lookalike_words_do_not_trigger_domains(tool_name, expected_domains):
+    """Issue #442: words that merely contain a domain term keep their own meaning."""
+    assert [domain for domain, _ in _domains_for(tool_name)] == expected_domains
 
 
 def test_true_positive_domain_terms_still_match():
