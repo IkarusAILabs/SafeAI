@@ -72,11 +72,13 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - AST: Framework tool definitions containing shell-related keywords (e.g., `subprocess`, `os.system`, `popen`)
-- Regex: Lines matching `subprocess`, `os\.system`, `popen` in any source file
+- AST: Calls in tool functions to these, to the `os.exec*` and `os.spawn*` families, to `os.posix_spawn` and to `pexpect`
+- Regex: Lines matching any of these in any source file
 
 **Evidence examples:**
 - `subprocess.run("ls")`
 - `os.system("rm -rf /")`
+- `pexpect.run(cmd)`
 - Tool definition with `shell=True`
 
 **Risk:** An agent with shell execution capabilities can run arbitrary operating system commands. This enables data exfiltration, privilege escalation, lateral movement, and persistence.

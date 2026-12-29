@@ -11,11 +11,17 @@ Operates in two passes:
 import ast
 import re
 
+from safeai.analysis.capabilities import PROCESS_CALLS
 from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
 
 CAP_PATTERNS = {
-    "shell": re.compile(r"subprocess|os\.system|popen", re.IGNORECASE),
+    # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
+    # only sign of a later ``px.run()``. The package name alone does not.
+    "shell": re.compile(
+        r"subprocess|os\.system|popen|" + PROCESS_CALLS
+        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b",
+        re.IGNORECASE),
     "filesystem": re.compile(r"open\(|os\.remove|os\.write|pathlib", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
     "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
