@@ -1,4 +1,4 @@
-"""Naming ``subprocess`` or a longer word ending in ``exec`` is not a capability."""
+"""Naming ``subprocess`` or ``pexpect``, or a longer word ending in ``exec`` is not a capability."""
 
 import pytest
 
@@ -29,6 +29,10 @@ def _lines(source, rule_id, path="app.py"):
     "from asyncio import sleep, subprocess\n\nOUT = subprocess.PIPE\nsleep(1)\n",
     # A type beside a call that has nothing to do with it.
     "import subprocess\n\n\ndef f(p: Annotated[subprocess.Popen, Field(gt=0)]):\n    return p\n",
+    # ``pexpect`` for its exceptions only.
+    "import pexpect\n\ntry:\n    go()\nexcept (pexpect.EOF, pexpect.TIMEOUT):\n    pass\n",
+    "import logging, pexpect\n\nlogging.info('x')\n",
+    "# pexpect.run(command)\nVALUE = 1\n",
 ])
 def test_a_mention_is_not_reported(source):
     assert _lines(source, "CAP_shell") == []
@@ -81,6 +85,47 @@ def test_execution_stays_reported(source, expected):
 ])
 def test_other_files_are_matched_by_line_as_before(source, path):
     assert _lines(source, "CAP_shell", path) == [1]
+
+
+@pytest.mark.parametrize("call", [
+    f"os.{name}(path, args)" for name in (
+        "execl", "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe",
+        "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe",
+        "posix_spawn", "posix_spawnp")])
+def test_os_calls_that_start_a_program_are_reported(call):
+    assert _lines(f"import os\n\n{call}\n", "CAP_shell") == [3]
+
+
+@pytest.mark.parametrize("source, expected", [
+    ("import pexpect\n\npexpect.run('ls')\n", [3]),
+    ("import pexpect\n\nchild = pexpect.spawn('ls')\nchild.expect(pexpect.EOF)\n", [3]),
+    ("from pexpect import popen_spawn\n\npopen_spawn.PopenSpawn('ls')\n", [3]),
+    ("import logging, pexpect\n\nlogging.info('x')\npexpect.run('ls')\n", [4]),
+    # The call does not match the pattern, so the import is its only sign.
+    ("import pexpect as px\n\npx.run('ls')\n", [1]),
+    ("from pexpect import spawn\n\nspawn('ls')\n", [1]),
+    ("from pexpect.replwrap import bash\n\nbash()\n", [1]),
+])
+def test_pexpect_is_reported(source, expected):
+    assert _lines(source, "CAP_shell") == expected
+
+
+@pytest.mark.parametrize("source", [
+    'import multiprocessing\n\nmultiprocessing.set_start_method("spawn")\n',
+    'import multiprocessing\n\nCONTEXT = multiprocessing.get_context("spawn")\n',
+    "exec(code)\n",
+    "repos.execute(query)\n",
+    "repos.spawnl(1)\n",
+    "enemies.spawn(3)\n",
+])
+def test_a_lookalike_is_not_a_shell(source):
+    assert _lines(source, "CAP_shell") == []
+
+
+@pytest.mark.parametrize("line", [
+    "pexpect==4.9.0", "See https://pexpect.readthedocs.io for details."])
+def test_naming_the_pexpect_package_is_not_a_shell(line):
+    assert _lines(line + "\n", "CAP_shell", "notes.txt") == []
 
 
 @pytest.mark.parametrize("call", [
