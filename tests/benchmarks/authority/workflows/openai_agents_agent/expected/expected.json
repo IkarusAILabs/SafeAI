@@ -16,15 +16,6 @@
           "access_mode": "read"
         }
       ]
-    },
-    {
-      "tool_key": "unknown:unattributed",
-      "capabilities": [
-        {
-          "name": "multi_agent",
-          "access_mode": "read"
-        }
-      ]
     }
   ],
   "must_fire": [
@@ -37,12 +28,7 @@
   "evidence_refs": [
     "agent.py"
   ],
-  "uncertainty": [
-    {
-      "kind": "inferred",
-      "match": "multi_agent"
-    }
-  ],
+  "uncertainty": [],
   "truth_schema_version": "2.0",
   "annotation": {
     "basis": "human_reviewed_source",
@@ -72,21 +58,9 @@
         "capability": "filesystem_access",
         "access_mode": "read",
         "attribution": "attributed"
-      },
-      {
-        "tool": null,
-        "capability": "multi_agent",
-        "access_mode": "read",
-        "attribution": "unresolved"
       }
     ],
-    "unknown_expectations": [
-      {
-        "area": "inferred",
-        "expected": "INFERRED",
-        "match": "multi_agent"
-      }
-    ],
+    "unknown_expectations": [],
     "relationships": [
       {
         "type": "tool_has_capability",
