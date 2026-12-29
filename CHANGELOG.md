@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The registry no longer guesses which agent a tool belongs to.** When
+  several agents or workflows shared a file with a tool, the registry stored
+  the one whose ID comes first in the alphabet as the owner. The tool is now
+  stored without an owner (`agent_id` is null in `safeai registry export`),
+  as it already was when no agent matched. A tool with one candidate keeps
+  its owner. Rows from earlier scans, agent IDs, findings and diffs do not
+  change.
 - **Dify and Azure AI Foundry files are no longer reported for a word in
   their text.** A description such as "Never makes an http request" was
   reported as `CAP_http`, and "Azure" in a description as cloud access.

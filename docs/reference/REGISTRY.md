@@ -177,9 +177,11 @@ source files, inventing an owner for it would be a fabricated attribution,
 which this release explicitly avoids making. Such tools are retained in
 `agent_tool_snapshots` with `agent_id = NULL` rather than dropped, so the
 tool surface still shows up in registry queries; it is simply not claimed
-to belong to anyone. When more than one agent's source locations overlap
-a tool's evidence, the lowest agent ID (alphabetically) is used, to keep
-attribution deterministic.
+to belong to anyone. The same applies when more than one agent or workflow
+entry overlaps a tool's evidence: a shared file does not show which of them
+holds the tool. Up to 2.22.0 the lowest agent ID (alphabetically) was stored
+in that case. Rows written by those versions are not changed, so an owner in
+an older scan can be such a guess.
 
 Because SQLite's ordinary `UNIQUE` constraint treats every `NULL` as
 distinct from every other `NULL` (so two unattributed rows for the same
