@@ -13,6 +13,7 @@ from html import escape
 
 from safeai.analysis.evidence_metrics import summary_lines
 from safeai.kya.assurance import analysis_gap
+from safeai.kya.util import redact_document
 from safeai.report import html_kit
 from safeai.report.grouping import group_findings
 from safeai.report.security_brief import (
@@ -495,12 +496,17 @@ def _script_tools_section(report):
         shown = f"<code>{escape(name)}</code>" if name else "<span class='muted'>name not found</span>"
         if not name and tool.get("name_expression"):
             shown += f" <code>{escape(tool['name_expression'])}</code>"
-        rows.append(f"<tr><td>{shown}</td><td>{escape(tool['file'])}:{tool['line']}</td></tr>")
+        access = "<br>".join(
+            f"{escape(item['access'].replace('_', ' '))}: <code>{escape(' > '.join(item['path']))}</code> "
+            f"at {escape(item['file'])}:{item['line']}"
+            for item in tool.get("access") or []
+        ) or "<span class='muted'>not determined</span>"
+        rows.append(f"<tr><td>{shown}</td><td>{escape(tool['file'])}:{tool['line']}</td><td>{access}</td></tr>")
     return f"""
     <h2>JavaScript and TypeScript Tools</h2>
-    <p class='muted'>For review only. SafeAI found where these tools are defined; what they can do was not determined. They are not in the score, the findings or any gate.</p>
+    <p class='muted'>For review only. SafeAI found where these tools are defined and followed their calls, at most three deep, to shell, file, network and code-running calls. &ldquo;Not determined&rdquo; does not mean no access, and a tool may do more than is shown. They are not in the score, the findings or any gate.</p>
     <table>
-      <thead><tr><th>Tool</th><th>Defined at</th></tr></thead>
+      <thead><tr><th>Tool</th><th>Defined at</th><th>Access found</th></tr></thead>
       <tbody>{''.join(rows)}</tbody>
     </table>"""
 
@@ -688,6 +694,7 @@ def _joined(item, key):
 
 
 def write_html(report, path, include_architecture=True, include_mermaid=False):
+    report = redact_document(report)
     trust = report.get("trust_score", {})
     gap = analysis_gap(report.get("analysis_completeness"))
     categories = trust.get("categories", {})

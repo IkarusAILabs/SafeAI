@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.21.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.21.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.22.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.22.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -128,7 +128,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 23 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 24 AI agent frameworks (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 20 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -165,7 +165,7 @@ File Collection — Python, YAML, JSON, .prompt, and .claude configs;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
-Framework Detection — 23 parsers (AST + config + regex), all run on all files;
+Framework Detection — 24 parsers (AST + config + regex), all run on all files;
                      import graph and dependency manifests
     │
     ▼
@@ -302,9 +302,9 @@ SafeAI fingerprints capabilities at the framework object level and via fallback 
 
 > **Note:** A capability is detected wherever the evidence lives — through a
 > framework adapter, a direct pattern detector (for example Docker,
-> Kubernetes, S3, Slack, Jira, browser automation, GCP), or MCP
+> Kubernetes, S3, Slack, email, Jira, browser automation, GCP), or MCP
 > configuration analysis. Capabilities that only MCP configuration exposes
-> today (e.g. email, human approval gates) are still flagged — the tool is
+> today (e.g. human approval gates) are still flagged — the tool is
 > reported with an unattributed identity rather than a guessed owner.
 
 ---
@@ -552,14 +552,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.21.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.22.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.21.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.22.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -573,15 +573,18 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.21): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.22): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
-- **v2.21.0:** detected secrets are masked in every report; adapters for
-  Python MCP servers, Pydantic AI and smolagents; real severities in
-  GitHub code scanning.
+- **v2.22.0:** well-known API key formats are found whatever the variable is
+  called; tools written as classes are checked; fewer false file-access
+  findings; an adapter for Strands Agents; code that can send email.
+- **v2.21.0:** secrets are masked in every report, also in call arguments
+  and configuration; adapters for Python MCP servers, Pydantic AI and
+  smolagents; a review-only list of JavaScript and TypeScript tools.
 - **v2.20.0:** far fewer false findings for prompts, tools, MCP files and
   shell use; repeated findings are grouped in the terminal and HTML
   reports; a scan says when most of the source was not read.
@@ -608,7 +611,8 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 SafeAI is built by and for the AI security community. Thank you to all
 contributors who have helped make AI safer.
 
-This list names contributors with three or more merged pull requests. Work by
+This list names contributors for high-impact work, such as a framework adapter, a
+new detection, or a fix that changes results for many projects. Work by
 other contributors is in the
 [merged pull requests](https://github.com/IkarusAILabs/SafeAI/pulls?q=is%3Apr+is%3Amerged).
 
@@ -622,7 +626,14 @@ other contributors is in the
 | [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
 | [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Issue forms, labels guide matched to the real labels, SARIF upload validated in GitHub code scanning and documented (PRs #471, #472, #474) |
-| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options (PRs #489, #490, #497, #498, #506) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options, tool calls and imports resolved correctly for smolagents (PRs #489, #490, #497, #498, #506, #507, #511) |
+| [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
+| [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config adapters (PR #159) |
+| [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
+| [@zok213](https://github.com/zok213) | smolagents adapter (PR #500) |
+| [@manuacharya](https://github.com/manuacharya) | Strands Agents adapter (PR #496) |
+| [@firefly293](https://github.com/firefly293) | Tools registered in code with an agent or MCP server are no longer reported as orphans (PR #539) |
+| [@drdixit](https://github.com/drdixit) | Detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541) |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 

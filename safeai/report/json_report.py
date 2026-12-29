@@ -10,6 +10,8 @@ import stat
 import tempfile
 import time
 
+from safeai.kya.util import redact_document
+
 REPORT_SCHEMA_VERSION = "1.0.0"
 
 
@@ -72,4 +74,5 @@ def dump_json_atomic(obj, path):
 
 
 def write_json(report, path):
-    dump_json_atomic(report, path)
+    """Write the JSON report, with secrets masked for callers of the Python API too."""
+    dump_json_atomic(redact_document(report), path)

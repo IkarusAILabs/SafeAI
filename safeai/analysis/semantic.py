@@ -81,7 +81,7 @@ def _literal_value(node):
             if isinstance(kk, str):
                 out[kk] = vv
         return out
-    if isinstance(node, ast.List):
+    if isinstance(node, (ast.List, ast.Tuple)):
         return [_literal_value(i) for i in node.elts]
     return None
 
@@ -181,6 +181,9 @@ def _build_semantic_document(path, content, module_name):
                 "kwargs": kwargs,
                 "args": [_literal_value(a) for a in node.args],
             }
+            if (any(kw.arg is None for kw in node.keywords)
+                    or any(isinstance(a, ast.Starred) for a in node.args)):
+                call["unpacked"] = True
             if id(node) in owners:
                 call["function"] = owners[id(node)]
             doc.calls.append(call)

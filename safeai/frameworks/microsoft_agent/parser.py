@@ -9,6 +9,7 @@ model references, and cloud model capabilities.
 
 import re
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -72,7 +73,7 @@ class MicrosoftAgentFrameworkParser:
                 origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
                 lname = (resolved or call["name"]).lower()
                 if "agent" in lname:
-                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **declared_name(call, resolved, packages=("agent_framework",), methods=("as_agent", "create_agent"))})
                 if "run" in lname or "workflow" in lname:
                     workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                     planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})

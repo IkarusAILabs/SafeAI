@@ -3,6 +3,81 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.22.0 (2026-12-29)
+
+**More hardcoded API keys are found, and tools written as classes are
+checked.** Some gates can fail on unchanged code, so read *Upgrading* first.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **Known API keys are found whatever the variable is called.** Keys from
+  Anthropic, OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe
+  are reported by their format, in code and in instruction files. If a real
+  key is reported, replace it: it is in your repository.
+- **Some known keys are now critical instead of high:** those from
+  Anthropic, OpenAI, GitHub, GitLab and Stripe, including Stripe test keys.
+  `--fail-on critical`, the default, can fail for a key that was already in
+  your report.
+- **Tools written as classes, and functions wrapped by `Tool(func=...)`, are
+  checked** for shell access, risky parameters and missing validation.
+  `--fail-on high --fail-on-new` can fail once.
+- **Tools and capabilities found for the first time:** Strands Agents tools,
+  Semantic Kernel methods, `eval` and `exec` in a tool, commands started
+  with `os.spawn*`, `os.exec*` or `pexpect`, and code that can send email.
+  `--fail-on-escalation` and `--fail-on-authority-change` can report them.
+- **Some undeclared tools count as new once,** because their name was wrong
+  before: `tool:('ref', 'lookup')` is now `tool:lookup`. These findings are
+  low severity.
+- **`--strict-suppressions` exits 1** for a suppression whose finding is
+  gone. Many `CAP_filesystem` findings are. Delete those entries.
+
+Review the first result, then write a new baseline.
+
+We compared 2.21.0 and 2.22.0 on 36 folders from public projects, including
+our own examples (1,966 files). `--fail-on critical` gives the same result on
+all of them. Of 11,794 findings, 587 are gone, 487 of them `CAP_filesystem`,
+and 62 are new, 21 of them only because of a corrected tool name. Three of
+the 36 folders get a new finding of high severity. None contains a key in one
+of the new formats, so this does not show how often those are reported.
+
+### What's new
+
+- **A Strands Agents adapter.** SafeAI now has 24 adapters.
+- **`CAP_email`** (medium) reports code that can send email through
+  `smtplib`, SendGrid, Resend or the Gmail API.
+- **More examples to scan:** AutoGen, CrewAI, Google ADK, LangGraph, Semantic
+  Kernel, n8n, prompts and MCP clients. The rule reference has example code
+  for more rules.
+
+### Fixed
+
+- Slack app-level tokens (`xapp-`) and Stripe test keys are masked in every
+  report. Reports from 2.21.0 and earlier can contain them, for example in
+  the arguments of an MCP server. If you use such a key in code, replace it
+  and delete the stored reports.
+- `urlopen(`, `Popen(` and unused `pathlib` imports are no longer reported
+  as file access.
+- Tools registered on a Python agent or server are no longer reported as
+  undeclared.
+- MCP tools with names such as `get_address` or `get_settings` are no longer
+  treated as writing or changing data.
+
+### Known limits
+
+- A key is recognised by its format only. SafeAI does not check whether it
+  is valid, so an example key that looks real is reported too.
+- A password that is itself a known key, such as `password = "ghp_..."`, is
+  reported twice.
+- Any use of `boto3` is still reported as S3 access
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)).
+- SafeAI's rules read Python source only. Tools in JavaScript and TypeScript
+  are listed for review.
+
+Thanks to anjalisrgi, drdixit, firefly293, manuacharya, npgamesbazar-sudo and
+sarthakshetty94, who contributed to this release.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.21.0 (2026-12-28)
 
 **Secrets are masked in every report, and three more frameworks are
@@ -11,11 +86,14 @@ first.
 
 ### Act on this: secrets in stored reports
 
-SafeAI detected some hardcoded secrets but did not mask them, or masked
-only part of them. Their values could be read in the JSON, SARIF and HTML
-reports, the KYA manifest and the local registry. This affects 2.20.0 and
-earlier versions:
+SafeAI did not mask some hardcoded secrets, or masked only part of them.
+Their values could be read in the JSON, SARIF and HTML reports, the KYA
+manifest and the local registry. This affects 2.20.0 and earlier versions:
 
+- **keys and passwords passed to a call, such as
+  `ChatOpenAI(api_key="sk-...")`** (mainly in the JSON report)
+- secrets in agent configuration and commands: `--password abc`, `Bearer`
+  tokens, `DB_PASS` and similar variables, `auth=("user", "abc")`
 - JSON Web Tokens
 - temporary AWS keys (`ASIA...`)
 - private keys written on one line
@@ -25,9 +103,9 @@ earlier versions:
 - passwords that are very short or contain spaces, commas, braces or
   escaped quotes
 
-If a scan reported `DATA_LEAKAGE` for one of these, treat the secret as
+If scanned code or configuration held one of these, treat the secret as
 exposed to everyone who can open the report, including CI artifacts and
-GitHub code scanning:
+GitHub code scanning. SafeAI did not always report a finding for it.
 
 1. Replace the secret.
 2. Upgrade.
@@ -45,6 +123,12 @@ secret.
   baseline, `--fail-on high --fail-on-new` can fail once, and
   `--fail-on-escalation` and `--fail-on-authority-change` can report the
   tools as new.
+- **`CAP_filesystem` is reported less often.** It was also used for any
+  capability without a rule of its own, such as calling a model. Those
+  findings disappear, or become `CAP_browser` or the new `CAP_other`
+  (medium). A suppression or policy for `CAP_filesystem` does not cover them.
+- **`TOOL_EXCESSIVE_PERMISSIONS` reads the decorator.** `@tool(scopes=["*"])`
+  is now reported. A function with "all" in its name no longer is.
 - **A missing `--suppressions` or `--exceptions` file is an error
   (exit 2).** It used to be read as empty.
 - **A missing output folder for `--ocsf`, `--ssf-set`, `--digest-file` or
@@ -58,14 +142,20 @@ secret.
 
 Review the first result, then write a new baseline.
 
-On 40 example and test projects that use none of the three frameworks,
-findings and gate results are the same with 2.20.0 and 2.21.0.
+We compared 2.20.0 and 2.21.0 on 34 example and test projects that use none
+of the three frameworks. Gate results are the same on all of them. Findings
+are the same on 18; the other 16 lose false `CAP_filesystem` findings, and
+two of these get a `CAP_other` finding.
 
 ### What's new
 
 - **Three framework adapters:** Python MCP servers (`mcp.server`,
   `fastmcp`), Pydantic AI and smolagents. Shell, file and HTTP calls are
   linked to the tool that makes them. SafeAI now has 23 adapters.
+- **Agent tools in JavaScript and TypeScript are listed, for review only.**
+  The report gives the name, file and line of each tool it finds, and the
+  shell, file, network or code-running call it can be followed to. They do
+  not affect findings, scores or gates.
 - **Real severities in GitHub code scanning.** Alerts show Critical, High,
   Medium or Low instead of Warning.
 - **Help text for every `safeai scan` option.**
@@ -81,16 +171,15 @@ findings and gate results are the same with 2.20.0 and 2.21.0.
 
 ### Known limits
 
-- Some capabilities, such as calling a model, are still reported as
-  `CAP_filesystem`
-  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)).
+- A secret is masked for its format or for the name next to it. One with
+  neither, such as `SESSION=abc` or `connect("abc")`, can still appear in a
+  report. Treat reports as confidential.
 - Keys with a known format, such as GitHub tokens, are detected only when
   the variable has a telling name
   ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)).
-- SafeAI reads Python source. TypeScript and other languages are counted,
-  not analysed.
+- SafeAI's rules read Python source only.
 
-Thanks to Alexander683, Arxiel, drdixit, follow-prince, iamsiddharthm,
+Thanks to Adir-html, Alexander683, Arxiel, drdixit, follow-prince, iamsiddharthm,
 imanhaikal and zok213, who contributed to this release.
 
 Full detail in [CHANGELOG.md](../../CHANGELOG.md).

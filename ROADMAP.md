@@ -33,7 +33,7 @@ machine-readable evidence for policy and human review.
 
 Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
-is v2.21.0, 2026-12-28; the benchmark figures, the Credibility track
+is v2.22.0, 2026-12-29; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
 2026-12-07, and the Credibility track again on 2026-12-19; see
 *Repository status* below), not earlier milestone claims:
@@ -248,7 +248,7 @@ authority → REVIEW, with all of the above attached.
 | Plugin SDK, custom rules, control mappings (taxonomy) | SHIPPED AND VERIFIED | entry points, `rules check`, OWASP/NIST mappings |
 | Registry, suppressions, lifecycle, components, dependency inventory + DEP correlation | SHIPPED AND VERIFIED | SQLite registry, export/import, lockfile |
 | Governance signals, dataflow (heuristic), scorecard, SARIF/JSON/terminal | SHIPPED AND VERIFIED | GOV_*, DATAFLOW_* (gate-inert), scorecard opt-in gating |
-| IaC precision/recall, attribution accuracy, escalation precision | **SHIPPED AND VERIFIED (v2.6 hardened)** | hardened measurements published: `docs/benchmarks/authority/VALIDATION_REPORT.md` (58/58 hold; digest `de9cb45150bd39da1ba793cc0b44420f32451e2ffbb474408f792fddb515c64b`; entity discovery calibrated 1.0; attributable-only 1.0; end-to-end 0.4851 with 69/134 unattributed; change P/R/F1 1.0 on 5; escalation P/R/F1 1.0 on 4 with measured corpus false-escalation 0.0; per-class verdict: capability/identity LANE-A CANDIDATE, authority attribution/change/escalation LANE-B, overall NOT LANE-A READY + unknown veto; provenance: 21 independent / 37 migrated). **Current (tool-body attribution, #334; LangGraph file-access fix, #412; MCP domain-matching fix, #437; adversarial fixtures, #429):** 64/64 hold; end-to-end 0.6264 with 65/174 unattributed; change P/R 1.0 on 7; escalation P/R 1.0 on 5 (LANE-A CANDIDATE on this corpus); provenance 37 independent / 27 migrated; digest `dd0d5edc…` |
+| IaC precision/recall, attribution accuracy, escalation precision | **SHIPPED AND VERIFIED (v2.6 hardened)** | hardened measurements published: `docs/benchmarks/authority/VALIDATION_REPORT.md` (58/58 hold; digest `de9cb45150bd39da1ba793cc0b44420f32451e2ffbb474408f792fddb515c64b`; entity discovery calibrated 1.0; attributable-only 1.0; end-to-end 0.4851 with 69/134 unattributed; change P/R/F1 1.0 on 5; escalation P/R/F1 1.0 on 4 with measured corpus false-escalation 0.0; per-class verdict: capability/identity LANE-A CANDIDATE, authority attribution/change/escalation LANE-B, overall NOT LANE-A READY + unknown veto; provenance: 21 independent / 37 migrated). **Current (tool-body attribution, #334; LangGraph file-access fix, #412; MCP domain-matching fix, #437; adversarial fixtures, #429; capabilities without a rule, #513):** 64/64 hold; end-to-end 0.6264 with 65/174 unattributed; change P/R 1.0 on 7; escalation P/R 1.0 on 5 (LANE-A CANDIDATE on this corpus); provenance 37 independent / 27 migrated; digest `f74b98e4…` |
 | Delegation depth (sub-agent scope, indirect authority) | IMPLEMENTED BUT INSUFFICIENTLY VALIDATED (v2.10) | static delegation graph (Claude Code, OpenAI Agents SDK, CrewAI; LangGraph and AutoGen in v2.14) and delegation change types, Lane B; precision pending review (#300); ESC_COMBO proxies kept |
 | CFN/Helm/serverless IaC | IMPLEMENTED BUT INSUFFICIENTLY VALIDATED (v2.16) | `safeai/iac/cloudformation.py`, `serverless.py`, `helm.py`; Lane B; three pending cases |
 | Curated signed packs, component manifests | PLANNED | process work |
@@ -950,11 +950,16 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
-- **v2.21.0** — Detected secrets masked in every report, whatever their
-  format; adapters for Python MCP servers, Pydantic AI and smolagents
+- **v2.22.0** — Well-known API key formats found by shape; tool checks for
+  tool classes, `Tool(func=...)` and Semantic Kernel methods; a Strands
+  Agents adapter (24 in total); `CAP_email`; fewer false findings for file
+  access, undeclared tools and MCP tool names.
+- **v2.21.0** — Secrets masked in every report, also in call arguments and
+  configuration; adapters for Python MCP servers, Pydantic AI and smolagents
   (23 in total); tool checks for `@mcp.tool` and `@agent.tool`; severities
-  in SARIF; an error for a missing suppressions or exceptions file. No new
-  signal.
+  in SARIF; an error for a missing suppressions or exceptions file; a
+  review-only list of JavaScript and TypeScript tools; `CAP_other` for
+  capabilities without a rule of their own.
 - **v2.20.0** — False findings removed from `PROMPT_INJECTION` (now with
   three severities), tool detection, MCP file detection, `CAP_shell` and
   `CAP_code_exec`; repeated findings grouped in the terminal and HTML

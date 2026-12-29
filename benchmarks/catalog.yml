@@ -152,9 +152,11 @@
   kind: scan
   path: tests/fixtures/langchain/representative
   expected_frameworks: [langchain]
-  expected_rules:
-    CAP_filesystem: medium
-  notes: Tool-framework recognition baseline.
+  notes: >-
+    Tool-framework recognition baseline. Until 2026-12-28 this entry also
+    expected CAP_filesystem (medium). The fixture touches no file: the finding
+    came from capabilities without a rule of their own (#513), so the
+    expectation recorded the bug and was removed.
 
 - id: langgraph-conditional
   intent: positive

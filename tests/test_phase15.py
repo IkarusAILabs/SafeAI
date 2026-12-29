@@ -137,6 +137,38 @@ class TestPromptFileAnalyzer:
 # ------------------------------------------------------------------
 
 class TestToolDefAnalyzer:
+    @pytest.mark.parametrize(("decorator", "function_name", "expected"), [
+        ('@tool(scopes=["*"])', "read_calendar", True),
+        ("@tool", "read_all_events", False),
+        ('@tool(permissions="admin")', "read_calendar", True),
+        ('@tool(scopes=["calendar.read"])', "read_calendar", False),
+        ('@tool(\n    scopes=["calendar.read", "all"],\n)', "read_calendar", True),
+        ('@tool(roles=("ADMIN",))', "read_calendar", True),
+        ('@tool(scopes={"calendar.read", "*"})', "read_calendar", True),
+        ('@tool(scopes=["read_all_events"])', "read_calendar", False),
+        ('@tool(permissions="superadmin")', "read_calendar", False),
+        ('@agent.tool(scopes=["*"])', "read_calendar", True),
+        ('@other(scopes=["*"])\n@agent.tool(scopes=["calendar.read"])', "read_calendar", False),
+        ('@tool(name="admin")', "read_calendar", False),
+        ('@other(scopes=["*"])\n@tool', "read_calendar", False),
+        ('@tool(scopes=get_scopes("admin"))', "read_calendar", False),
+    ])
+    def test_tool_excessive_permissions(self, tmp_path, decorator, function_name, expected):
+        source = (
+            "from langchain.tools import tool\n\n"
+            f"{decorator}\n"
+            f"def {function_name}(day: str) -> str:\n"
+            '    """Read events."""\n'
+            "    return day\n"
+        )
+        (tmp_path / "tools.py").write_text(source, encoding="utf-8")
+        report = run_scan(str(tmp_path))
+        findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_EXCESSIVE_PERMISSIONS"]
+        assert len(findings) == int(expected)
+        if expected:
+            assert findings[0]["evidence"] == f"decorator={decorator[1:]}"
+            assert findings[0]["line"] == source[:source.index("def ")].count("\n") + 1
+
     def test_tool_missing_validation(self):
         with tempfile.TemporaryDirectory() as td:
             code = (
@@ -217,6 +249,37 @@ class TestToolDefAnalyzer:
                 report = run_scan(td)
                 findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
                 assert len(findings) == 1, f"expected TOOL_SHELL_ACCESS for:\n{code}"
+
+    @pytest.mark.parametrize(("body", "expected"), [
+        ("return await asyncio.to_thread(subprocess.run, x)", 1),
+        ("return await loop.run_in_executor(None, subprocess.check_output, x)", 1),
+        ("return partial(subprocess.run, check=True)(x)", 1),
+        ("runner = subprocess.Popen\n    return runner(x)", 1),
+        ("return helper(x, shell=True)", 1),
+        ("import subprocess as sp\n    return sp.run(x)", 1),
+        ("from os import system as go\n    return go(x)", 1),
+        ("return await loop.subprocess_shell(factory, x)", 1),
+        ("return os.execvp(x, [x])", 1),
+        ("return psutil.Popen(x)", 1),
+        ("raise subprocess.CalledProcessError(1, x)", 0),
+        ("return helper(x, stdout=subprocess.PIPE)", 0),
+        ("return helper(x, shell=False)", 0),
+        ("return repo.run(x)", 0),
+    ])
+    def test_tool_shell_access_covers_functions_that_are_passed_on(self, body, expected):
+        code = (
+            "import asyncio, os, subprocess\n"
+            "from functools import partial\n"
+            "from langchain.tools import tool\n\n"
+            "@tool\n"
+            "async def run_job(x: str):\n"
+            f"    {body}\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "tools.py", code)
+            report = run_scan(td)
+        findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+        assert len(findings) == expected
 
     def test_tool_dangerous_params(self):
         with tempfile.TemporaryDirectory() as td:

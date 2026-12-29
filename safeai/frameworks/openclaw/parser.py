@@ -12,6 +12,7 @@ import re
 import yaml
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
+from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
 
 _INSTRUCTION_KEYS = ("systemPrompt", "system_prompt", "instructions", "prompt", "content")
@@ -29,8 +30,11 @@ _OPENCLAW_FILE_RE = re.compile(
 )
 
 
-def _scan_capabilities(text, caps, evidence_prefix):
-    """Scan config text for capability keywords, appending to *caps*."""
+def _scan_capabilities(text, caps, evidence_prefix, tool_identity=None):
+    """Scan config text for capability keywords, appending to *caps*.
+
+    ``tool_identity`` names the tool that *text* grants, if it grants one.
+    """
     patterns = (
         (_SHELL_RE, "shell", "Shell", 0.7, "shell reference"),
         (_FILESYSTEM_RE, "filesystem", "Filesystem", 0.7, "filesystem reference"),
@@ -44,6 +48,7 @@ def _scan_capabilities(text, caps, evidence_prefix):
                 name, category, "openclaw",
                 f"{evidence_prefix}: {evidence}",
                 confidence=confidence, source="config",
+                tool_identity=tool_identity,
             ))
 
 
@@ -151,7 +156,10 @@ class OpenClawParser:
             tools.extend(_named_items(data.get(key)))
         result["tools"].extend(tools)
         for tool in tools:
-            _scan_capabilities(tool, caps, f"tool {tool}")
+            _scan_capabilities(
+                tool, caps, f"tool {tool}",
+                make_tool_identity("tool", tool, self.name, source_path=source),
+            )
         if any(_UNRESTRICTED_RE.match(tool.strip()) for tool in tools):
             result["detection_evidence"].append(
                 "unrestricted tool grant (no per-tool scoping)"

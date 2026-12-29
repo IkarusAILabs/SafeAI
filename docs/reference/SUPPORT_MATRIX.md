@@ -43,6 +43,7 @@
 | GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
 | Semantic Kernel | `semantic_kernel` | Semantic Kernel | Python imports |
 | smolagents | `smolagents` | Hugging Face smolagents | Python imports |
+| Strands Agents | `strands` | Strands agents and registered tools | Python imports |
 | Windsurf | `windsurf` | Windsurf IDE config | `.windsurfrules` |
 
 ## Output Formats
@@ -69,7 +70,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: IkarusAILabs/SafeAI@v2.21.0   # pin a release tag or commit SHA
+- uses: IkarusAILabs/SafeAI@v2.22.0   # pin a release tag or commit SHA
   with:
     path: .
     fail-on: critical
@@ -115,7 +116,7 @@
 
 | Category | Rules | Description |
 |----------|-------|-------------|
-| `CAP_*` | 21 | Capability detection |
+| `CAP_*` | 23 | Capability detection |
 | `CC_*` | 10 | Claude Code specific |
 | `DATA_*` | 1 | Data classification |
 | `DATAFLOW_*` | 6 | Data-flow tracking |
