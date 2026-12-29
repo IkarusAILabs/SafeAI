@@ -3,6 +3,76 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.22.0 (2026-12-29)
+
+**More hardcoded API keys are found, and tools written as classes are
+checked.** Some gates can fail on unchanged code, so read *Upgrading* first.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **Known API keys are found whatever the variable is called.** Keys from
+  Anthropic, OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe
+  are reported by their format, in code and in instruction files. If a real
+  key is reported, replace it: it is in your repository.
+- **Some known keys are now critical instead of high:** those from
+  Anthropic, OpenAI, GitHub, GitLab and Stripe, including Stripe test keys.
+  `--fail-on critical` can fail for a key that was already in your report.
+- **Tools written as classes, and functions wrapped by `Tool(func=...)`, are
+  checked** for shell access, risky parameters and missing validation.
+  `--fail-on high --fail-on-new` can fail once.
+- **Tools and capabilities found for the first time:** Strands Agents tools,
+  Semantic Kernel methods, `eval` and `exec` in a tool, commands started
+  with `os.spawn*`, `os.exec*` or `pexpect`, and code that can send email.
+  `--fail-on-escalation` and `--fail-on-authority-change` can report them.
+- **Some undeclared tools count as new once,** because their name was wrong
+  before: `tool:('ref', 'lookup')` is now `tool:lookup`. These findings are
+  low severity.
+- **`--strict-suppressions` exits 1** for a suppression whose finding is
+  gone. Many `CAP_filesystem` findings are. Delete those entries.
+
+Review the first result, then write a new baseline.
+
+We compared 2.21.0 and 2.22.0 on 36 folders from public projects, including
+our own examples (1,966 files). `--fail-on critical` gives the same result on
+all of them. Of 11,794 findings, 587 are gone, 487 of them `CAP_filesystem`,
+and 62 are new, 23 of them only because of a corrected tool name. Three of
+the 36 folders get a new finding of high severity. None contains a key in one
+of the new formats, so this does not show how often those are reported.
+
+### What's new
+
+- **A Strands Agents adapter.** SafeAI now has 24 adapters.
+- **`CAP_email`** (medium) reports code that can send email through
+  `smtplib`, SendGrid, Resend or the Gmail API.
+- **More examples to scan:** AutoGen, CrewAI, Google ADK, LangGraph, Semantic
+  Kernel, n8n, prompts and MCP clients. The rule reference has example code
+  for more rules.
+
+### Fixed
+
+- `urlopen(`, `Popen(` and unused `pathlib` imports are no longer reported
+  as file access.
+- Tools registered on a Python agent or server are no longer reported as
+  undeclared.
+- MCP tools with names such as `get_address` or `get_settings` are no longer
+  treated as writing or changing data.
+
+### Known limits
+
+- A key is recognised by its format only. SafeAI does not check whether it
+  is valid, so an example key that looks real is reported too.
+- A password that is itself a known key, such as `password = "ghp_..."`, is
+  reported twice.
+- Any use of `boto3` is still reported as S3 access
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)).
+- SafeAI's rules read Python source only. Tools in JavaScript and TypeScript
+  are listed for review.
+
+Thanks to anjalisrgi, drdixit, firefly293, manuacharya, npgamesbazar-sudo and
+sarthakshetty94, who contributed to this release.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.21.0 (2026-12-28)
 
 **Secrets are masked in every report, and three more frameworks are
