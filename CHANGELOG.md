@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflows case with an agent definition and one declared action
   group. Corpus grows to 74 cases.
 
+### Fixed
+
+- **`TOOL_SHELL_ACCESS` now checks resolved AST calls instead of raw source text**
+  ([#518](https://github.com/IkarusAILabs/SafeAI/issues/518)). Docstrings,
+  comments, and strings mentioning `subprocess` or `os.system` no longer
+  trigger false positives, while aliased and from-imported shell calls
+  (`from os import system`, `from subprocess import run`,
+  `import subprocess as sp`, `asyncio.create_subprocess_shell`) are
+  detected reliably.
+
 ## [2.22.0] - 2026-12-29
 
 ### Added

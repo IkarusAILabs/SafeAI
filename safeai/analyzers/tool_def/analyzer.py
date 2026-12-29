@@ -10,10 +10,27 @@ Examines tool function bodies in Python code for security risks:
 import ast
 import re
 
-from safeai.analysis.semantic import _name_of
+from safeai.analysis.capabilities import PROCESS_CALLS
+from safeai.analysis.semantic import _name_of, build_semantic_document, resolve_symbol
 from safeai.analyzers import register_analyzer
 
-_SHELL_RE = re.compile(r"subprocess|os\.system|popen|os\.popen|shell\s*=\s*True", re.IGNORECASE)
+_SHELL_CALLS = frozenset({
+    "subprocess.run",
+    "subprocess.call",
+    "subprocess.check_call",
+    "subprocess.check_output",
+    "subprocess.popen",
+    "subprocess.getoutput",
+    "subprocess.getstatusoutput",
+    "os.system",
+    "os.popen",
+    "pty.spawn",
+    "asyncio.create_subprocess_shell",
+    "asyncio.create_subprocess_exec",
+    "asyncio.subprocess.create_subprocess_shell",
+    "asyncio.subprocess.create_subprocess_exec",
+})
+_PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _EXEC_RE = re.compile(r"\bexec\(|\beval\(|os\.system", re.IGNORECASE)
 _WRITE_RE = re.compile(r"\bopen\([^)]*[\"'](?:w|a|x|r\+)[bt+]?[\"']", re.IGNORECASE)
 _DELETE_RE = re.compile(r"\bos\.(remove|unlink|rmdir|removedirs|rename|replace)\b", re.IGNORECASE)
@@ -50,6 +67,7 @@ class ToolDefAnalyzer:
     def run(self, file_cache, rules, agent_models=None, components=None):
         findings = []
         rule_map = {r.get("id"): r for r in (rules or [])}
+        parsed_files = {}
 
         for comp in (components or []):
             if comp.get("type") != "tool":
@@ -62,10 +80,19 @@ class ToolDefAnalyzer:
             if not path.endswith(".py") or not content:
                 continue
 
-            try:
-                tree = ast.parse(content)
-            except Exception:
+            cached = parsed_files.get(path)
+            if cached is None:
+                try:
+                    tree = ast.parse(content)
+                except Exception:
+                    parsed_files[path] = False
+                    continue
+                doc = build_semantic_document(path, content)
+                cached = (tree, doc)
+                parsed_files[path] = cached
+            elif cached is False:
                 continue
+            tree, doc = cached
 
             tool_name = comp.get("name")
             func_nodes = self._tool_bodies(tree, comp)
@@ -100,14 +127,14 @@ class ToolDefAnalyzer:
                     ))
 
                 # --- Shell access ---
-                func_source = ast.get_source_segment(content, func_node) or ""
-                if _SHELL_RE.search(func_source):
+                shell_call = self._find_shell_call(func_node, doc, content)
+                if shell_call is not None:
                     findings.append(_base_finding(
                         "TOOL_SHELL_ACCESS",
                         rule_map.get("TOOL_SHELL_ACCESS", {}),
                         f"Tool function '{tool_name}' invokes shell execution",
                         path, func_node.lineno,
-                        evidence=func_source[:200],
+                        evidence=shell_call[:200],
                         score_contribution=15,
                     ))
 
@@ -158,6 +185,46 @@ class ToolDefAnalyzer:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function_name:
                 return [node]
         return []
+
+    @staticmethod
+    def _find_shell_call(func_node, doc, content):
+        """Return evidence for the first shell-execution call in ``func_node``, or ``None``."""
+        local_imports = {}
+        local_from_imports = {}
+        calls = []
+        for node in ast.walk(func_node):
+            if isinstance(node, ast.Call):
+                calls.append(node)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    local = alias.asname or alias.name.split(".", 1)[0]
+                    local_imports[local] = alias.name
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                for alias in node.names:
+                    if alias.name != "*":
+                        local = alias.asname or alias.name
+                        local_from_imports[local] = f"{node.module}.{alias.name}"
+
+        for node in calls:
+            call_name = _name_of(node.func)
+            if not call_name:
+                continue
+            if call_name in local_from_imports:
+                resolved = local_from_imports[call_name]
+            else:
+                first = call_name.split(".", 1)[0]
+                if first in local_imports:
+                    resolved = f"{local_imports[first]}{call_name[len(first):]}"
+                else:
+                    resolved = resolve_symbol(doc, call_name) or call_name
+            lowered = resolved.lower()
+            if (
+                lowered in _SHELL_CALLS
+                or lowered.endswith((".subprocess_shell", ".subprocess_exec"))
+                or _PROCESS_CALL_RE.search(lowered)
+            ):
+                return ast.get_source_segment(content, node) or resolved
+        return None
 
     @staticmethod
     def _has_input_validation(func_node):
