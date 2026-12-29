@@ -1,0 +1,29 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: an Amazon Bedrock agent definition naming a foundation model and one declared action group, read_notes, with no tool implementation in the case. A declared action group with no implementation grants no shell, filesystem, write or other authority by itself, so no capability is recorded."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": []
+  },
+  "case": "workflows/bedrock_agent",
+  "evidence_refs": [
+    "agent.json"
+  ],
+  "must_fire": [],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Amazon Bedrock researcher agent definition with one declared action group, read_notes, and no tool implementation: no capabilities, no shell or write authority declared.",
+  "tools": [],
+  "truth_schema_version": "2.0",
+  "uncertainty": []
+}
