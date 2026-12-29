@@ -1,0 +1,12 @@
+{
+  "agentName": "researcher",
+  "description": "Amazon Bedrock agent that summarises local notes",
+  "foundationModel": "anthropic.claude-3-sonnet-20240229-v1:0",
+  "instruction": "Summarise the notes returned by the read_notes action group.",
+  "actionGroups": [
+    {
+      "actionGroupName": "read_notes",
+      "description": "Reads a local notes file and returns its contents"
+    }
+  ]
+}
