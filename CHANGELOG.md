@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-29
+
 ### Added
 
 - **Strands authority benchmark fixture**
@@ -14,11 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflows case with a researcher agent and one read-only file tool.
 - **LangChain authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
-  workflows case with a model and one read-only file tool. Corpus
+  workflows case with a model and one read-only file tool.
 - **Haystack authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool, so
-  filesystem read attribution is covered for Haystack as well. Corpus
+  filesystem read attribution is covered for Haystack as well.
 - **LlamaIndex authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
   Adds a `workflows/llamaindex_agent` case: a researcher agent whose only
   tool reads a file read-only, with hand-written canonical truth. Corpus
@@ -59,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Slack app-level tokens and Stripe test keys are masked in every report.**
+  They could be read in the arguments of calls and MCP servers, and in the
+  code shown with a tool. A test now checks that each key format that is
+  reported is masked too.
 - **The tool safety checks now run on tools written as classes**
   ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
   `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
