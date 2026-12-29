@@ -467,3 +467,21 @@ def test_integration_output_is_deterministic(tmp_path):
     second = _scan_code(tmp_path, files)
     assert first["tool_implementation"] == second["tool_implementation"]
     assert _orphan_findings(first) == _orphan_findings(second)
+
+
+def test_rewording_kept_the_identity_of_an_undeclared_tool():
+    """Baselines and suppressions written by 2.21.0 still match."""
+    from safeai.kya.fingerprints import compute_fingerprint, fingerprint_finding
+
+    components = [{"type": "tool", "subtype": "decorated_function", "name": "lookup",
+                   "file": "agent.py", "line": 4}]
+    findings, _ = map_tool_implementations(_report([], components))
+    finding = next(f for f in findings if f["rule_id"] == "TOOL_ORPHAN_IMPLEMENTED")
+    fingerprint_finding(finding)
+
+    assert finding["fingerprint"] == compute_fingerprint(
+        "TOOL_ORPHAN_IMPLEMENTED", "agent.py", 4,
+        "Tool 'tool:lookup' is implemented but not declared in any skill, "
+        "workflow, or MCP configuration")
+    assert "agent, server" in finding["message"]
+    assert "identity_evidence" not in finding

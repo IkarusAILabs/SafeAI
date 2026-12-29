@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Strands authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **LangChain authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a model and one read-only file tool. Corpus
+- **Haystack authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for Haystack as well. Corpus
+- **LlamaIndex authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
+  Adds a `workflows/llamaindex_agent` case: a researcher agent whose only
+  tool reads a file read-only, with hand-written canonical truth. Corpus
+  grows to 70 cases.
 - **smolagents authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
@@ -29,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
   reported even without a telling variable name, in code and instruction
   files, with the value masked in evidence.
+  This includes Slack user and app-level tokens. Names that only contain a key
+  prefix, such as `disk_live_...`, are not reported. **Scans can newly fail:**
+  Anthropic, OpenAI, GitHub, GitLab and Stripe keys are critical, and a scan
+  fails on critical findings by default.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
@@ -68,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
   `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
   `@tools.tool` definitions are still reported.
+  Those findings keep their identity although their text changed, so baselines
+  and suppressions still match them.
 - **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
   `pexpect` are reported as `CAP_shell`**
   ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
