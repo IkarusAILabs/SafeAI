@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
   execution of the tool whose body starts them. Lookalikes such as
   `multiprocessing.set_start_method("spawn")` are not.
+- **`urlopen(`, `Popen(` and unused `pathlib` are no longer file access.** The
+  text search behind `CAP_filesystem` matched inside longer names. In Python it
+  also matched comments, type annotations, `webbrowser.open` and `pathlib` in
+  code that only builds path names. None of these is reported now. When a file
+  does use files in a way the search cannot see, such as `path.read_text()` or
+  `tempfile`, its first `pathlib` import is still reported. **Scores and
+  baselines can change:** there are fewer medium findings, and none is added or
+  moved. A few files whose only finding was accidental, such as `os.makedirs`
+  beside `urlopen(`, are no longer reported.
 
 ## [2.21.0] - 2026-12-28
 
