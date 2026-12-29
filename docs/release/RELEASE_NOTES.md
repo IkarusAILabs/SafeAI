@@ -36,7 +36,7 @@ Review the first result, then write a new baseline.
 We compared 2.21.0 and 2.22.0 on 36 folders from public projects, including
 our own examples (1,966 files). `--fail-on critical` gives the same result on
 all of them. Of 11,794 findings, 587 are gone, 487 of them `CAP_filesystem`,
-and 62 are new, 23 of them only because of a corrected tool name. Three of
+and 62 are new, 21 of them only because of a corrected tool name. Three of
 the 36 folders get a new finding of high severity. None contains a key in one
 of the new formats, so this does not show how often those are reported.
 
