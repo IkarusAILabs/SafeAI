@@ -64,9 +64,14 @@ PATTERNS = {
     "GOOGLE_API_KEY": re.compile(r"AIza[A-Za-z0-9_-]{35}"),
     "HUGGINGFACE_TOKEN": re.compile(r"hf_[A-Za-z0-9]{34,}"),
     "SLACK_TOKEN": re.compile(
-        r"(?<![A-Za-z0-9])(?:xox[baprs]-|xapp-)" + _MIXED + r"[A-Za-z0-9-]{10,}"
+        # Numeric ids, then a random part that has a digit in it. User tokens
+        # (xoxp-) end in lower-case hex, so upper case can't be required.
+        r"(?<![A-Za-z0-9])(?:xox[baprs]-(?:[0-9]+-)+|xapp-[0-9]+-[A-Z0-9]+-[0-9]+-)"
+        r"(?=[A-Za-z]*[0-9])[A-Za-z0-9]{10,}"
     ),
-    "STRIPE_SECRET_KEY": re.compile(r"[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
+    "STRIPE_SECRET_KEY": re.compile(
+        r"(?<![A-Za-z0-9])[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"
+    ),
 }
 
 _KNOWN_KEY_NAMES = (

@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
   reported even without a telling variable name, in code and instruction
   files, with the value masked in evidence.
+  This includes Slack user and app-level tokens. Names that only contain a key
+  prefix, such as `disk_live_...`, are not reported. **Scans can newly fail:**
+  Anthropic, OpenAI, GitHub, GitLab and Stripe keys are critical, and a scan
+  fails on critical findings by default.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
