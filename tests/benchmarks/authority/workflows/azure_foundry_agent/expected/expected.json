@@ -1,0 +1,57 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: an Azure AI Foundry agent definition naming a model deployment and one declared tool, read_notes, with no tool implementation in the case. The only authority the definition itself grants is access to the Azure cloud service, and it cannot be attributed to the declared tool, so it is recorded as unresolved. No shell, filesystem or write authority is declared."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "unresolved",
+        "capability": "cloud_service",
+        "tool": null
+      }
+    ],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "cloud_service"
+      }
+    ]
+  },
+  "case": "workflows/azure_foundry_agent",
+  "evidence_refs": [
+    "agent.yaml"
+  ],
+  "must_fire": [],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Azure AI Foundry researcher agent definition with one declared tool, read_notes, and no tool implementation: cloud service authority recorded as unresolved, no shell or write authority declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "cloud_service"
+        }
+      ],
+      "tool_key": "unknown:unattributed"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "cloud_service"
+    }
+  ]
+}
