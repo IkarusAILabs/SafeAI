@@ -302,9 +302,9 @@ SafeAI fingerprints capabilities at the framework object level and via fallback 
 
 > **Note:** A capability is detected wherever the evidence lives — through a
 > framework adapter, a direct pattern detector (for example Docker,
-> Kubernetes, S3, Slack, Jira, browser automation, GCP), or MCP
+> Kubernetes, S3, Slack, email, Jira, browser automation, GCP), or MCP
 > configuration analysis. Capabilities that only MCP configuration exposes
-> today (e.g. email, human approval gates) are still flagged — the tool is
+> today (e.g. human approval gates) are still flagged — the tool is
 > reported with an unattributed identity rather than a guessed owner.
 
 ---
