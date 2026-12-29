@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
+  ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
+  `map_tool_implementations()` now treats Python call-argument registrations
+  (`tools=[...]`, `tools=(...)`, `tool=...`, `ToolNode([...])`,
+  `bind_tools([...])`, `add_tool(...)`, including simple assignment
+  indirection) and instance-bound decorators (`@mcp.tool`, `@mcp.tool(...)`,
+  `@agent.tool`, `@agent.tool_plain`) as declarations for implemented tools,
+  while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
+  `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
+  `@tools.tool` definitions are still reported.
 - **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
   `pexpect` are reported as `CAP_shell`**
   ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell

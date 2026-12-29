@@ -687,7 +687,9 @@ class ScanOrchestrator:
         # with their implementations and surface orphan states.
         from safeai.analysis.tool_implementation import map_tool_implementations
 
-        impl_findings, tool_impl_summary = map_tool_implementations(self.report)
+        impl_findings, tool_impl_summary = map_tool_implementations(
+            self.report, semantic_docs=self.semantic_docs, root=self.directory
+        )
         if impl_findings:
             for finding in impl_findings:
                 self.findings.append(finding)

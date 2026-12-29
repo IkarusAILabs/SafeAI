@@ -1430,16 +1430,16 @@ scanning file content directly.
 | Field | Value |
 |-------|-------|
 | **Rule ID** | `TOOL_ORPHAN_IMPLEMENTED` |
-| **Description** | Tool implemented but not declared in any skill, workflow, or MCP configuration |
+| **Description** | Tool implemented but not declared in any agent, server, skill, workflow, or MCP configuration |
 | **Severity** | Low |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | — (not set by [`map_tool_implementations`](../../safeai/analysis/tool_implementation.py); no score-affecting contribution) |
-| **Detection** | A tool implementation found in code has no matching reference from any skill, workflow, or MCP configuration |
+| **Detection** | A tool implementation found in code has no matching reference from any agent/server registration (for example `tools=[...]`, `tool=...`, `ToolNode([...])`, `bind_tools([...])`, `add_tool(...)`, `@mcp.tool`, or `@agent.tool`), skill, workflow, or MCP configuration. Standalone `@tool` / `@function_tool` / `@tool_plain` decorators and module-qualified decorators such as `@tools.tool` (where the prefix is imported as a module or package) are not treated as registrations on their own. |
 
 **Why it matters:** An implemented-but-undeclared tool is either dead code or a capability the agent can reach without it appearing in any reviewed declaration — a gap between what configuration review would catch and what the code actually provides.
 
-**Recommendation:** Declare the tool in the relevant skill/workflow/MCP configuration, or remove the dead implementation if it is no longer used.
+**Recommendation:** Register the tool on an agent or server, declare it in the relevant skill/workflow/MCP configuration, or remove the dead implementation if it is no longer used.
 
 ---
 
