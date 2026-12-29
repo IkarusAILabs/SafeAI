@@ -34,6 +34,7 @@ we deliberately do not overclaim coverage.
 | smolagents | AST + imports | Agents (`CodeAgent`, `ToolCallingAgent`, `MultiStepAgent`), `@tool` / `Tool` tools, models | Code execution (Shell), browser, external APIs | Minimal | Experimental |
 | OpenAI Agents SDK | AST + metadata + regex | Agents, tools, handoffs, MCP | Multi-agent, delegation, MCP | Partial | Partial |
 | Pydantic AI | AST imports (`pydantic_ai*`) | Agents (`Agent`), models, tools (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) | External APIs, shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
+| Strands Agents | AST imports (`strands`) | Agents (`Agent`), registered tools, custom tool names, ready-made tools, static tool lists | Shell, filesystem, HTTP (via shared tool bodies) | Minimal | Experimental |
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
 | Azure AI Foundry | Configuration | Tools, models from YAML | Cloud | Minimal | Experimental |
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
@@ -546,6 +547,7 @@ the community and cover the most common patterns for each framework.
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing, tool grants, capability scanning, and MCP references |
 | Pydantic AI | `tests/test_pydantic_ai_framework.py` | `tests/fixtures/pydantic_ai/representative/agent.py` | `pydantic_ai` agent/model/tool detection (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) and tool-body capability attribution |
+| Strands Agents | `tests/test_strands_framework.py` | `tests/fixtures/strands/representative/agent.py` | Import detection, agent and tool extraction, ready-made tools, static tool lists, renamed tools and shell execution attribution |
 | MCP Server (Python) | `tests/test_mcp_server_framework.py` | `tests/fixtures/mcp_server/representative/server.py` | `mcp.server.fastmcp`, `fastmcp`, and `mcp.server.lowlevel` server/tool detection and tool-body capability attribution |
 
 Thanks to @adnqcr7-code for framework detection tests (PRs #59, #61, #62, #63)

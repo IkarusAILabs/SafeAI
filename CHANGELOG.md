@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Strands Agents framework adapter (`strands`)**
+  ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
+  Strands imports and recognises agents, registered tools, declared tool
+  names, ready-made tools, and simple static tool lists. Uses shared
+  tool-body analysis for capability attribution.
 - **`CAP_email`** (medium) reports code that can send email
   ([#523](https://github.com/IkarusAILabs/SafeAI/issues/523)): `smtplib`,
   SendGrid, Resend, and sending through the Gmail API. The email node of an
