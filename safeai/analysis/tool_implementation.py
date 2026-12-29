@@ -485,6 +485,11 @@ def map_tool_implementations(report, semantic_docs=None, root=None):
                     f"Tool '{key}' is implemented but not declared in any agent, "
                     "server, skill, workflow, or MCP configuration"
                 ),
+                # The wording up to 2.21.0, which baselines and suppressions hold.
+                "identity_evidence": (
+                    f"Tool '{key}' is implemented but not declared in any skill, "
+                    "workflow, or MCP configuration"
+                ),
                 "confidence": 0.6,
                 "source": "tool_implementation_mapping",
                 "file": impl.get("path") or "",
