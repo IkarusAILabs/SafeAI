@@ -18,7 +18,7 @@ python -m safeai scan examples/multi-agent --no-registry --all-findings
 
 The scan recognises the `crewai` framework and reports two
 agents/workflows. At the time of writing it reports a risk score of
-79, with 0 critical, 2 high, 28 medium, 6 low and 2 info findings.
+81, with 0 critical, 2 high, 28 medium, 3 low and 2 info findings.
 
 The main findings are:
 
