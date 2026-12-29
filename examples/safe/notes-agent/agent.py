@@ -37,6 +37,7 @@ agent = Agent(
     backstory="A careful assistant that can only read its own notes folder.",
     tools=[read_notes],
     max_iter=max_iterations,
+    max_execution_time=timeout,
 )
 
 task = Task(
