@@ -357,7 +357,7 @@
   owasp_llm: LLM06
 
 - id: TOOL_ORPHAN_IMPLEMENTED
-  description: Tool implemented but not declared in any skill, workflow, or MCP configuration
+  description: Tool implemented but not declared in any agent, server, skill, workflow, or MCP configuration
   severity: low
   owasp_llm: LLM06
 
