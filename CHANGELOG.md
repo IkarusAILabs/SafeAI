@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `"tools": ["read_file", "write_file"]`, file access was recorded once and
   for no tool. Each tool now has its own access. With an older baseline,
   `--fail-on-escalation` can fail once, because these tools count as new.
+- **One OpenAI Agents SDK agent is no longer reported as multi-agent.** Every
+  `Agent(...)` call was reported as `multi_agent`. The file now has to show
+  more: a second agent, an agent built in a loop or copied, a handoff, or an
+  agent used as a tool. The benchmark case `workflows/openai_agents_agent`
+  expected the wrong result and is corrected.
 
 ## [2.22.0] - 2026-12-29
 
