@@ -81,7 +81,7 @@ def _literal_value(node):
             if isinstance(kk, str):
                 out[kk] = vv
         return out
-    if isinstance(node, ast.List):
+    if isinstance(node, (ast.List, ast.Tuple)):
         return [_literal_value(i) for i in node.elts]
     return None
 
@@ -126,6 +126,9 @@ def build_semantic_document(path, content, module_name=""):
     return _build_semantic_document(path, content, module_name)
 
 
+_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
 @lru_cache(maxsize=_DOCUMENT_CACHE_SIZE)
 def _build_semantic_document(path, content, module_name):
     doc = SemanticDocument(path=path, module_name=module_name)
@@ -151,7 +154,7 @@ def _build_semantic_document(path, content, module_name):
                     doc.assignments[target.id] = value
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             doc.assignments[node.target.id] = _literal_value(node.value)
-        elif isinstance(node, ast.FunctionDef):
+        elif isinstance(node, _FUNCTION_NODES):
             doc.functions[node.name] = {
                 "line": node.lineno,
                 "decorators": [_name_of(d) for d in node.decorator_list if _name_of(d)],
@@ -178,13 +181,13 @@ def _build_semantic_document(path, content, module_name):
                 "kwargs": kwargs,
                 "args": [_literal_value(a) for a in node.args],
             }
+            if (any(kw.arg is None for kw in node.keywords)
+                    or any(isinstance(a, ast.Starred) for a in node.args)):
+                call["unpacked"] = True
             if id(node) in owners:
                 call["function"] = owners[id(node)]
             doc.calls.append(call)
     return doc
-
-
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def _call_owners(tree):

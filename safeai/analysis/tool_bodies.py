@@ -10,7 +10,8 @@ detected (the forms are framework-neutral, so a parser only opts in):
 
 - a decorator whose last name is one of :data:`TOOL_DECORATORS`
   (``@tool``, ``@tool("name")``, ``@function_tool``, ``@kernel_function``,
-  ``@ai_function``, AutoGen's ``register_for_llm``);
+  ``@ai_function``, AutoGen's ``register_for_llm``), on a module-level
+  function or on a class method (Semantic Kernel plugins);
 - a tool constructor (:data:`TOOL_CONSTRUCTORS`) given the function as
   ``func=``, ``fn=``, ``function=``, ``coroutine=`` or its first positional
   argument; ``ToolNode([f, g])``;
@@ -30,9 +31,11 @@ and stay as the parser reports them. Nothing is executed or imported.
 """
 
 import ast
+import re
 
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
+    PROCESS_CALLS,
     dedupe_capabilities,
     is_file_call,
     make_capability,
@@ -40,15 +43,19 @@ from safeai.analysis.capabilities import (
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.analysis.tool_identity import make_tool_identity
 
-TOOL_DECORATORS = frozenset({"tool", "function_tool", "kernel_function", "ai_function",
-                             "register_for_llm", "register_for_execution"})
+TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function", "ai_function",
+                             "register_for_llm", "register_for_execution", "call_tool"})
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
-                               "from_defaults", "ToolNode"})
+                               "from_defaults", "ToolNode", "add_tool", "tool",
+                               "add_function"})
 TOOL_BASES = frozenset({"BaseTool"})
+_QUALIFIED_TOOL_BASES = {"Tool": ("smolagents",)}
 _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-_SHELL = ("subprocess", "os.system", "os.popen", "popen", "os.exec", "pty.spawn")
+_SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
+_CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
+_PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
 
 
@@ -111,6 +118,89 @@ def _refs(node):
     return []
 
 
+def _module_imports(tree):
+    """Collect top-level ``import``, ``from ... import``, star-import modules, and local defs."""
+    imports = {}
+    from_imports = {}
+    star_modules = set()
+    local_defs = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".", 1)[0]
+                imports[local] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            for alias in node.names:
+                if alias.name == "*":
+                    if node.level == 0 and base:
+                        star_modules.add(base)
+                else:
+                    local = alias.asname or alias.name
+                    from_imports[local] = f"{base}.{alias.name}" if base else alias.name
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            local_defs.add(node.name)
+    return imports, from_imports, star_modules, local_defs
+
+
+def _matches_prefix(module_name, prefixes):
+    return any(module_name == p or module_name.startswith(f"{p}.") for p in prefixes)
+
+
+def _is_tool_base(base, imports, from_imports, star_modules, local_defs):
+    name = _call_name(base)
+    if not name:
+        return False
+    if _last(name) in TOOL_BASES:
+        return True
+    if "." in name:
+        first, rest = name.split(".", 1)
+        if first in from_imports:
+            resolved = f"{from_imports[first]}.{rest}"
+        elif first in imports:
+            resolved = f"{imports[first]}.{rest}"
+        else:
+            resolved = name
+    else:
+        resolved = from_imports.get(name, name)
+    if "." in resolved:
+        module_part, attr = resolved.rsplit(".", 1)
+        prefixes = _QUALIFIED_TOOL_BASES.get(attr)
+        return bool(prefixes and _matches_prefix(module_part, prefixes))
+    prefixes = _QUALIFIED_TOOL_BASES.get(resolved)
+    return bool(
+        prefixes
+        and resolved not in local_defs
+        and any(_matches_prefix(m, prefixes) for m in star_modules)
+    )
+
+
+def _class_tool_units(tree):
+    imports, from_imports, star_modules, local_defs = _module_imports(tree)
+    units = {}
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and any(
+            _is_tool_base(b, imports, from_imports, star_modules, local_defs)
+            for b in node.bases
+        ):
+            declared = next((_literal_str(s.value) for s in node.body
+                             if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None
+                             and any(isinstance(t, ast.Name) and t.id == "name"
+                                     for t in (s.targets if isinstance(s, ast.Assign)
+                                               else [s.target]))), None)
+            units.setdefault(node.name, declared or node.name)
+    return units
+
+
+def tool_class_units(content):
+    """``{class_name: tool_name}`` for classes recognised as agent tools."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+    return _class_tool_units(tree)
+
+
 def tool_units(content):
     """``{unit: tool_name}``: functions and classes this source registers as tools.
 
@@ -122,35 +212,38 @@ def tool_units(content):
     except (SyntaxError, ValueError):
         return {}
     functions = {n.name for n in tree.body if isinstance(n, _FUNCTION_NODES)}
-    units = {}
+    units = _class_tool_units(tree)
 
     def add(unit, name=None):
-        if unit in functions or unit in classes:
+        if unit in functions:
             units.setdefault(unit, name or unit)
 
-    classes = set()
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and any(_last(_call_name(b)) in TOOL_BASES
-                                                  for b in node.bases):
-            classes.add(node.name)
-            declared = next((_literal_str(s.value) for s in node.body
-                             if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None
-                             and any(isinstance(t, ast.Name) and t.id == "name"
-                                     for t in (s.targets if isinstance(s, ast.Assign)
-                                               else [s.target]))), None)
-            add(node.name, declared)
-
-    for node in tree.body:
-        if not isinstance(node, _FUNCTION_NODES):
-            continue
+    def decorated_name(node):
         for dec in node.decorator_list:
             if _last(_call_name(dec)) not in TOOL_DECORATORS:
                 continue
-            name = None
             if isinstance(dec, ast.Call):
-                name = _literal_str(_kwarg(dec, "name")) or (
-                    _literal_str(dec.args[0]) if dec.args else None)
-            add(node.name, name)
+                return _literal_str(_kwarg(dec, "name")) or (
+                    _literal_str(dec.args[0]) if dec.args else None) or node.name
+            return node.name
+        return None
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            name = decorated_name(node)
+            if name is not None:
+                add(node.name, name)
+        elif isinstance(node, ast.ClassDef) and node.name not in units:
+            # Semantic Kernel plugins register decorated methods, not the
+            # class. Each method is its own unit, keyed as the semantic
+            # document names its calls ("Class.method"), so an undecorated
+            # method of the same class stays unattributed.
+            for method in node.body:
+                if not isinstance(method, _FUNCTION_NODES):
+                    continue
+                name = decorated_name(method)
+                if name is not None:
+                    units.setdefault(f"{node.name}.{method.name}", name)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -197,7 +290,7 @@ def _in_function(call, lambdas):
 
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, file and HTTP calls in function bodies.
+    """Capabilities of the shell, code, file and HTTP calls in function bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -211,7 +304,11 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if any(s in name for s in _SHELL):
+        if name in _CODE_EXEC:
+            caps.append(make_capability("code_exec", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
+        elif any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
@@ -231,15 +328,17 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
 
 def tool_records(units, doc):
     """Tool entries for a parser's ``tools`` list, one per registered unit."""
-    return [{"name": name, "line": (doc.functions.get(unit) or doc.classes.get(unit) or {}).get("line"),
+    return [{"name": name,
+             "line": (doc.functions.get(unit) or doc.classes.get(unit)
+                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line"),
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
 #: Capabilities this module reports for function bodies; a parser's own
 #: unattributed copy of one is dropped when every call behind it is in a
 #: function body (it is now reported, with its line, from here).
-BODY_CAPABILITIES = frozenset({"shell_execution", "filesystem_access", "package_manager",
-                               "external_apis"})
+BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_access",
+                               "package_manager", "external_apis"})
 
 
 def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):

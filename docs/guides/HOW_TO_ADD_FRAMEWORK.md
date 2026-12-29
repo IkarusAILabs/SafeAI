@@ -35,6 +35,18 @@ safeai/frameworks/my_framework/
 
 ## Step 1: Implement `detect()`
 
+Steps 1 and 2 use these helpers, so import them at the top of `parser.py`:
+
+```python
+from safeai.analysis.capabilities import dedupe_capabilities, make_capability
+from safeai.analysis.semantic import (
+    build_semantic_document,
+    resolve_symbol,
+    resolve_symbol_origin,
+)
+from safeai.analysis.tool_calls import ToolCalls
+```
+
 Check whether a file belongs to your framework. Use multiple strategies:
 
 ```python
@@ -86,6 +98,7 @@ def parse(self, path, content, scan_ctx=None):
     workflows = []
     capabilities = []
 
+    tool_calls = ToolCalls(doc, content, scan_ctx)
     for call in doc.calls:
         resolved = resolve_symbol(doc, call["name"])
         origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -94,7 +107,7 @@ def parse(self, path, content, scan_ctx=None):
         if lname.endswith("agent"):
             agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {})})
 
-        if "tool" in lname:
+        if tool_calls.is_tool(call):  # safeai.analysis.tool_calls; the letters "tool" also match itertools
             tools.append({"name": call["name"], "line": call.get("line")})
 
         if "run" in lname or "execute" in lname:
@@ -123,7 +136,7 @@ def parse(self, path, content, scan_ctx=None):
 
 ## Step 3: Register the Parser
 
-Decorate the class — no engine file needs editing:
+Decorate the class:
 
 ```python
 from safeai.frameworks import register_parser
@@ -134,9 +147,19 @@ class MyFrameworkParser:
     ...
 ```
 
-`discover_parsers()` picks it up automatically. For out-of-tree
-distribution, expose the class through the `safeai.parsers`
-entry-point group instead of modifying SafeAI.
+The decorator only runs when the module is imported, so also import the
+class in `discover_parsers()` in `safeai/frameworks/__init__.py`, next to
+the other built-in parsers:
+
+```python
+from safeai.frameworks.my_framework.parser import MyFrameworkParser  # noqa: F401
+```
+
+Without this line SafeAI ignores the adapter and shows no error.
+`tests/test_parser_discovery.py` fails when it is missing.
+
+For out-of-tree distribution, expose the class through the
+`safeai.parsers` entry-point group instead of modifying SafeAI.
 
 ---
 
@@ -186,8 +209,9 @@ def test_parse_returns_expected_structure(tmp_path):
 - [ ] `detect()` works with imports, dependencies, and regex fallback
 - [ ] `parse()` returns a complete Normalized Agent Model
 - [ ] Tests cover positive detection, negative detection, and parse output
-- [ ] Parser is decorated with `@register_parser` (or exposed via the
-  `safeai.parsers` entry-point group for out-of-tree packs)
+- [ ] Parser is decorated with `@register_parser` and imported in
+  `discover_parsers()` (or exposed via the `safeai.parsers` entry-point
+  group for out-of-tree packs)
 - [ ] Framework is added to `README.md` and `FRAMEWORK_SUPPORT.md`
 - [ ] All existing tests still pass (`python -m pytest`)
 

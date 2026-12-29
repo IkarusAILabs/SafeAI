@@ -14,6 +14,8 @@ This report measures SafeAI on a fixed offline corpus (64 cases: 64 passed, 0 mi
 
 Entity rows verify harness calibration against reviewed truth: they move only when the scanner or the truth changes, which is their scientific use. They are not product accuracy guarantees. Coverage here equals recall (detection has no unresolvable marking); the attribution section below is where coverage bites.
 
+Agent names in the truth are the function that creates the agent, such as `Agent` or `initialize_agent`, as the scanner reports it. They are not the names or roles given in the code, and agents of one framework created by the same function count once per case. The agents row therefore cannot show whether SafeAI names or counts agents correctly.
+
 | Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | agents | 34 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
@@ -23,7 +25,7 @@ Entity rows verify harness calibration against reviewed truth: they move only wh
 | grants | 20 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | relationships | 133 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9568 |
 | statements | 18 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| rule-level detection (rules only, not authority) | 67 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
+| rule-level detection (rules only, not authority) | 63 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
 
 ## Attribution
 
@@ -54,7 +56,7 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 - Evidence completeness: 1.0 (82/82)
 - UNKNOWN recall: 1.0 (40/40; UNKNOWN/UNVERIFIED_LINK/PARTIAL/INFERRED/UNRESOLVED all stay expressed, never downgraded to safe)
 - UNVERIFIED handling: UNVERIFIED_LINK verdicts and unlinked pools preserved (see UNKNOWN recall); repo-level links without tool-scoped need stay UNKNOWN, never MATCH.
-- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest dd0d5edc7669c7e9e47bd9c5850445ffeed7b5c0d43951dff4928c11bafbda50)
+- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043)
 - Unknown/unresolved observed: 19
 
 ## Gold provenance

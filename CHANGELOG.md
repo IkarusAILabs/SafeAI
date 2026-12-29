@@ -7,13 +7,302 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The benchmark report says what the agent score does not show.** Agent
+  names in the truth are the function that creates the agent, such as
+  `Agent`, not the names in the code. The score of 34/34 does not measure
+  whether SafeAI names or counts agents correctly. No result changed.
+
 ### Added
 
 - **`safeai scan --csv PATH`** writes findings as a flat CSV report
   (`rule_id,severity,file,line,message,risk_category,remediation`) for
-  spreadsheet and SIEM-ingest workflows.
+  spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
+  a spreadsheet could run as a formula start with `'`.
+- **Google ADK authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+  Corpus grows to 76 cases.
+- **CrewAI authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Amazon Bedrock authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with an agent definition and one declared action
+  group. Corpus grows to 74 cases.
+- **Agents in the JSON report carry the name the code gives them.** For
+  AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and
+  Pydantic AI, each agent in `agent_models` now has `declared_name`, for
+  example `Researcher` next to the existing `name`, `Agent`.
+  `declared_name_status` says whether the name is `literal`, `unresolved`
+  (only known at run time) or `absent`. The existing names, agent IDs,
+  registry entries, baselines and findings do not change.
+
+### Fixed
+
+- **Dify and Azure AI Foundry files are no longer reported for a word in
+  their text.** A description such as "Never makes an http request" was
+  reported as `CAP_http`, and "Azure" in a description as cloud access.
+  Descriptions, prompts and the agent's name no longer count; node types,
+  tool names, URLs, code and other settings still do. A tool whose access is
+  only stated in its description is listed, but without a capability.
+- **Access in OpenClaw files belongs to the tool that is named.** With
+  `"tools": ["read_file", "write_file"]`, file access was recorded once and
+  for no tool. Each tool now has its own access. With an older baseline,
+  `--fail-on-escalation` can fail once, because these tools count as new.
+- **One OpenAI Agents SDK agent is no longer reported as multi-agent.** Every
+  `Agent(...)` call was reported as `multi_agent`. The file now has to show
+  more: a second agent, an agent built in a loop or copied, a handoff, or an
+  agent used as a tool. The benchmark case `workflows/openai_agents_agent`
+  expected the wrong result and is corrected.
+
+## [2.22.0] - 2026-12-29
+
+### Added
+
+- **Strands authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **LangChain authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a model and one read-only file tool.
+- **Haystack authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for Haystack as well.
+- **LlamaIndex authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
+  Adds a `workflows/llamaindex_agent` case: a researcher agent whose only
+  tool reads a file read-only, with hand-written canonical truth. Corpus
+  grows to 70 cases.
+- **smolagents authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Semantic Kernel authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a notes plugin and one read-only file tool, so
+  filesystem read attribution is covered for Semantic Kernel as well.
+- **OpenAI Agents authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)).
+  Adds a `workflows/openai_agents_agent` case: a researcher agent whose only
+  tool reads a file read-only, with hand-written canonical truth. Corpus
+  grows to 66 cases.
+- **AutoGen authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool, so
+  filesystem read attribution is covered for AutoGen as well.
+- **Well-known API key formats** are now recognised by shape alone
+  ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)): Anthropic,
+  OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
+  reported even without a telling variable name, in code and instruction
+  files, with the value masked in evidence.
+  This includes Slack user and app-level tokens. Names that only contain a key
+  prefix, such as `disk_live_...`, are not reported. **Scans can newly fail:**
+  Anthropic, OpenAI, GitHub, GitLab and Stripe keys are critical, and a scan
+  fails on critical findings by default.
+- **Strands Agents framework adapter (`strands`)**
+  ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
+  Strands imports and recognises agents, registered tools, declared tool
+  names, ready-made tools, and simple static tool lists. Uses shared
+  tool-body analysis for capability attribution.
+- **`CAP_email`** (medium) reports code that can send email
+  ([#523](https://github.com/IkarusAILabs/SafeAI/issues/523)): `smtplib`,
+  SendGrid, Resend, and sending through the Gmail API. The email node of an
+  n8n workflow has this rule now instead of `CAP_other`.
+
+### Fixed
+
+- **Slack app-level tokens and Stripe test keys are masked in every report.**
+  They could be read in the arguments of calls and MCP servers, and in the
+  code shown with a tool. A test now checks that each key format that is
+  reported is masked too.
+- **The tool safety checks now run on tools written as classes**
+  ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
+  `TOOL_MISSING_VALIDATION` check the `_run`/`_arun` method of a
+  `BaseTool` subclass, the `forward` method of a smolagents `Tool`, and
+  the function wrapped by `Tool(name=..., func=...)`, the same as an
+  `@tool` function. **Projects using tool classes can get new findings**
+  where the class version was previously unchecked.
+- **Semantic Kernel tools written as class methods are recognised**
+  ([#515](https://github.com/IkarusAILabs/SafeAI/issues/515)). A
+  `@kernel_function` method of a plugin class is listed as a tool with the
+  calls in its own body, so a method that runs a command is reported with
+  shell execution and the "no agent tool was recognised" warning is gone.
+  Undecorated methods of the same class stay unattributed.
+- **`eval` and `exec` in a tool body are reported as that tool's code execution**
+  ([#517](https://github.com/IkarusAILabs/SafeAI/issues/517)). Only the exact
+  built-in names count, so `model.eval()` is not code execution.
+- **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
+  ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
+  `map_tool_implementations()` now treats Python call-argument registrations
+  (`tools=[...]`, `tools=(...)`, `tool=...`, `ToolNode([...])`,
+  `bind_tools([...])`, `add_tool(...)`, including simple assignment
+  indirection) and instance-bound decorators (`@mcp.tool`, `@mcp.tool(...)`,
+  `@agent.tool`, `@agent.tool_plain`) as declarations for implemented tools,
+  while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
+  `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
+  `@tools.tool` definitions are still reported.
+  Those findings keep their identity although their text changed, so baselines
+  and suppressions still match them.
+- **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
+  `pexpect` are reported as `CAP_shell`**
+  ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
+  execution of the tool whose body starts them. Lookalikes such as
+  `multiprocessing.set_start_method("spawn")` are not.
+- **`urlopen(`, `Popen(` and unused `pathlib` are no longer file access.** The
+  text search behind `CAP_filesystem` matched inside longer names. In Python it
+  also matched comments, type annotations, `webbrowser.open` and `pathlib` in
+  code that only builds path names. None of these is reported now. When a file
+  does use files in a way the search cannot see, such as `path.read_text()` or
+  `tempfile`, its first `pathlib` import is still reported. **Scores and
+  baselines can change:** there are fewer medium findings, and none is added or
+  moved. A few files whose only finding was accidental, such as `os.makedirs`
+  beside `urlopen(`, are no longer reported.
+- **Read-only MCP tool names no longer escalate to write, mutate, or execute
+  from unrelated substrings** ([#445](https://github.com/IkarusAILabs/SafeAI/issues/445)).
+  `_mode_from_tool_name()` now matches whole verb tokens, agent nouns
+  (`deleter`, `remover`, `uploader`, `installer`), inflections, and verb affixes
+  on single lowercase compound names (`deleteuser`, `droptable`, `runcommand`,
+  `executesql`, `shellexec`, `sendemail`, `uploadfile`) while keeping
+  lookalikes (`document_retrieval`, `get_address`, `postgres_list`,
+  `get_settings`, `compute_total`, `dropdown_options`) as `read`.
+
+## [2.21.0] - 2026-12-28
+
+### Added
+
+- **Agent tools in JavaScript and TypeScript are listed, for review only.** A
+  report on a TypeScript agent used to name no tool at all. It now gives the
+  name, file and line of the tools it finds: Vercel AI SDK, OpenAI Agents SDK,
+  LangChain, Mastra and MCP server definitions, tool classes, hand-written
+  tool objects, and tools given to a model as plain data (`type: "function"`,
+  `functionDeclarations`, `input_schema`). The JSON report has them under `script_tools`, the HTML report
+  as a table, and the other outputs as a count with examples. Where the calls of
+  a tool can be followed, at most three deep, to a shell, file, network or
+  code-running call, the tool shows that call and the path to it; otherwise
+  what it can do is reported as not determined. Findings, scores, gates, exit codes and the
+  `incomplete` status of such a project do not change. No new dependency.
+- **`CAP_other`** (medium) reports a capability that has no rule of its own,
+  such as email or a cloud service, under its own name.
+- **smolagents framework adapter**
+  ([#486](https://github.com/IkarusAILabs/SafeAI/issues/486)). Detects
+  `smolagents` imports, extracts `CodeAgent`, `ToolCallingAgent`,
+  `MultiStepAgent`, `@tool` functions, `Tool` subclasses, and model
+  references, and attributes tool-body capabilities plus `CodeAgent`
+  code-execution risk.
+- **Pydantic AI framework adapter (`pydantic_ai`)**
+  ([#485](https://github.com/IkarusAILabs/SafeAI/issues/485)). SafeAI now
+  detects Pydantic AI agents via `pydantic_ai` AST imports, recognises tools
+  registered with `@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`,
+  and `FunctionToolset`, and attributes shell, filesystem, and HTTP calls
+  inside those tools.
+- **Python MCP server adapter (`mcp_server`)**
+  ([#484](https://github.com/IkarusAILabs/SafeAI/issues/484)). SafeAI now
+  detects Python MCP servers using `mcp.server` (`mcp.server.fastmcp`,
+  `mcp.server.lowlevel`) or `fastmcp` via AST imports and attributes shell,
+  filesystem, and HTTP calls inside registered tools to those tools.
+- **`safeai scan --help` descriptions for core scan options**
+  ([#479](https://github.com/IkarusAILabs/SafeAI/issues/479)). Added help text
+  and defaults for `directory`, `--sarif`, `--json`, `--html`, `--rules`,
+  `--fail-on`, and `--verbose`, along with a regression test ensuring every
+  `scan` argument defines help text.
+- **Severity in SARIF reports**
+  ([#483](https://github.com/IkarusAILabs/SafeAI/issues/483)). Each result has
+  a `level` and each rule a `security-severity`, so GitHub code scanning shows
+  Critical, High, Medium or Low instead of **Warning** for every alert. A rule
+  with findings of several severities gets the highest one. Findings, scores
+  and exit codes do not change.
+
+### Fixed
+
+- **Secrets in call arguments and configuration are masked too.** The JSON
+  report showed the arguments of calls as they are in the code, so
+  `ChatOpenAI(api_key="...")` put the key in the report. Command options
+  (`--password abc`), `Bearer` tokens, variables such as `DB_PASS` in
+  `.mcp.json` and `auth=("user", "...")` could be read in the JSON, SARIF and
+  HTML reports, the manifest and the registry. The whole result is now masked
+  once, before any output is made from it. A value is also masked for the name
+  of its field. Rules, severities, fingerprints and agent IDs do not change.
+- **Tool permission findings now inspect decorator arguments.** Wildcard,
+  `all`, and `admin` permission values are detected, including in multiline
+  decorators, without flagging function names containing those words.
+- **An agent that only calls a model is no longer reported as accessing files**
+  ([#513](https://github.com/IkarusAILabs/SafeAI/issues/513)). A capability
+  without a rule of its own was reported as `CAP_filesystem`. How an agent is
+  built (model, memory, planner, delegation, retrieval, MCP connections) now
+  gives no capability finding; the report still lists it under the agent and in
+  the tool surface. A framework's browser capability is reported as
+  `CAP_browser`, and other access as `CAP_other`. **Findings, scores and
+  baselines can change:** false `CAP_filesystem` findings disappear, and a
+  suppression or policy on `CAP_filesystem` does not match `CAP_other`.
+- **Detected secrets are masked in every report.** SafeAI
+  detected some hardcoded secrets but showed them, in full or in part, in the
+  JSON, SARIF and HTML reports, the manifest and the local registry: JSON Web
+  Tokens, temporary AWS keys (`ASIA...`), private keys written on one line,
+  connection strings without a user name or with `@` in the password, long
+  base64 or hex values of a `...key`, and passwords that are very short or
+  contain spaces, commas or braces. These are now masked, as are GitHub,
+  GitLab, Google, Hugging Face and Stripe keys on a reported line. Masked
+  values shorter than 12 characters no longer show their first four.
+  Findings, scores and fingerprints do not change, so baselines and
+  suppressions still match. **Reports and registries written by earlier
+  versions are not changed:** if one may contain a real secret, delete it and
+  replace the secret.
+- **An email address or URL in `CLAUDE.md` is no longer read as a tool
+  mention.** `me@example.com` listed a tool called `example`.
+- **smolagents adapter no longer reports classes imported from other libraries as smolagents agents, models, or web tools** ([#503](https://github.com/IkarusAILabs/SafeAI/issues/503)). Calls such as `from mylib import CodeAgent` in a file that imports `smolagents` no longer trigger `CAP_shell`, while `from smolagents import ...`, `import smolagents as sa`, `from smolagents.agents import ...`, and `from smolagents import *` remain recognised.
+- **smolagents `Tool` subclasses now have shell, file, and HTTP calls in their methods attributed to the tool**
+  ([#502](https://github.com/IkarusAILabs/SafeAI/issues/502)). Only classes
+  inheriting from `smolagents`'s `Tool` are recognised, so unrelated `Tool`
+  base classes from other libraries are not misattributed.
+- **Check `@mcp.tool`, `@agent.tool`, and `@agent.tool_plain` tools for shell access, dangerous parameters, and missing validation**
+  ([#501](https://github.com/IkarusAILabs/SafeAI/issues/501)).
+  `_extract_tool_definitions()` in `safeai/analysis/components.py` now checks
+  the trailing decorator segment and includes `tool_plain`, so projects using
+  attribute tool decorators such as MCP or Pydantic AI tools can receive new
+  `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS`, and `TOOL_MISSING_VALIDATION`
+  findings.
+- **`mcp_server` adapter no longer flags FastMCP client-only imports (`fastmcp.Client`, `fastmcp.client.*`) as MCP servers**
+  ([#504](https://github.com/IkarusAILabs/SafeAI/issues/504)). Files that import
+  both `Client` and `FastMCP` or `import fastmcp` are still detected.
+- **`SKILL_HARDCODED_SECRET` points at the line of the secret.** It pointed
+  at the line that defines the skill, which could be far from the secret.
+  Severity, message and fingerprint do not change, so baselines and
+  suppressions still match. The fingerprint is still computed from the line
+  of the skill.
+- **`safeai scan` validates output directories for `--ocsf`, `--ssf-set`, `--digest-file`, and `--experimental-attestation` before scanning.**
+  Missing or non-directory parent paths now print a one-line error and exit
+  with code 2 before the scan starts instead of failing with a traceback
+  afterward.
+- **`safeai benchmark` exits with code 2 when `--case` matches no cases or `--corpus` is empty.**
+  Previously an unknown `--case` or an empty `--corpus` directory printed
+  `all 0 cases hold` and exited 0. It now prints a one-line error naming the
+  unmatched value and exits with code 2.
+- **A mistyped `--suppressions` or `--exceptions` path is an error.** A file
+  that did not exist was read as empty, so the scan ran without it and said
+  nothing. The scan now stops before it starts, with exit code 2. The default
+  files under `.safeai/` remain optional.
+- **`import logging, subprocess` no longer counts as running a shell** when
+  only `logging` is used. Using any module from the same import line kept the
+  line as a high `CAP_shell` finding. An import stays reported when it is the
+  only sign of a call, as in `import logging, subprocess as sp` with
+  `sp.run()`. Findings are only removed, so a gate that compares with a
+  baseline does not fail. With `--strict-suppressions`, delete a suppression
+  whose finding is gone.
+
+## [2.20.0] - 2026-12-28
+
+### Added
+
 - **`safeai scan --all-findings`** prints one terminal entry per finding,
   as earlier versions did.
+- **A warning when a project can run commands but no tool was recognised.**
+  An agent whose shell tool is written as its own class was reported with an
+  empty tool list and nothing to say that tools could be missing. The
+  terminal, HTML, scorecard, PR comment and coverage notes now say so and
+  name up to three locations, also in the new optional field
+  `analysis_completeness.unrecognised_tools` (JSON, manifest, SARIF).
+  Findings, scores, status, exit codes and `--strict-analysis` do not change.
 
 ### Changed
 
@@ -35,9 +324,88 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A JSON report works as a baseline when a finding contains a secret.**
+  SafeAI recomputed each fingerprint from the report's evidence, where
+  secrets are already masked. The result could differ from the stored
+  fingerprint, so the finding was reported as new and `--fail-on-new`
+  failed on unchanged code. The stored fingerprint is now used. Reports
+  without one, and manifest baselines, work as before.
+- **`PROMPT_INJECTION` reports only text that a model reads.** Any Python
+  line with an f-string or `.format()` and the letters "input", "request" or
+  "response" was a critical finding, so log lines, exceptions and URLs made
+  up most critical findings. The string must now reach a chat message, a
+  prompt argument, a model call, or a variable or function named as a
+  prompt. In the product code of eight public projects 1,225 findings become
+  36. Text that passes through another function before it becomes a prompt is
+  no longer reported. Claude Code command files and Python files that do not
+  parse are matched as before.
+- **`PROMPT_INJECTION` has three severities.** Critical is kept for text
+  that looks user-supplied inside system instructions. The same text in
+  another prompt is medium, and any other value is low.
+  **Upgrade note** for both: findings are only removed or lowered, never
+  added or moved, and fingerprints do not change, so a gate that compares
+  with a baseline does not fail. The risk score can rise, and a policy that
+  blocks on a critical `PROMPT_INJECTION` blocks less often. With
+  `--strict-suppressions`, delete a suppression whose finding is gone.
+- **Naming `subprocess` no longer counts as running a shell.** Imports, type
+  annotations, comments, docstrings and constants such as
+  `subprocess.DEVNULL` each gave a high `CAP_shell` finding in Python files.
+  Calls, including one inside an annotation, functions handed on
+  (`partial(subprocess.run)`) and strings stay reported, and an import
+  stays when it is the only sign of a call (`import subprocess as sp`).
+- **`exec(` and `eval(` no longer match inside a longer name,** such as
+  `updated_noexec(` or `literal_eval(`, in `CAP_code_exec`.
+  **Upgrade note** for both: findings are only removed, never added or moved,
+  so a gate that compares with a baseline does not fail. The risk score can
+  rise. With `--strict-suppressions`, delete a suppression whose finding is
+  gone.
+- **Calls are no longer reported as tools because their name contains
+  "tool".** The OpenAI Agents, LangChain, CrewAI and Microsoft parsers
+  matched the letters anywhere in the resolved name, so `itertools.count()`,
+  `functools.partial()` and `ToolMessage()` each got a full set of
+  `GOV_*_MISSING` findings. A call now counts when it refers to a documented
+  tool constructor, factory or decorator, a class derived from a tool base,
+  or a function that returns or registers a tool. Unclear cases, such as a
+  project's own `SearchTool`, are kept. On three public repositories
+  findings went from 2,068 to 2,038, 6,437 to 4,289 and 39,914 to 16,262.
+  Tool authority did not change on any of them. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** some real tools are found for the first time, or under
+  their own name instead of their parameter list: LangGraph functions under
+  a nested or renamed `@tool`, and classes whose tool base is in another
+  file. With an earlier baseline `--fail-on-new` can report their
+  `GOV_*_MISSING` findings on unchanged files. Review them once, then
+  refresh the baseline. Removed findings do not fail a gate that compares
+  with a baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry.
+- **JSON and YAML files are no longer read as MCP configuration because
+  they mention "mcp".** Lockfiles, translations, compiler paths and test
+  recordings each got `MCP_AUTH_MISSING`, `MCP_PERMISSIONS_MISSING` and
+  `MCP_SCHEMA_REQUIRED`. A file now counts when it defines servers or
+  tools, at any depth and whatever its name, or is named like
+  `mcp.json`. `docs/reference/MCP_SECURITY.md` lists the shapes. Files of
+  other types, and CI workflows, are treated as before. On LibreChat,
+  findings went from 3,319 to 791, and on OpenHands from 450 to 394. No
+  finding was added except the count of MCP files. The evidence comes from
+  repositories outside the C-2 study, whose scanner is pinned.
+  **Upgrade note:** removed findings do not fail a gate that compares with
+  an earlier baseline, and the risk score can rise. With
+  `--strict-suppressions` the scan exits 1 while a suppression names the
+  fingerprint of a finding that is gone: delete that entry. A format
+  SafeAI does not recognise
+  is no longer picked up by a mention alone: name the file `*mcp.json` or
+  `*mcp.yaml` to have it checked.
 - **A missing `--rules` folder is now an error (exit 2)** instead of
   silently falling back to built-in rules, so CI cannot pass with custom
   rules never loaded. The one-line error names the invalid path.
+- **Missing report output directories now fail before scanning (exit 2)**
+  ([#444](https://github.com/IkarusAILabs/SafeAI/issues/444)). Passing
+  `--json`, `--sarif`, `--html`, `--manifest`, or `--pr-comment` with a
+  missing parent directory now prints a one-line error naming the option
+  and directory without a traceback or creating the directory. Plain
+  filenames and the project's own `.safeai/` directory on fresh projects
+  continue to work.
 - **A scan no longer reads as complete when most of the source was never
   read.** A TypeScript agent with a shell tool beside a two-field
   `package.json` was reported as `complete` with a score of 100, and

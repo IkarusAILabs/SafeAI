@@ -76,7 +76,7 @@ jobs:
           persist-credentials: false
 
       - name: Run SafeAI
-        uses: IkarusAILabs/SafeAI@v2.19.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.22.0   # pin a release tag or commit SHA
         with:
           path: .
           fail-on: critical

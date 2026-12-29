@@ -54,7 +54,7 @@ review; treat AST-level findings as high-signal.
 | 12 | Browser Automation | Browser | Configuration | medium |
 | 13 | GitHub Integration | GitHub | Configuration | medium |
 | 14 | Slack Integration | Slack | Configuration | medium |
-| 15 | Email Integration | Email | Configuration | medium |
+| 15 | Email Integration | Email | Configuration + Regex | medium |
 | 16 | RAG / Retrieval | RAG | Configuration | medium |
 | 17 | Human Approval | Human Approval | Configuration | medium |
 | 18 | Autonomous Loops | Autonomy | Regex | high |
@@ -72,11 +72,13 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - AST: Framework tool definitions containing shell-related keywords (e.g., `subprocess`, `os.system`, `popen`)
-- Regex: Lines matching `subprocess`, `os\.system`, `popen` in any source file
+- AST: Calls in tool functions to these, to the `os.exec*` and `os.spawn*` families, to `os.posix_spawn` and to `pexpect`
+- Regex: Lines matching any of these in any source file
 
 **Evidence examples:**
 - `subprocess.run("ls")`
 - `os.system("rm -rf /")`
+- `pexpect.run(cmd)`
 - Tool definition with `shell=True`
 
 **Risk:** An agent with shell execution capabilities can run arbitrary operating system commands. This enables data exfiltration, privilege escalation, lateral movement, and persistence.
@@ -99,7 +101,7 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - AST: Tool definitions with filesystem operations (`open()`, `os.remove`, `os.write`, `pathlib`)
-- Regex: Lines matching `open(`, `os\.remove`, `os\.write`, `pathlib`
+- Regex: Lines matching `open(`, `os\.remove`, `os\.write`, `pathlib` as whole names (not `urlopen(` or `Popen(`); in Python, comments, annotations and `pathlib` without any file access do not count
 
 **Evidence examples:**
 - `open("/etc/passwd", "r")`
@@ -311,7 +313,9 @@ review; treat AST-level findings as high-signal.
 - **OWASP LLM:** LLM06
 
 **Detection:**
-- AST: OpenAI Agents `Agent()`, CrewAI `Agent()`
+- AST: OpenAI Agents SDK files with more than one agent, an agent built in a
+  loop or copied, a handoff, or an agent used as a tool. A single `Agent()` is
+  not reported.
 - Confidence: 0.75
 
 **Evidence examples:**
@@ -401,10 +405,12 @@ review; treat AST-level findings as high-signal.
 
 **Detection:**
 - MCP Configuration: Tool names containing `smtp`, `email`, `mail`
+- Regex (`CAP_email`): `smtplib`, `sendgrid`, `resend` and sending through the Gmail API
 
 **Evidence examples:**
 - MCP tool: `send_email`
 - MCP resource: `smtp_config`
+- `smtplib.SMTP("mail.example.com").send_message(message)`
 
 **Risk:** Email integrations can send phishing emails, exfiltrate data via email, and compromise email accounts.
 

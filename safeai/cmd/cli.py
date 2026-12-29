@@ -59,18 +59,48 @@ def _build_parser():
     sub = parser.add_subparsers(dest="command")
 
     scan = sub.add_parser("scan", help="Statically scan a directory for AI agent capabilities and risks")
-    scan.add_argument("directory")
-    scan.add_argument("--sarif", default="report.sarif")
-    scan.add_argument("--json", dest="json_path")
-    scan.add_argument("--csv", dest="csv_path",
-                      help="Write findings as CSV rows to PATH")
-    scan.add_argument("--html", dest="html_path")
+    scan.add_argument("directory", help="Target project directory to scan")
+    scan.add_argument(
+        "--sarif",
+        default="report.sarif",
+        help='SARIF 2.1.0 output file path (default: report.sarif in the current '
+             'directory; pass "" to disable)',
+    )
+    scan.add_argument(
+        "--json",
+        dest="json_path",
+        help="Write the JSON scan report to this path",
+    )
+    scan.add_argument(
+        "--csv",
+        dest="csv_path",
+        help="Write the findings as CSV, one row per finding, to this path",
+    )
+    scan.add_argument(
+        "--html",
+        dest="html_path",
+        help="Write a self-contained HTML report to this path",
+    )
     scan.add_argument("--architecture", action="store_true", default=True, help="Include architecture diagram in HTML report")
     scan.add_argument("--no-architecture", action="store_false", dest="architecture", help="Omit architecture diagram from HTML report")
     scan.add_argument("--architecture-mermaid", action="store_true", default=False, help="Include interactive Mermaid diagram (requires internet)")
-    scan.add_argument("--rules")
-    scan.add_argument("--fail-on", default="critical", choices=["critical", "high", "medium"])
-    scan.add_argument("--verbose", action="store_true")
+    scan.add_argument(
+        "--rules",
+        help="Custom rules YAML directory merged with built-in rules "
+             "(default: <scan-root>/.safeai/rules if present)",
+    )
+    scan.add_argument(
+        "--fail-on",
+        default="critical",
+        choices=["critical", "high", "medium"],
+        help="Minimum finding severity to fail the scan with exit 1 "
+             "(default: critical)",
+    )
+    scan.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose debug logging output",
+    )
     scan.add_argument("--all-findings", action="store_true",
                       help="Print one terminal entry per finding instead of grouping repeated "
                            "governance and capability findings. Reports and gates are unaffected")

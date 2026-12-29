@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import csv
 
+import pytest
+
 from safeai.cmd.cli import main
+from safeai.report import json_report
 from safeai.report.csv_report import CSV_COLUMNS, write_csv
 
 
@@ -110,3 +113,33 @@ def test_scan_csv_flag_writes_report_end_to_end(tmp_path, monkeypatch):
     assert out.is_file()
     first_line = out.read_text(encoding="utf-8").splitlines()[0]
     assert first_line == ",".join(CSV_COLUMNS)
+
+
+@pytest.mark.parametrize("text", ["=cmd.py", "+1", "-x", "@SUM(A1)", "\t=1", "\r=1"])
+def test_write_csv_does_not_export_formulas(tmp_path, text):
+    path = tmp_path / "formula.csv"
+    write_csv({"findings": [{"rule_id": "R", "file": text, "line": -1, "message": text}]}, path)
+    row = _read_rows(path)[1]
+    assert (row[2], row[4]) == ("'" + text, "'" + text)
+    assert row[3] == "-1"
+
+
+def test_write_csv_masks_secrets(tmp_path):
+    key = "ghp_" + "a1B2c3" * 6
+    path = tmp_path / "secret.csv"
+    write_csv({"findings": [{"rule_id": "R", "message": f"connect({key})"}]}, path)
+    assert key not in path.read_text(encoding="utf-8")
+
+
+def test_failed_write_keeps_the_earlier_report(tmp_path, monkeypatch):
+    path = tmp_path / "report.csv"
+    path.write_text("earlier\n", encoding="utf-8")
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(json_report, "_replace", fail)
+    with pytest.raises(OSError, match="disk full"):
+        write_csv({"findings": []}, path)
+    assert path.read_text(encoding="utf-8") == "earlier\n"
+    assert [entry.name for entry in tmp_path.iterdir()] == ["report.csv"]

@@ -9,12 +9,14 @@ model references, and cloud model capabilities.
 
 import re
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
     resolve_symbol,
     resolve_symbol_origin,
 )
+from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
 
 
@@ -65,16 +67,17 @@ class MicrosoftAgentFrameworkParser:
                 module_name = scan_ctx.get("module_by_file", {}).get(path, "")
                 import_graph = scan_ctx.get("import_graph")
             doc = build_semantic_document(path, content, module_name=module_name)
+            tool_calls = ToolCalls(doc, content, scan_ctx)
             for call in doc.calls:
                 resolved = resolve_symbol(doc, call["name"])
                 origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
                 lname = (resolved or call["name"]).lower()
                 if "agent" in lname:
-                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **declared_name(call, resolved, packages=("agent_framework",), methods=("as_agent", "create_agent"))})
                 if "run" in lname or "workflow" in lname:
                     workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                     planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
-                if "tool" in lname or "function" in lname:
+                if "function" in lname or tool_calls.is_tool(call):
                     tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 if "prompt" in lname:
                     prompts.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})

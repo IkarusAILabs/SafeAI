@@ -91,15 +91,23 @@ def fingerprint_finding(finding):
 
     Returns the fingerprint. Idempotent: an existing fingerprint is kept
     so re-processing never churns identities.
+
+    ``identity_line``, when an analyzer sets it, is hashed in place of
+    ``line`` and removed. It lets a reported line be corrected without
+    changing the identity that baselines and suppressions hold.
+    ``identity_evidence`` does the same for a reworded message.
     """
+    identity_line = finding.pop("identity_line", finding.get("line"))
+    identity_evidence = finding.pop(
+        "identity_evidence", finding.get("evidence") or finding.get("message") or "")
     existing = finding.get("fingerprint")
     if existing:
         return existing
     fp = compute_fingerprint(
         finding.get("rule_id"),
         finding.get("file"),
-        finding.get("line"),
-        finding.get("evidence") or finding.get("message") or "",
+        identity_line,
+        identity_evidence,
     )
     finding["fingerprint"] = fp
     finding.setdefault("finding_id", fp)

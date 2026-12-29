@@ -222,6 +222,11 @@
   severity: medium
   owasp_llm: LLM06
 
+- id: CAP_email
+  description: Email integration capability detected
+  severity: medium
+  owasp_llm: LLM06
+
 - id: CAP_jira
   description: Jira integration capability detected
   severity: low
@@ -249,6 +254,11 @@
 
 - id: CAP_gcp
   description: Google Cloud Platform capability detected
+  severity: medium
+  owasp_llm: LLM06
+
+- id: CAP_other
+  description: Capability without a rule of its own, such as a cloud service
   severity: medium
   owasp_llm: LLM06
 
@@ -352,7 +362,7 @@
   owasp_llm: LLM06
 
 - id: TOOL_ORPHAN_IMPLEMENTED
-  description: Tool implemented but not declared in any skill, workflow, or MCP configuration
+  description: Tool implemented but not declared in any agent, server, skill, workflow, or MCP configuration
   severity: low
   owasp_llm: LLM06
 

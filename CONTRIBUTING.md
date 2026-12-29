@@ -148,7 +148,8 @@ chore: update dependency versions
 
 We are grateful to everyone who contributes to SafeAI.
 
-This list names contributors with three or more merged pull requests. Work by
+This list names contributors for high-impact work, such as a framework adapter, a
+new detection, or a fix that changes results for many projects. Work by
 other contributors is in the
 [merged pull requests](https://github.com/IkarusAILabs/SafeAI/pulls?q=is%3Apr+is%3Amerged).
 
@@ -161,6 +162,15 @@ other contributors is in the
 | [@tyza66](https://github.com/tyza66) | Authority-gate fail-closed audit: per-side access-mode provenance, diff-gate blind warning covering flag and policy-file gates, diff-dependent gates that fail closed (PRs #257, #258, #260, #335) |
 | [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
+| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Issue forms, labels guide matched to the real labels, SARIF upload validated in GitHub code scanning and documented (PRs #471, #472, #474) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options, tool calls and imports resolved correctly for smolagents (PRs #489, #490, #497, #498, #506, #507, #511) |
+| [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
+| [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config adapters (PR #159) |
+| [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
+| [@zok213](https://github.com/zok213) | smolagents adapter (PR #500) |
+| [@manuacharya](https://github.com/manuacharya) | Strands Agents adapter (PR #496) |
+| [@firefly293](https://github.com/firefly293) | Tools registered in code with an agent or MCP server are no longer reported as orphans (PR #539) |
+| [@drdixit](https://github.com/drdixit) | Detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541) |
 
 Your contributions help make AI safer for everyone. Thank you!
 

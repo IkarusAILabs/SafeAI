@@ -193,7 +193,7 @@ analyzers:
 
 ### 6. Framework Adapters (`frameworks/*/parser.py`)
 
-20 adapter packages: LangGraph, CrewAI, LangChain, Semantic Kernel, OpenAI Agents,
+24 adapter packages: Strands Agents, smolagents, Pydantic AI, MCP Server (Python), LangGraph, CrewAI, LangChain, Semantic Kernel, OpenAI Agents,
 Microsoft Agent, Azure AI Foundry, Bedrock Agent, Claude Code, Google ADK,
 Mastra, Haystack, LlamaIndex, Dify, n8n, AutoGen, Cursor Rules, Windsurf,
 OpenClaw, Copilot. Each implements `detect()` and
@@ -287,7 +287,7 @@ prepare: collect_files (.py/.json/.yaml/.yml + dependency manifests)
 load_sources: semantic documents (AST) + import graph
     │
     ▼
-parse_frameworks: all 20 parsers on all files (no mutual exclusion)
+parse_frameworks: all 24 parsers on all files (no mutual exclusion)
     │
     ▼
 extract_components: component extraction + parser aggregation + capabilities

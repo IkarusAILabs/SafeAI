@@ -24,10 +24,17 @@ cannot tell you is essential to using its results responsibly.
 ## Coverage caveats
 
 - **Only Python source is analysed** — source in other languages, such as
-  TypeScript, and Jupyter notebooks are counted but not read. When they
+  TypeScript, and Jupyter notebooks are counted but not analysed. Agent tools
+  in JavaScript and TypeScript are listed for review only. Their calls are
+  followed at most three deep, and for most tools nothing is found: that means
+  "not determined", not "no access". The list can miss tools. When unread files
   outnumber the Python files read, the analysis is `incomplete`; below that
   the scan can still say `complete`, with the count beside it. See
   "Source code SafeAI cannot read" in `USER_GUIDE.md`.
+- **Tools declared outside a supported framework are not listed** — for
+  example tools written as a project's own classes. If no tool at all was
+  recognised and the code can run commands or code, the report says so. See
+  "Tools SafeAI does not recognise" in `USER_GUIDE.md`.
 - **Dynamic language patterns** — agents constructed via factories, dynamic
   imports, decorators, metaprogramming, or custom wrappers may reduce
   discovery coverage.

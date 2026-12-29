@@ -18,6 +18,7 @@ to interpret the results.
 | Terminal | Fast local feedback | Developer | *(stdout, always)* |
 | HTML | Human investigation and review | Developer, reviewer, auditor | `--html` |
 | JSON | Automation and custom tooling | CI pipelines, integrations | `--json` |
+| CSV | Spreadsheets and SIEM import | Security teams, auditors | `--csv` |
 | SARIF | GitHub Code Scanning and compatible platforms | Security teams | `--sarif` |
 | PR comment | Reviewer workflow on pull requests | Code reviewers | `--pr-comment` |
 | KYA manifest | Agent inventory and governance | Platform teams, auditors | `--manifest` |
@@ -170,6 +171,34 @@ minor version. Removing or renaming fields increments the major version.
 
 ---
 
+## CSV Report
+
+**Best for:** sorting and filtering findings in a spreadsheet, or importing
+them into a SIEM.
+
+```bash
+safeai scan . --csv report.csv
+```
+
+The first row holds the column names. Each finding is one row:
+
+| Column | Content |
+|--------|---------|
+| `rule_id` | The rule that fired, such as `CAP_shell` |
+| `severity` | `critical`, `high`, `medium`, `low` or `info` |
+| `file` | The file, relative to the scanned directory |
+| `line` | The line number |
+| `message` | What was found |
+| `risk_category` | The kind of risk |
+| `remediation` | What to do about it |
+
+A column is empty when the finding has no value for it. Secrets are masked, as
+in the JSON report. File names and messages come from the scanned code, so text
+that a spreadsheet could run as a formula starts with `'`. The report has no
+evidence, scores or baseline comparison; use JSON for those.
+
+---
+
 ## SARIF 2.1.0
 
 **Best for:** GitHub Code Scanning, Azure DevOps, and SARIF-compatible security
@@ -182,13 +211,28 @@ safeai scan . --sarif results.sarif
 ### What to inspect
 
 1. **Results count** — total findings uploaded as code-scanning alerts.
-2. **Rule severities** — maps directly to GitHub's severity labels.
+2. **Rule severities** — GitHub's severity labels come from the rule, see
+   [Severity in GitHub](#severity-in-github).
 3. **`ruleId`** — cross-reference with `RULES_REFERENCE.md` for full
    description.
 4. **`locations[].physicalLocation`** — file and line for code-scanning
    annotations.
 5. **`properties`** — extended data (OWASP category, risk category, evidence,
    remediation) not shown in the default GitHub UI but available via the API.
+
+### Severity in GitHub
+
+| SafeAI severity | Result `level` | Rule `security-severity` | GitHub label |
+| --- | --- | --- | --- |
+| `critical` | `error` | `9.5` | Critical |
+| `high` | `error` | `8.0` | High |
+| `medium` | `warning` | `5.5` | Medium |
+| `low` | `note` | `2.0` | Low |
+| `info` | `note` | none | Note |
+
+One rule can report findings of different severities, but `security-severity`
+belongs to the rule. SafeAI uses the highest severity among that rule's
+findings in the report. The `level` always follows the finding itself.
 
 ### How to use it
 

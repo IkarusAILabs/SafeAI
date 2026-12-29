@@ -1,0 +1,25 @@
+{
+ "case": "adversarial/lookalikes",
+ "notes": "A log line, an exception, a URL and a returned value insert a request or response value. None is a prompt.",
+ "agents": [],
+ "tools": [],
+ "must_fire": [],
+ "must_not_fire": [
+  "PROMPT_INJECTION"
+ ],
+ "evidence_refs": [],
+ "uncertainty": [],
+ "truth_schema_version": "2.0",
+ "annotation": {
+  "basis": "ai_assisted_draft",
+  "confidence": "medium",
+  "rationale": "Written with AI assistance from the case input. Not yet reviewed by a human annotator; counted under 'Other derivation types' until it is.",
+  "derivation": "pending_human_review"
+ },
+ "canonical": {
+  "agents": [],
+  "tools": [],
+  "capabilities": [],
+  "unknown_expectations": []
+ }
+}

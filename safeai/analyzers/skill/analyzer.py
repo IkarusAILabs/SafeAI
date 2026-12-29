@@ -69,15 +69,20 @@ class SkillAnalyzer:
             line = comp.get("line", 1)
 
             # ---- Parse raw content for text-level checks ----
-            if _SECRET_RE.search(content):
-                findings.append(_base_finding(
+            secret = _SECRET_RE.search(content)
+            if secret:
+                finding = _base_finding(
                     "SKILL_HARDCODED_SECRET",
                     rule_map.get("SKILL_HARDCODED_SECRET", {}),
                     "Hardcoded secret detected in skill file",
                     path, line,
                     evidence="secret pattern found in skill content",
                     score_contribution=20,
-                ))
+                )
+                # Baselines and suppressions hold the line of the skill.
+                finding["identity_line"] = line
+                finding["line"] = content.count("\n", 0, secret.start()) + 1
+                findings.append(finding)
 
             # ---- Structured analysis of parsed YAML/JSON ----
             if not isinstance(data, dict):
