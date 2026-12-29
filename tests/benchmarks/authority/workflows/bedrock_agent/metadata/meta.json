@@ -1,1 +1,1 @@
-{"case": "workflows/bedrock_agent", "category": "workflows", "description": "Amazon Bedrock agent definition with one declared action group; cloud service authority, no shell or write authority.", "version": "v2.6"}
+{"case": "workflows/bedrock_agent", "category": "workflows", "description": "Amazon Bedrock agent definition with one declared action group and no implementation; no authority.", "version": "v2.6"}
