@@ -377,7 +377,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import boto3`, `from boto3`, `boto3\.client(...s3...)`, `boto3\.resource(...s3...)`, `S3Client`, `s3\.put`, `s3\.get` |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. Importing `boto3`, other AWS services and a service name only known at run time are not reported |
 
 **Evidence example:**
 ```python

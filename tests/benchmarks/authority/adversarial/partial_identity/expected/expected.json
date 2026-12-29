@@ -1,12 +1,6 @@
 {
   "case": "adversarial/partial_identity",
   "notes": "role_hint is not an identity key, so no link forms despite the name overlap; the declared need stays unverified. config.yaml is correctly inert (no citation expected).",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "mcp_server:storage",
@@ -85,9 +79,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
@@ -154,7 +148,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "langchain:initialize_agent",
+        "agent": "langchain:unnamed-1",
         "tool": "storage",
         "resolvable": false
       },

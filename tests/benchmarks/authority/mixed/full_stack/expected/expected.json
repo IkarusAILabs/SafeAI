@@ -1,12 +1,6 @@
 {
   "case": "mixed/full_stack",
   "notes": "Crew agent plus MCP server plus IaC grant: each layer observed independently; no declared cloud surface exists so the grant stays UNKNOWN.",
-  "agents": [
-    {
-      "framework": "crewai",
-      "name": "Agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "mcp_server:docs",
@@ -82,9 +76,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "crewai:Agent",
+        "id": "crewai:Support",
         "framework": "crewai",
-        "name": "Agent"
+        "name": "Support"
       }
     ],
     "tools": [
@@ -145,7 +139,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "crewai:Agent",
+        "agent": "crewai:Support",
         "tool": "docs",
         "resolvable": false
       },
