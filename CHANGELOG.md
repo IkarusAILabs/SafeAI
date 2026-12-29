@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Google ADK authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
-  Corpus grows to 75 cases.
+  Corpus grows to 76 cases.
 - **CrewAI authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared action
   group. Corpus grows to 74 cases.
+
+### Fixed
+
+- **Dify and Azure AI Foundry files are no longer reported for a word in
+  their text.** A description such as "Never makes an http request" was
+  reported as `CAP_http`, and "Azure" in a description as cloud access.
+  Descriptions, prompts and the agent's name no longer count; node types,
+  tool names, URLs, code and other settings still do. A tool whose access is
+  only stated in its description is listed, but without a capability.
 
 ## [2.22.0] - 2026-12-29
 
