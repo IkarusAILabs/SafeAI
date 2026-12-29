@@ -947,6 +947,11 @@ capability grants.
 | **Score Contribution** | 20 |
 | **Detection** | Regex matching `api_key`/`token`/`password`/`secret` followed by `:` or `=` and a quoted value of 8+ characters |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+api_key: 'example-secret-value'
+```
+
 **Why it matters:** A credential committed directly in a skill file is extractable by anyone with read access to the file, independent of how the skill is invoked.
 
 **Recommendation:** Remove hardcoded secrets from skill files; load credentials from environment variables or a secret manager at runtime.
@@ -964,6 +969,11 @@ capability grants.
 | **Risk Category** | Capability |
 | **Score Contribution** | 6 |
 | **Detection** | Parsed YAML/JSON contains a key named `prompt`, `system_prompt`, `user_prompt`, `instructions`, `template`, `system_message`, or `content` |
+
+**Evidence example** (`s.skill.yaml`):
+```yaml
+prompt: 'Hello {{user}}'
+```
 
 **Why it matters:** An embedded prompt is a separate injection surface from any code-level prompt construction — it inherits the same risks (see the Prompt Injection and Prompt File rule families) but lives outside the files those analyzers usually scan.
 
@@ -983,6 +993,13 @@ capability grants.
 | **Score Contribution** | 14 |
 | **Detection** | A key named `permissions`, `allowed_actions`, `scopes`, `grants`, or `access` whose value(s) include `admin`, `root`, `sudo`, `system`, `all`, `*`, `full_access`, `write_all`, or `execute_all` |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+permissions:
+  - read
+  - admin
+```
+
 **Why it matters:** A skill that grants itself an unscoped or administrative permission set has no meaningful ceiling on what it can do once invoked.
 
 **Recommendation:** Replace broad permission grants with the specific, named actions the skill actually performs.
@@ -1001,6 +1018,11 @@ capability grants.
 | **Score Contribution** | 7 |
 | **Detection** | A key named `default`, `defaults`, `fallback`, `auto_approve`, or `allow_all` whose value is truthy/permissive (`true`, `yes`, `allow`, `all`, `any`, `none`, `disabled`, `off`, `skip`, `bypass`, `*`, boolean `True`, or numeric `0` where the field is a timeout-like setting) |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+auto_approve: true
+```
+
 **Why it matters:** An insecure default fires even for callers who never explicitly requested the permissive behavior — it is the path of least resistance for the skill.
 
 **Recommendation:** Default to the most restrictive behavior and require an explicit opt-in for anything permissive.
@@ -1018,6 +1040,12 @@ capability grants.
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
 | **Detection** | A key named `capabilities`, `tools`, `actions`, `functions`, or `operations` whose serialized value matches `shell`, `exec`, `command`, `subprocess`, `os.system`, `eval(`, `exec(`, `file_write`, or `delete` |
+
+**Evidence example** (`s.skill.yaml`):
+```yaml
+capabilities:
+  - shell
+```
 
 **Why it matters:** These are the same high-risk capability families flagged elsewhere in the report (shell execution, code execution, destructive file operations); this rule catches them when declared through a skill's capability list rather than in code.
 
