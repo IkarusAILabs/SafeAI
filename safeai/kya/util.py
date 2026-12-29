@@ -61,11 +61,15 @@ _PRIVATE_KEY_RE = re.compile(
 )
 
 # Values whose format gives them away, whatever the variable is called.
+# Must cover every known key format that ``analyzers.data_leakage`` reports.
 _KNOWN_FORMAT_RE = re.compile(
     r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)*"  # JSON Web Token
     r"|(?:AKIA|ASIA)[A-Z0-9]{12,}"
     r"|github_pat_[A-Za-z0-9_]{8,}|gh[opusr]_[A-Za-z0-9]{8,}|glpat-[A-Za-z0-9_-]{8,}"
-    r"|AIza[A-Za-z0-9_-]{30,}|\bhf_[A-Za-z0-9]{20,}|\b[sr]k_live_[A-Za-z0-9]{8,}"
+    r"|AIza[A-Za-z0-9_-]{30,}|\bhf_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{34,}"
+    # Also after an underscore, where ``\b`` does not match: ``id_sk-...``.
+    r"|(?<![A-Za-z0-9])(?:[sr]k_(?:live|test)_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9_-]{20,}"
+    r"|(?:xox[baprs]-|xapp-)[A-Za-z0-9-]{8,})"
 )
 
 # URL credentials without a user name, or with ``@`` in the password.
