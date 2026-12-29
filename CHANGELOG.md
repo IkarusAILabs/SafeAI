@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
   reported even without a telling variable name, in code and instruction
   files, with the value masked in evidence.
+  This includes Slack user and app-level tokens. Names that only contain a key
+  prefix, such as `disk_live_...`, are not reported. **Scans can newly fail:**
+  Anthropic, OpenAI, GitHub, GitLab and Stripe keys are critical, and a scan
+  fails on critical findings by default.
 - **Strands Agents framework adapter (`strands`)**
   ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
   Strands imports and recognises agents, registered tools, declared tool
@@ -57,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Slack app-level tokens and Stripe test keys are masked in every report.**
+  They could be read in the arguments of calls and MCP servers, and in the
+  code shown with a tool. A test now checks that each key format that is
+  reported is masked too.
 - **The tool safety checks now run on tools written as classes**
   ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
   `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
@@ -84,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
   `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
   `@tools.tool` definitions are still reported.
+  Those findings keep their identity although their text changed, so baselines
+  and suppressions still match them.
 - **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
   `pexpect` are reported as `CAP_shell`**
   ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
