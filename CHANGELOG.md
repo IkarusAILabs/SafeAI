@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`safeai scan --csv PATH`** writes findings as a flat CSV report
+  (`rule_id,severity,file,line,message,risk_category,remediation`) for
+  spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
+  a spreadsheet could run as a formula start with `'`.
 - **Google ADK authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
