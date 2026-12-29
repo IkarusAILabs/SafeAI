@@ -221,6 +221,13 @@ def resolve_access_mode(capability):
     return mode
 
 
+#: Calls that start a program without ``subprocess``: ``os.execvp``,
+#: ``os.spawnlp``, ``os.posix_spawn`` and ``pexpect``. Matched as whole names,
+#: so ``repos.execute`` and ``multiprocessing``'s "spawn" are not among them.
+PROCESS_CALLS = (r"(?<!\w)(?:os\.(?:(?:exec|spawn)[lv]p?e?|posix_spawnp?)"
+                 r"|pexpect\.(?:runu?|spawnu?|popen_spawn|pxssh|replwrap))\b")
+
+
 def is_file_call(name):
     """Whether a (lower-cased, dotted) call name touches the filesystem.
 
