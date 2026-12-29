@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Well-known API key formats** are now recognised by shape alone
+  ([#520](https://github.com/IkarusAILabs/SafeAI/issues/520)): Anthropic,
+  OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe keys are
+  reported even without a telling variable name, in code and instruction
+  files, with the value masked in evidence.
+
+- **Strands Agents framework adapter (`strands`)**
+  ([#487](https://github.com/IkarusAILabs/SafeAI/issues/487)). Detects
+  Strands imports and recognises agents, registered tools, declared tool
+  names, ready-made tools, and simple static tool lists. Uses shared
+  tool-body analysis for capability attribution.
+- **`CAP_email`** (medium) reports code that can send email
+  ([#523](https://github.com/IkarusAILabs/SafeAI/issues/523)): `smtplib`,
+  SendGrid, Resend, and sending through the Gmail API. The email node of an
+  n8n workflow has this rule now instead of `CAP_other`.
+
+### Fixed
+
+- **Tools registered on a Python agent or server are no longer reported as `TOOL_ORPHAN_IMPLEMENTED`**
+  ([#514](https://github.com/IkarusAILabs/SafeAI/issues/514)).
+  `map_tool_implementations()` now treats Python call-argument registrations
+  (`tools=[...]`, `tools=(...)`, `tool=...`, `ToolNode([...])`,
+  `bind_tools([...])`, `add_tool(...)`, including simple assignment
+  indirection) and instance-bound decorators (`@mcp.tool`, `@mcp.tool(...)`,
+  `@agent.tool`, `@agent.tool_plain`) as declarations for implemented tools,
+  while matching raw and slugified (`_` vs `-`) tool keys. Standalone unused
+  `@tool`, `@function_tool`, `@tool_plain`, and module-qualified
+  `@tools.tool` definitions are still reported.
+- **Commands started with `os.spawn*`, `os.exec*`, `os.posix_spawn` and
+  `pexpect` are reported as `CAP_shell`**
+  ([#521](https://github.com/IkarusAILabs/SafeAI/issues/521)), and as shell
+  execution of the tool whose body starts them. Lookalikes such as
+  `multiprocessing.set_start_method("spawn")` are not.
+- **`urlopen(`, `Popen(` and unused `pathlib` are no longer file access.** The
+  text search behind `CAP_filesystem` matched inside longer names. In Python it
+  also matched comments, type annotations, `webbrowser.open` and `pathlib` in
+  code that only builds path names. None of these is reported now. When a file
+  does use files in a way the search cannot see, such as `path.read_text()` or
+  `tempfile`, its first `pathlib` import is still reported. **Scores and
+  baselines can change:** there are fewer medium findings, and none is added or
+  moved. A few files whose only finding was accidental, such as `os.makedirs`
+  beside `urlopen(`, are no longer reported.
+
 ## [2.21.0] - 2026-12-28
 
 ### Added
