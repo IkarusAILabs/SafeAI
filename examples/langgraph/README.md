@@ -22,7 +22,7 @@ python -m safeai scan examples/langgraph --no-registry --all-findings
 ## Findings to expect
 
 SafeAI recognises the `langgraph` framework (and `langchain`, from the
-tool decorator), one agent, and the two tools. The main findings:
+tool decorator), two agents/workflows, and the two tools. The main findings:
 
 - Filesystem access, attributed to the tools: `read_notes` opens the
   path it is given, and `list_notes` lists a folder. This is the
