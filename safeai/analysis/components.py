@@ -232,7 +232,7 @@ def _extract_tool_definitions(path, content, semantic_doc=None):
                 "type": "tool",
                 "subtype": "constructor_call",
                 "file": path,
-                "name": name_kwarg or function_name or base,
+                "name": name_kwarg if isinstance(name_kwarg, str) else function_name or _ref_name(name_kwarg) or base,
                 "line": call["line"],
                 "call_name": cname,
                 "source": "ast",

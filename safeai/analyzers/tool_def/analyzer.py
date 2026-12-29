@@ -168,7 +168,7 @@ class ToolDefAnalyzer:
                 base = cname.rsplit(".", 1)[-1] if "." in cname else cname
                 if base in {"isinstance", "issubclass", "validate", "check", "assert_"}:
                     return True
-                if base.lstrip("_").startswith(("validate_", "check_")):
+                if base not in {"check_output", "check_call"} and base.lstrip("_").startswith(("validate_", "check_")):
                     return True
             if isinstance(node, ast.Assert):
                 return True

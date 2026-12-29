@@ -79,3 +79,38 @@ def test_tool_wrapper_checks_the_wrapped_function(tmp_path):
     assert {f["rule_id"] for f in findings} == TOOL_RULES
     assert {f["line"] for f in findings} == {4}
     assert all("'shell'" in f["message"] for f in findings)
+
+
+def test_check_output_is_not_input_validation(tmp_path):
+    findings = _tool_findings(tmp_path, (
+        "import subprocess\n"
+        "from langchain_core.tools import tool\n\n"
+        "@tool\n"
+        "def r(cmd: str) -> str:\n"
+        "    return subprocess.check_output(cmd, shell=True, text=True)\n"
+    ))
+    assert "TOOL_MISSING_VALIDATION" in {f["rule_id"] for f in findings}
+
+
+def test_check_call_is_not_input_validation(tmp_path):
+    findings = _tool_findings(tmp_path, (
+        "import subprocess\n"
+        "from langchain_core.tools import tool\n\n"
+        "@tool\n"
+        "def r(cmd: str) -> int:\n"
+        "    return subprocess.check_call(cmd, shell=True)\n"
+    ))
+    assert "TOOL_MISSING_VALIDATION" in {f["rule_id"] for f in findings}
+
+
+def test_variable_tool_name_uses_the_function_name(tmp_path):
+    findings = _tool_findings(tmp_path, (
+        "import subprocess\n"
+        "from langchain_core.tools import Tool\n\n"
+        "NAME = \"shell\"\n\n"
+        "def run_cmd(cmd: str) -> str:\n"
+        "    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout\n\n"
+        "shell_tool = Tool(name=NAME, func=run_cmd, description=\"Run a command.\")\n"
+    ))
+    assert findings
+    assert all("'run_cmd'" in f["message"] for f in findings)
