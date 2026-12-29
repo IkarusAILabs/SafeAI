@@ -10,6 +10,7 @@ capabilities.
 import ast
 import re
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -147,7 +148,7 @@ class OpenAIAgentsParser:
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
             if lname.endswith("agent"):
-                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **declared_name(call, resolved, packages=("agents.", "openai."), positional=True)})
                 if several_agents:
                     capabilities.append(make_capability("multi_agent", "Multi-Agent", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
             if tool_calls.is_tool(call):
