@@ -639,6 +639,12 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `prompt`, `system_prompt`, `user_prompt`, `chat_history`, or `messages.append` |
 
+**Evidence example:**
+```python
+user_input = request.form["question"]
+prompt = f"Answer this: {user_input}"
+```
+
 **Why it matters:** Untrusted data reaching prompt construction is the concrete precondition for a prompt-injection attack.
 
 **Recommendation:** Sanitize or template-isolate the variable before it reaches prompt-building code.
@@ -656,6 +662,12 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `tool_call`, `invoke_tool`, `call_tool`, or `execute_tool` |
+
+**Evidence example:**
+```python
+user_input = request.form["tool_args"]
+result = call_tool("search", user_input)
+```
 
 **Why it matters:** Untrusted input controlling which tool is invoked, or with what arguments, lets a user or upstream response steer agent actions.
 
@@ -675,6 +687,14 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `subprocess`, `os.system`, `popen`, `exec(`, or `eval(` |
 
+**Evidence example:**
+```python
+import subprocess
+
+user_input = request.form["command"]
+subprocess.run(user_input, shell=True)
+```
+
 **Why it matters:** This is the concrete precondition for command injection — untrusted data reaching a shell sink.
 
 **Recommendation:** Never build shell commands from untrusted input; use parameterized subprocess argument lists instead.
@@ -692,6 +712,13 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `open(..., "w"\|"a"\|"x"...)` |
+
+**Evidence example:**
+```python
+user_input = request.form["filename"]
+with open(user_input, "w") as f:
+    f.write("note")
+```
 
 **Why it matters:** Untrusted data controlling a file path or write contents enables path traversal or arbitrary file overwrite.
 
@@ -711,6 +738,14 @@ variables that share a name.
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `requests.(get\|post\|put\|delete)` or `httpx.` |
 
+**Evidence example:**
+```python
+import requests
+
+user_input = request.form["url"]
+response = requests.get(user_input)
+```
+
 **Why it matters:** Untrusted data controlling an outbound request URL or body is the precondition for server-side request forgery (SSRF).
 
 **Recommendation:** Validate outbound URLs against an allowlist of hosts before making the request.
@@ -728,6 +763,12 @@ variables that share a name.
 | **Risk Category** | Safety |
 | **Score Contribution** | 15 |
 | **Detection** | An untrusted-input source variable reappears on a later line matching `execute`, `cursor.execute`, or `query` |
+
+**Evidence example:**
+```python
+user_input = request.form["name"]
+cursor.execute(f"SELECT * FROM users WHERE name = '{user_input}'")
+```
 
 **Why it matters:** Untrusted data reaching a query call without parameterization is the classic precondition for SQL injection.
 
@@ -947,6 +988,11 @@ capability grants.
 | **Score Contribution** | 20 |
 | **Detection** | Regex matching `api_key`/`token`/`password`/`secret` followed by `:` or `=` and a quoted value of 8+ characters |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+api_key: 'example-secret-value'
+```
+
 **Why it matters:** A credential committed directly in a skill file is extractable by anyone with read access to the file, independent of how the skill is invoked.
 
 **Recommendation:** Remove hardcoded secrets from skill files; load credentials from environment variables or a secret manager at runtime.
@@ -964,6 +1010,11 @@ capability grants.
 | **Risk Category** | Capability |
 | **Score Contribution** | 6 |
 | **Detection** | Parsed YAML/JSON contains a key named `prompt`, `system_prompt`, `user_prompt`, `instructions`, `template`, `system_message`, or `content` |
+
+**Evidence example** (`s.skill.yaml`):
+```yaml
+prompt: 'Hello {{user}}'
+```
 
 **Why it matters:** An embedded prompt is a separate injection surface from any code-level prompt construction — it inherits the same risks (see the Prompt Injection and Prompt File rule families) but lives outside the files those analyzers usually scan.
 
@@ -983,6 +1034,13 @@ capability grants.
 | **Score Contribution** | 14 |
 | **Detection** | A key named `permissions`, `allowed_actions`, `scopes`, `grants`, or `access` whose value(s) include `admin`, `root`, `sudo`, `system`, `all`, `*`, `full_access`, `write_all`, or `execute_all` |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+permissions:
+  - read
+  - admin
+```
+
 **Why it matters:** A skill that grants itself an unscoped or administrative permission set has no meaningful ceiling on what it can do once invoked.
 
 **Recommendation:** Replace broad permission grants with the specific, named actions the skill actually performs.
@@ -1001,6 +1059,11 @@ capability grants.
 | **Score Contribution** | 7 |
 | **Detection** | A key named `default`, `defaults`, `fallback`, `auto_approve`, or `allow_all` whose value is truthy/permissive (`true`, `yes`, `allow`, `all`, `any`, `none`, `disabled`, `off`, `skip`, `bypass`, `*`, boolean `True`, or numeric `0` where the field is a timeout-like setting) |
 
+**Evidence example** (`s.skill.yaml`):
+```yaml
+auto_approve: true
+```
+
 **Why it matters:** An insecure default fires even for callers who never explicitly requested the permissive behavior — it is the path of least resistance for the skill.
 
 **Recommendation:** Default to the most restrictive behavior and require an explicit opt-in for anything permissive.
@@ -1018,6 +1081,12 @@ capability grants.
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
 | **Detection** | A key named `capabilities`, `tools`, `actions`, `functions`, or `operations` whose serialized value matches `shell`, `exec`, `command`, `subprocess`, `os.system`, `eval(`, `exec(`, `file_write`, or `delete` |
+
+**Evidence example** (`s.skill.yaml`):
+```yaml
+capabilities:
+  - shell
+```
 
 **Why it matters:** These are the same high-risk capability families flagged elsewhere in the report (shell execution, code execution, destructive file operations); this rule catches them when declared through a skill's capability list rather than in code.
 
@@ -1183,6 +1252,23 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Score Contribution** | 8 |
 | **Detection** | The workflow has one or more steps, but no step's serialized content matches `approv`, `gate`, `review`, `manual`, `human`, `sign-off`/`signoff`, or `confirm` |
 
+**Evidence example:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: delete_old_records
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: manual_approval
+  - name: delete_old_records
+```
+
 **Why it matters:** A multi-step autonomous workflow with no human checkpoint runs every step unattended, including any destructive or irreversible one.
 
 **Recommendation:** Add an explicit approval/gate step before irreversible or high-impact actions in the workflow.
@@ -1200,6 +1286,22 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Risk Category** | Governance |
 | **Score Contribution** | 8 |
 | **Detection** | The serialized workflow matches `auto_approve`, `allow_all`, `skip_validation`, `no_auth`, `no_gate`, `bypass`, `disabled...auth`, or `skip...check` |
+
+**Evidence example:**
+```yaml
+steps:
+  - name: validate_records
+  - name: publish_summary
+    auto_approve: true
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: publish_summary
+```
 
 **Why it matters:** These are explicit opt-outs from the workflow's own safety mechanisms, not gaps left by omission.
 
@@ -1219,6 +1321,27 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Score Contribution** | 12 |
 | **Detection** | More than two steps whose serialized content matches `shell`, `exec`, `command`, `subprocess`, `delete`, `write`, `admin`, `root`, or `sudo` |
 
+**Evidence example:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: shell_cleanup
+  - name: delete_exports
+  - name: write_report
+  - name: admin_notify
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: validate_records
+  - name: manual_approval
+  - name: run_cleanup
+  - name: read_report
+  - name: send_summary
+```
+
 **Why it matters:** A workflow where most steps carry dangerous capabilities has a wide blast radius if any single step misbehaves or is manipulated.
 
 **Recommendation:** Concentrate dangerous capabilities in as few, well-reviewed steps as possible; keep the rest of the pipeline read-only.
@@ -1236,6 +1359,23 @@ which inspects workflow YAML/JSON templates (steps under `steps`, `stages`,
 | **Risk Category** | Governance |
 | **Score Contribution** | 6 |
 | **Detection** | The workflow has one or more steps, but no step's serialized content matches `validat`, `check`, `verify`, `sanitiz`, or `assert` |
+
+**Evidence example:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: manual_approval
+  - name: publish_summary
+```
+
+**Safer version:**
+```yaml
+steps:
+  - name: fetch_records
+  - name: validate_records
+  - name: manual_approval
+  - name: publish_summary
+```
 
 **Why it matters:** Without any validation step, data moves through the pipeline unchecked from the first step to the last.
 
