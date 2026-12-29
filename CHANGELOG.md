@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Slack app-level tokens and Stripe test keys are masked in every report.**
+  They could be read in the arguments of calls and MCP servers, and in the
+  code shown with a tool. A test now checks that each key format that is
+  reported is masked too.
 - **The tool safety checks now run on tools written as classes**
   ([#516](https://github.com/IkarusAILabs/SafeAI/issues/516)).
   `TOOL_SHELL_ACCESS`, `TOOL_DANGEROUS_PARAMS` and
