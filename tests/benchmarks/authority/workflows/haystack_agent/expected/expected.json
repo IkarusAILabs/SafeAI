@@ -1,0 +1,63 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: read_notes opens its path with the default read mode and returns the contents; it is the only tool passed to the Haystack Agent. The chat generator is supplied by the caller, so no model, memory or shell access is declared here and filesystem read on read_notes is the only capability truth."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "attributed",
+        "capability": "filesystem_access",
+        "tool": "read_notes"
+      }
+    ],
+    "relationships": [
+      {
+        "access_mode": "read",
+        "capability": "filesystem_access",
+        "resolvable": true,
+        "tool": "read_notes",
+        "type": "tool_has_capability"
+      }
+    ],
+    "tools": [
+      {
+        "attributable": true,
+        "id": "read_notes",
+        "kind": "tool",
+        "name": "read_notes"
+      }
+    ],
+    "unknown_expectations": []
+  },
+  "case": "workflows/haystack_agent",
+  "evidence_refs": [
+    "agent.py"
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Haystack researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. The chat generator comes from the caller, and no memory, shell or write authority is declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "filesystem_access"
+        }
+      ],
+      "tool_key": "tool:read-notes"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": []
+}
