@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflows case with an agent definition and one declared action
   group. Corpus grows to 74 cases.
 
+### Fixed
+
+- **`CAP_s3` no longer fires on every `boto3` import**
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)). S3
+  detection now requires an explicit S3 signal (`client("s3")`,
+  `resource("s3")`, `service_name="s3"`, `S3Client`, or `s3.get`/`s3.put`)
+  so Bedrock, DynamoDB, SES, and other AWS SDK clients are not reported
+  as S3 storage access.
+
 ## [2.22.0] - 2026-12-29
 
 ### Added

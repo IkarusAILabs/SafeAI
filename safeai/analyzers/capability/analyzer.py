@@ -33,7 +33,13 @@ CAP_PATTERNS = {
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),
     "kubernetes": re.compile(r"import kubernetes|from kubernetes|kubectl|kube_config|KubeConfig|k8s", re.IGNORECASE),
     "redis": re.compile(r"import redis|from redis|Redis\(|redis\.StrictRedis|redis\.Redis", re.IGNORECASE),
-    "s3": re.compile(r"import boto3|from boto3|boto3\.client.*s3|boto3\.resource.*s3|S3Client|s3\.put|s3\.get", re.IGNORECASE),
+    # Require an explicit S3 signal — boto3 is the SDK for all of AWS, so
+    # ``import boto3`` or a dynamic ``boto3.client(service)`` does not imply S3.
+    "s3": re.compile(
+        r"\b(?:client|resource)\s*\(\s*(?:[\"']s3[\"']|[^)\n]*\bservice_name\s*=\s*[\"']s3[\"'])"
+        r"|\bS3Client\b|\bs3\.(?:put|get)",
+        re.IGNORECASE,
+    ),
     "slack": re.compile(r"import slack|from slack|SlackClient|slack_sdk|slack\.WebClient|slack\.SocketModeClient", re.IGNORECASE),
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
     # Imports and sending calls only: ``resend`` is also a common word, as in

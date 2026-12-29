@@ -53,14 +53,38 @@ def test_redis_client():
     assert any(f["rule_id"] == "CAP_redis" for f in findings)
 
 
-def test_s3_boto3():
-    findings = _run_analyzer("import boto3\ns3 = boto3.client('s3')\n")
-    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+@pytest.mark.parametrize("code", [
+    'import boto3\ns3 = boto3.client("s3")\n',
+    "import boto3\ns3 = boto3.client('s3')\n",
+    'import boto3\ns3 = boto3.resource("s3")\n',
+    "import boto3\ns3 = boto3.resource('s3')\n",
+    'import boto3\ns3 = boto3.client(service_name="s3")\n',
+    "import boto3\ns3 = boto3.resource(region_name='us-east-1', service_name='s3')\n",
+    'import boto3\ns3 = boto3.Session().client("s3")\n',
+    "import boto3\ns3 = boto3.Session(profile_name='prod').resource('s3')\n",
+    "from boto3 import resource\ns3 = resource('s3')\n",
+    "from boto3 import client\ns3 = client('s3')\n",
+    'const s3 = new S3Client({ region: "us-east-1" });\n',
+    "s3.put_object(Bucket='b', Key='k', Body=b'x')\n",
+    "s3.get_object(Bucket='b', Key='k')\n",
+])
+def test_s3_detected(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_s3"]
+    assert findings
 
 
-def test_s3_resource():
-    findings = _run_analyzer("from boto3 import resource\ns3 = resource('s3')\n")
-    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+@pytest.mark.parametrize("code", [
+    "import boto3\n",
+    "from boto3 import client, resource\n",
+    'import boto3\nclient = boto3.client("bedrock-runtime")\n',
+    'import boto3\ndb = boto3.resource("dynamodb")\n',
+    'import boto3\nses = boto3.client("ses")\n',
+    'import boto3\nclient = boto3.Session().client("bedrock-runtime")\n',
+    'import boto3\nclient = boto3.client(service)\n',
+    'import boto3\nclient = boto3.client("sts", role_session_name="s3")\n',
+])
+def test_non_s3_boto3_is_not_reported_as_s3(code):
+    assert all(f["rule_id"] != "CAP_s3" for f in _run_analyzer(code))
 
 
 def test_slack_sdk():
