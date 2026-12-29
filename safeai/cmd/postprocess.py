@@ -124,6 +124,10 @@ class ScanPostProcessor:
         ("--html", "html_path"),
         ("--manifest", "manifest_path"),
         ("--pr-comment", "pr_comment_path"),
+        ("--ocsf", "ocsf_path"),
+        ("--ssf-set", "ssf_set_path"),
+        ("--digest-file", "digest_file"),
+        ("--experimental-attestation", "attestation_path"),
     )
 
     @staticmethod
@@ -225,9 +229,15 @@ class ScanPostProcessor:
             print(f"safeai scan: --rules {self.args.rules}: {what}; give a rules directory "
                   "to load", file=sys.stderr)
             return 2
-        output_dir_error = self._validate_output_dirs()
-        if output_dir_error is not None:
-            return output_dir_error
+        # Only paths the user typed are checked; the default .safeai/ files
+        # are optional. /dev/null and pipes stay usable.
+        for option, attr in (("--suppressions", "suppressions"), ("--exceptions", "exceptions")):
+            path = getattr(self.args, attr, None)
+            if path and (not os.path.exists(path) or os.path.isdir(path)):
+                what = "a directory" if os.path.isdir(path) else "not found"
+                print(f"safeai scan: {option} {path}: {what}; give a YAML file to load",
+                      file=sys.stderr)
+                return 2
         if getattr(self.args, "digest_file", None) and not self.args.manifest_path:
             self.parser.error("--digest-file requires --manifest")
         if getattr(self.args, "attestation_path", None) and not self.args.manifest_path:
@@ -235,6 +245,9 @@ class ScanPostProcessor:
         if ((getattr(self.args, "ssf_issuer", None) or getattr(self.args, "ssf_audience", None))
                 and not getattr(self.args, "ssf_set_path", None)):
             self.parser.error("--ssf-issuer and --ssf-audience require --ssf-set")
+        output_dir_error = self._validate_output_dirs()
+        if output_dir_error is not None:
+            return output_dir_error
         self._load_baseline()
         self._run_scan()
         self._normalize()
@@ -251,6 +264,7 @@ class ScanPostProcessor:
         early = self._check_approvals()
         if early is not None:
             return early
+        self._mask_secrets()
         self._build_manifest()
         early = self._persist_registry()
         if early is not None:
@@ -729,6 +743,19 @@ class ScanPostProcessor:
         for note in attach_governance(self.agents, governance, documents):
             print(f"warning: {note}", file=sys.stderr)
         self.report["kya_agents"] = self.agents
+
+    def _mask_secrets(self):
+        """Mask every secret in the results, before anything is built from them.
+
+        The manifest, the registry record and all output formats are made
+        after this step. Finding fingerprints and agent IDs exist already, so
+        they do not change.
+        """
+        from safeai.kya.util import redact_document
+
+        self.report = redact_document(self.report)
+        self.agents = self.report["kya_agents"]
+        self.policy_decision = redact_document(self.policy_decision)
 
     def _build_manifest(self):
         from safeai.kya.manifest import build_manifest, config_hash

@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.20.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.20.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.21.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.21.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -128,7 +128,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 21 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 24 AI agent frameworks (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 20 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -165,7 +165,7 @@ File Collection — Python, YAML, JSON, .prompt, and .claude configs;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
-Framework Detection — 21 parsers (AST + config + regex), all run on all files;
+Framework Detection — 24 parsers (AST + config + regex), all run on all files;
                      import graph and dependency manifests
     │
     ▼
@@ -235,8 +235,8 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
   grants, `.mcp.json`, slash commands, subagent definitions, and lifecycle hooks
 - **Google ADK** — detects ADK agent, workflow, tool, and model patterns
 - **Mastra** — reads `.py` files only. Mastra is a TypeScript framework and
-  SafeAI does not read TypeScript, so a Mastra project written in TypeScript is
-  not detected
+  SafeAI's rules do not read TypeScript, so a Mastra project written in
+  TypeScript is not detected as Mastra. Its tools are listed for review only
 - **Haystack** — detects Haystack pipelines, agents, tools, and retrievers
 - **LlamaIndex** — detects agents, tools, indexes, and model references
 - **Dify** — detects Dify workflow and agent configuration files
@@ -552,14 +552,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.20.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.21.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.20.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.21.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -573,12 +573,15 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.20): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.21): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.21.0:** secrets are masked in every report, also in call arguments
+  and configuration; adapters for Python MCP servers, Pydantic AI and
+  smolagents; a review-only list of JavaScript and TypeScript tools.
 - **v2.20.0:** far fewer false findings for prompts, tools, MCP files and
   shell use; repeated findings are grouped in the terminal and HTML
   reports; a scan says when most of the source was not read.
@@ -618,6 +621,8 @@ other contributors is in the
 | [@tyza66](https://github.com/tyza66) | Authority-gate fail-closed audit: per-side access-mode provenance, diff-gate blind warning covering flag and policy-file gates, diff-dependent gates that fail closed (PRs #257, #258, #260, #335) |
 | [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
+| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Issue forms, labels guide matched to the real labels, SARIF upload validated in GitHub code scanning and documented (PRs #471, #472, #474) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options (PRs #489, #490, #497, #498, #506) |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 

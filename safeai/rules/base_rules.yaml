@@ -252,6 +252,11 @@
   severity: medium
   owasp_llm: LLM06
 
+- id: CAP_other
+  description: Capability without a rule of its own, such as email or a cloud service
+  severity: medium
+  owasp_llm: LLM06
+
 # --- Claude Code project configuration (v1.4) ---
 # These rules read only configuration committed inside the scanned
 # repository. User-level configuration (~/.claude) is out of scope.

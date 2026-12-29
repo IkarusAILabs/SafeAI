@@ -126,6 +126,9 @@ def build_semantic_document(path, content, module_name=""):
     return _build_semantic_document(path, content, module_name)
 
 
+_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
 @lru_cache(maxsize=_DOCUMENT_CACHE_SIZE)
 def _build_semantic_document(path, content, module_name):
     doc = SemanticDocument(path=path, module_name=module_name)
@@ -151,7 +154,7 @@ def _build_semantic_document(path, content, module_name):
                     doc.assignments[target.id] = value
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             doc.assignments[node.target.id] = _literal_value(node.value)
-        elif isinstance(node, ast.FunctionDef):
+        elif isinstance(node, _FUNCTION_NODES):
             doc.functions[node.name] = {
                 "line": node.lineno,
                 "decorators": [_name_of(d) for d in node.decorator_list if _name_of(d)],
@@ -182,9 +185,6 @@ def _build_semantic_document(path, content, module_name):
                 call["function"] = owners[id(node)]
             doc.calls.append(call)
     return doc
-
-
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def _call_owners(tree):

@@ -490,6 +490,27 @@ client = storage.Client()
 
 ---
 
+### CAP_other
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_other` |
+| **Name** | Other Capability |
+| **Description** | Capability without a rule of its own, such as email or a cloud service |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
+
+**Evidence example:** an n8n workflow with an email node gives `Capability discovered: email`.
+
+**Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
+
+**Recommendation:** Check what the capability can reach, and limit its credentials and approval to what the agent needs.
+
+---
+
 ### CAP_browser_playwright
 
 | Field | Value |
@@ -994,6 +1015,22 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Score Contribution** | 7 |
 | **Detection** | AST walk of the tool's function body finds no `isinstance`/`issubclass`/`validate`/`check`/`assert_` call, no `assert` statement, and no `if` statement anywhere in the body |
 
+**Evidence example:**
+```python
+@tool
+def refund(order_id: str, amount: float) -> str:
+    return payments.refund(order_id, amount)
+```
+
+**Safer version:**
+```python
+@tool
+def refund(order_id: str, amount: float) -> str:
+    if not 0 < amount <= 100:
+        raise ValueError("amount must be between 0 and 100")
+    return payments.refund(order_id, amount)
+```
+
 **Why it matters:** A tool function with no branching or validation at all applies its logic unconditionally to whatever arguments it receives.
 
 **Recommendation:** Validate argument types and value ranges before the tool acts on them.
@@ -1011,6 +1048,23 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
 | **Detection** | A positional, keyword-only, `*args`, or `**kwargs` parameter named `cmd`, `command`, `shell`, `script`, `code`, `expression`, `eval`, `exec`, `query`, `sql`, `path`, `filename`, `file_path`, `filepath`, `url`, `uri`, or `endpoint` |
+
+**Evidence example:**
+```python
+@tool
+def find_orders(sql: str) -> list:
+    return db.execute(sql).fetchall()
+```
+
+**Safer version:**
+```python
+@tool
+def find_orders(customer_id: int) -> list:
+    if customer_id <= 0:
+        raise ValueError("customer_id must be positive")
+    query = "SELECT * FROM orders WHERE customer_id = ?"
+    return db.execute(query, (customer_id,)).fetchall()
+```
 
 **Why it matters:** Parameter names like these suggest the tool passes model-chosen text almost directly into a command, query, or file-path context — the model effectively picks part of a sensitive operation.
 
@@ -1030,6 +1084,22 @@ which uses AST analysis on the Python function backing each declared tool.
 | **Score Contribution** | 15 |
 | **Detection** | The tool function's source contains `subprocess`, `os.system`, `popen`, `os.popen`, or `shell=True` |
 
+**Evidence example:**
+```python
+@tool
+def free_space(folder: str) -> str:
+    return subprocess.check_output(f"df -h {folder}", shell=True, text=True)
+```
+
+**Safer version:**
+```python
+@tool
+def free_space(folder: str) -> int:
+    if folder not in ALLOWED_FOLDERS:
+        raise ValueError("unknown folder")
+    return shutil.disk_usage(folder).free
+```
+
 **Why it matters:** A declared tool that shells out gives the agent OS-command execution scoped to whatever the tool's arguments allow.
 
 **Recommendation:** Avoid shelling out from tool implementations; if unavoidable, pass arguments as a list without `shell=True` and validate them strictly.
@@ -1046,7 +1116,21 @@ which uses AST analysis on the Python function backing each declared tool.
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
-| **Detection** | The tool's decorator line contains a permission-related keyword (`permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, `all`, `*`) together with `all`, `*`, or `admin` |
+| **Detection** | A keyword argument named `permission`, `permissions`, `allowed`, `scope`, `scopes`, `grant`, `access`, `role`, `roles`, `admin`, `write`, `delete`, `execute`, or `all` on a tool decorator has a literal string value of `*`, `all`, or `admin`, either directly or in a list, tuple, or set (case-insensitive). Dynamic values are not evaluated. |
+
+**Evidence example:**
+```python
+@tool(scopes=["*"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
+
+**Safer version:**
+```python
+@tool(scopes=["calendar.read"])
+def read_calendar(day: str) -> str:
+    return calendar.read(day)
+```
 
 **Why it matters:** An unscoped or administrative permission on a tool's own declaration removes any ceiling the framework's permission model would otherwise enforce.
 

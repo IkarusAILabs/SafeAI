@@ -260,11 +260,17 @@ def run_corpus(corpus_root, workdir, case_filter=None, determinism=True):
     """Run every case; return the aggregate evaluation dict."""
     from safeai.benchmark import metrics as metrics_mod
 
+    cases = discover_cases(corpus_root)
+    if not cases:
+        raise BenchmarkError(f"no benchmark cases found in corpus: {corpus_root}")
+    if case_filter is not None:
+        cases = [c for c in cases if case_filter in (c["id"], c["category"])]
+        if not cases:
+            raise BenchmarkError(f"no benchmark cases match --case {case_filter!r}")
+
     os.makedirs(workdir, exist_ok=True)
     case_results = []
-    for case in discover_cases(corpus_root):
-        if case_filter and case_filter not in (case["id"], case["category"]):
-            continue
+    for case in cases:
         casedir = os.path.join(workdir, "cases", case["id"].replace("/", "__"))
         os.makedirs(casedir, exist_ok=True)
         try:
@@ -319,9 +325,13 @@ def _cli(argv=None):
     from safeai.benchmark import report as report_mod
 
     workdir = args.workdir or tempfile.mkdtemp(prefix="safeai-bench-")
-    agg = run_corpus(
-        args.corpus, workdir, case_filter=args.case, determinism=not args.no_determinism
-    )
+    try:
+        agg = run_corpus(
+            args.corpus, workdir, case_filter=args.case, determinism=not args.no_determinism
+        )
+    except BenchmarkError as exc:
+        print(f"authority benchmark harness error: {exc}")
+        return 2
     if args.json_path:
         report_mod.write_json(agg, args.json_path)
     if args.markdown_path:
