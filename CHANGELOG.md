@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The benchmark report says what the agent score does not show.** Agent
+  names in the truth are the function that creates the agent, such as
+  `Agent`, not the names in the code. The score of 34/34 does not measure
+  whether SafeAI names or counts agents correctly. No result changed.
+
 ### Added
 
 - **Google ADK authority benchmark fixture**

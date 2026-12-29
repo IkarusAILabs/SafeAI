@@ -14,6 +14,8 @@ This report measures SafeAI on a fixed offline corpus (64 cases: 64 passed, 0 mi
 
 Entity rows verify harness calibration against reviewed truth: they move only when the scanner or the truth changes, which is their scientific use. They are not product accuracy guarantees. Coverage here equals recall (detection has no unresolvable marking); the attribution section below is where coverage bites.
 
+Agent names in the truth are the function that creates the agent, such as `Agent` or `initialize_agent`, as the scanner reports it. They are not the names or roles given in the code, and agents of one framework created by the same function count once per case. The agents row therefore cannot show whether SafeAI names or counts agents correctly.
+
 | Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | agents | 34 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |

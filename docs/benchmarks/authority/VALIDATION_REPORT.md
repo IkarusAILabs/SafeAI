@@ -228,6 +228,24 @@ accuracy without coverage does not graduate.
    attribution, correlation, change classification, UNKNOWN
    downgrade) plus a live input-neutering test all require failure.
 
+## What the agent score does not show
+
+Agents score 34/34, but this says little about how well SafeAI identifies
+them. All 34 agent names in the truth are the function that creates the
+agent, `initialize_agent` (29) or `Agent` (5), which is also what the scanner
+reports. For agent names, the truth is therefore not independent of the
+scanner.
+
+Agents created by the same function count once per case. Five cases give their
+agents a role in the code: 11 agents in all, for which the truth has 5
+entries, all named `Agent`. In `attribution/delegation_chain`, for example,
+Worker, Manager and Overseer are one entry.
+
+The score shows that SafeAI finds the call that creates an agent, and that
+this stays the same between versions. It does not measure whether SafeAI
+names or counts agents correctly, and should not be cited for that. How
+agents should be named in the truth is still to be decided.
+
 ## Truth maintenance log
 
 - linked_match had no agent.py in input (truth is MCP-declared need
@@ -356,3 +374,5 @@ accuracy without coverage does not graduate.
   were mismatched. Rule-level true positives go from 67 to 63; no other
   measurement changed. The pending corpus holds 44/44, unedited. Digests moved
   from `dd0d5edc…` and `a2b68e76…` to `f74b98e4…` and `b9c9fe38…`.
+- 2026-12-29, text only: added what the agent score does not show, here and
+  in the brief. No truth, outcome or digest changed.
