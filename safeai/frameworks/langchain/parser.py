@@ -9,6 +9,7 @@ external integrations (GitHub, Slack, SQL), and infers capabilities
 
 import re
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -17,6 +18,14 @@ from safeai.analysis.semantic import (
 )
 from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
+
+#: LangChain and LangGraph functions that create an agent.
+_AGENT_FUNCTIONS = frozenset({
+    "create_agent", "create_json_chat_agent", "create_openai_functions_agent",
+    "create_openai_tools_agent", "create_react_agent", "create_self_ask_with_search_agent",
+    "create_structured_chat_agent", "create_tool_calling_agent", "create_xml_agent",
+    "initialize_agent",
+})
 
 
 @register_parser
@@ -66,7 +75,7 @@ class LangChainParser:
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
             if "agentexecutor" in lname or "initialize_agent" in lname or lname.endswith("agent"):
-                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **declared_name(call, resolved, packages=("langchain", "langgraph"), functions=_AGENT_FUNCTIONS)})
                 capabilities.append(make_capability("multi_agent_or_delegation", "Delegation", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
             if "chain" in lname or "runnable" in lname:
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})

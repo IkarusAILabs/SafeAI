@@ -27,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared action
   group. Corpus grows to 74 cases.
+- **Agents in the JSON report carry the name the code gives them.** For
+  AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and
+  Pydantic AI, each agent in `agent_models` now has `declared_name`, for
+  example `Researcher` next to the existing `name`, `Agent`.
+  `declared_name_status` says whether the name is `literal`, `unresolved`
+  (only known at run time) or `absent`. The existing names, agent IDs,
+  registry entries, baselines and findings do not change.
 
 ### Fixed
 
