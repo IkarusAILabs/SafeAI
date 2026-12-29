@@ -43,7 +43,32 @@ PATTERNS = {
         r"""(?:secret|key|token|password)\s*[:=]\s*["']?[0-9a-fA-F]{32,}["']?""",
         re.IGNORECASE,
     ),
+    # Well-known key formats, found whatever the variable is called.
+    # Formats per provider docs: Anthropic/OpenAI sk- keys, GitHub
+    # ghp_/github_pat_ tokens, GitLab glpat-, Google AIza, Hugging
+    # Face hf_, Slack xox*/xapp-, Stripe sk_live_/rk_live_.
+    "ANTHROPIC_API_KEY": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
+    "OPENAI_API_KEY": re.compile(r"sk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{20,}"),
+    "GITHUB_TOKEN": re.compile(
+        r"(?:gh[opusr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})"
+    ),
+    "GITLAB_TOKEN": re.compile(r"glpat-[A-Za-z0-9_-]{20,}"),
+    "GOOGLE_API_KEY": re.compile(r"AIza[A-Za-z0-9_-]{35}"),
+    "HUGGINGFACE_TOKEN": re.compile(r"hf_[A-Za-z0-9]{34,}"),
+    "SLACK_TOKEN": re.compile(r"(?:xox[baprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,})"),
+    "STRIPE_SECRET_KEY": re.compile(r"[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
 }
+
+_KNOWN_KEY_RE = re.compile(
+    "|".join(
+        PATTERNS[name].pattern
+        for name in (
+            "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN",
+            "GITLAB_TOKEN", "GOOGLE_API_KEY", "HUGGINGFACE_TOKEN",
+            "SLACK_TOKEN", "STRIPE_SECRET_KEY",
+        )
+    )
+)
 
 # Matches ``key = value`` style assignments for credential-like names so the
 # value portion can be masked in report evidence.
@@ -64,6 +89,14 @@ _SEVERITY_WEIGHTS = {
     "TOKEN": "high",
     "PASSWORD": "critical",
     "ENV_SECRET": "medium",
+    "ANTHROPIC_API_KEY": "critical",
+    "OPENAI_API_KEY": "critical",
+    "GITHUB_TOKEN": "critical",
+    "GITLAB_TOKEN": "critical",
+    "GOOGLE_API_KEY": "high",
+    "HUGGINGFACE_TOKEN": "high",
+    "SLACK_TOKEN": "high",
+    "STRIPE_SECRET_KEY": "critical",
 }
 
 
@@ -77,7 +110,8 @@ def mask_secret_evidence(line):
     def _repl(match):
         return f"{match.group(1)}{mask_value(match.group(2))}"
 
-    return _SECRET_VALUE_RE.sub(_repl, line.strip())
+    masked = _SECRET_VALUE_RE.sub(_repl, line.strip())
+    return _KNOWN_KEY_RE.sub(lambda m: mask_value(m.group(0)), masked)
 
 
 @register_analyzer
