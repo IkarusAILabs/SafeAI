@@ -3,6 +3,70 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.23.0 (2026-12-30)
+
+**Fewer false findings, a CSV report, and agents with the name the code gives
+them.** Agent IDs do not change in this release.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **S3 findings move to the S3 call.** Before, the line `import boto3` was
+  reported. Now it is the line that creates an S3 client or uses it. This
+  counts as a new finding of medium severity, so `--fail-on medium
+  --fail-on-new` can fail once. `--strict-suppressions` exits 1 if you
+  suppressed the finding on the import line; delete that entry.
+- **Tools in OpenClaw files have their own access.** With an older baseline,
+  `--fail-on-escalation medium` can fail once, because these tools count as
+  new.
+
+Review the first result, then write a new baseline.
+
+We compared 2.22.0 and 2.23.0 on 44 folders, mostly examples from public
+projects (1,473 files). `--fail-on critical` gives the same result on all of
+them, and with a 2.22.0 baseline neither `--fail-on high --fail-on-new` nor
+`--fail-on-escalation high` fails because of the upgrade. Of about 5,900
+findings, 13 are gone and 10 are new. All 23 are S3 findings, and each new
+one is on a line that creates or uses an S3 client. These folders contain no
+OpenClaw, Dify or Azure AI Foundry projects; we checked those formats only
+with one small file each.
+
+### What's new
+
+- **`safeai scan --csv PATH`** writes one row per finding, for spreadsheets
+  and log systems. Secrets are masked.
+- **Agents carry their name in the JSON report.** `declared_name` is
+  `Researcher` where `name` is `Agent`. `declared_name_status` says whether
+  the name is written in the code, known only at run time, or missing. This
+  covers AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents
+  SDK and Pydantic AI.
+- **The benchmark now has two scores for agents:** found, and named
+  correctly. The old score compared scanner labels with the same labels, so
+  its 34 of 34 did not show whether names were right. On the 64 published
+  cases SafeAI finds 40 of 40 agents and names 11 of 11 correctly. The cases
+  are small files written for the benchmark, so this does not show accuracy
+  on real projects.
+
+### Fixed
+
+- `import boto3` alone is no longer reported as S3 access, nor are clients
+  for other AWS services.
+- Words in the descriptions and prompts of Dify and Azure AI Foundry files are
+  no longer reported as access.
+- One OpenAI Agents SDK agent is no longer reported as multi-agent.
+- The registry no longer guesses which agent a tool belongs to. If several
+  agents or workflows share a file with the tool, `safeai registry export`
+  now shows no owner. Rows from earlier scans can still hold a guess.
+
+### Known limits
+
+- The registry still shows several agents of one file as a single entry when
+  they are created the same way, with all their tools. A fix is planned for a
+  later release. It will change agent IDs.
+- An AWS service name that is known only at run time, as in
+  `boto3.client(service)`, is not reported as S3.
+- SafeAI's rules read Python source only. Tools in JavaScript and TypeScript
+  are listed for review.
+
 ## v2.22.0 (2026-12-29)
 
 **More hardcoded API keys are found, and tools written as classes are
