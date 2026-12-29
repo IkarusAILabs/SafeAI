@@ -337,6 +337,37 @@ def test_new_shell_tool_is_a_critical_escalation(tmp_path):
                for e in entry["escalations"])
 
 
+def test_semantic_kernel_plugin_methods_are_tools(tmp_path):
+    report = _scan(tmp_path, """
+        import subprocess
+        from semantic_kernel import Kernel
+        from semantic_kernel.functions import kernel_function
+
+        class OpsPlugin:
+            @kernel_function(name="run_cmd", description="Run a command.")
+            def run_cmd(self, cmd: str) -> str:
+                return subprocess.run(cmd, shell=True, check=False).stdout
+
+            @kernel_function(description="Read a note.")
+            def read_note(self, path: str) -> str:
+                with open(path, encoding="utf-8") as fh:
+                    return fh.read()
+
+            def helper(self, cmd):
+                return subprocess.run(cmd, shell=True, check=False).stdout
+
+        kernel = Kernel()
+        kernel.add_plugin(OpsPlugin(), plugin_name="ops")
+    """)
+    # Each decorated method is its own tool with only its own calls; the
+    # undecorated helper's shell call stays unattributed.
+    assert _attributed(report) == {
+        "tool:run-cmd": {"shell_execution": "execute"},
+        "tool:read-note": {"filesystem_access": "read"},
+    }
+    assert not (report.get("analysis_completeness") or {}).get("unrecognised_tools")
+
+
 @pytest.mark.parametrize("call", ["eval(text)", "exec(text)", "builtins.eval(text)"])
 def test_eval_and_exec_belong_to_the_tool(tmp_path, call):
     report = _scan(tmp_path, f"""
