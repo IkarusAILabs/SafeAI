@@ -9,11 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`CAP_db` detects more database clients**
-  ([#596](https://github.com/IkarusAILabs/SafeAI/issues/596)): imports and
-  typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor`
-  and `duckdb` are reported as database access. Comments, strings and
-  names such as `motor_speed` are not.
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
 
 ### Fixed
 
