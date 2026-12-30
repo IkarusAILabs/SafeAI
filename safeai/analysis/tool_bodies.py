@@ -89,6 +89,17 @@ _DATABASE_CALLS = frozenset({
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
 })
+#: Clients that can send messages, resolved through imports, so a
+#: project's own ``telegram`` module does not count. Creating the
+#: client is the access: the tool can then send as that account, so
+#: the mode is ``write``. A client created outside the tool and
+#: passed in is not followed.
+_MESSAGING_CALLS = frozenset({
+    "twilio.rest.client", "telegram.bot", "telebot.telebot",
+    "aiogram.bot", "discord.client", "discord.bot",
+    "discord.ext.commands.bot", "discord.webhook.from_url",
+    "discord.syncwebhook.from_url",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -392,6 +403,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
+        elif _qualified(doc, call["name"]) in _MESSAGING_CALLS:
+            caps.append(make_capability("messaging", "Messaging", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.0,
                                         access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,

@@ -504,7 +504,7 @@ smtplib.SMTP("mail.example.com").send_message(message)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: imports of `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, and of the JavaScript packages `discord.js`, `node-telegram-bot-api`, `telegraf` and `twilio`; their clients, such as `telegram.Bot(`; addresses of the Telegram Bot API and of Discord webhooks |
+| **Detection** | Regex: imports of `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, and of the JavaScript packages `discord.js`, `node-telegram-bot-api`, `telegraf` and `twilio`; their clients, such as `telegram.Bot(` (a client created in a tool body is also listed as that tool's `messaging` write access); addresses of the Telegram Bot API and of Discord webhooks |
 
 **Evidence example:**
 ```python

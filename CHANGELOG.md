@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Messaging access in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
+  with `messaging` write access, since it can send as that account. A
+  project's own module with the same name does not count, and the
+  file-level `CAP_messaging` finding stays. Existing baselines can show
+  this as new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added
