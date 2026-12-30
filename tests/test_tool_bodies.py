@@ -536,6 +536,182 @@ def test_a_lookalike_connect_is_not_database_access(tmp_path):
     assert _attributed(report) == {}
 
 
+def test_a_connection_opened_at_the_top_of_the_file_belongs_to_its_tool(tmp_path):
+    report = _scan(tmp_path, """
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+
+        @tool
+        def greet(name):
+            return f"hello {name}"
+    """)
+    # Only the tool that uses the connection gets the access.
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "opening"), [
+    ("import sqlite3 as db", "db.connect('app.db')"),
+    ("from sqlalchemy import create_engine", "create_engine(url)"),
+    ("import sqlalchemy", "sqlalchemy.create_engine(url)"),
+])
+def test_a_shared_connection_is_resolved_through_imports(tmp_path, imports, opening):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        conn = {opening}
+        alias = conn
+
+        @tool
+        def query(sql):
+            return alias.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize("body", [
+    # A parameter with the same name is not the connection.
+    "def query(conn, sql):\n            return conn.execute(sql).fetchall()",
+    # Neither is a local variable with the same name.
+    "def query(sql):\n            conn = {}\n            return conn.get(sql)",
+])
+def test_a_shadowed_connection_name_is_not_database_access(tmp_path, body):
+    report = _scan(tmp_path, f"""
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        {body}
+    """)
+    assert _attributed(report) == {}
+
+
+def test_a_lookalike_shared_connection_is_not_database_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app.store import connect
+        from langchain.tools import tool
+
+        conn = connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import smtplib", "smtplib.SMTP('mail.example.com').send_message(msg)"),
+    ("import smtplib", "smtplib.SMTP_SSL('mail.example.com').send_message(msg)"),
+    ("import smtplib as smtp", "smtp.LMTP('mail.example.com')"),
+    ("from smtplib import SMTP_SSL", "SMTP_SSL('mail.example.com')"),
+    ("import aiosmtplib", "aiosmtplib.send(msg, hostname='mail.example.com')"),
+    ("import sendgrid", "sendgrid.SendGridAPIClient(api_key='k')"),
+    ("from sendgrid import SendGridAPIClient", "SendGridAPIClient('k')"),
+    ("import resend", "resend.Emails.send({'to': 'a@example.com'})"),
+])
+def test_email_call_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:notify": {"email": "write"}}
+    assert any(f["rule_id"] == "CAP_email" for f in report["findings"])
+
+
+def test_local_smtplib_and_unimported_param_are_not_email(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "smtplib.py").write_text(
+        "class SMTP:\n    def __init__(self, host): pass\n", encoding="utf-8"
+    )
+    (tmp_path / "pkg" / "agent.py").write_text(textwrap.dedent("""
+        import email.message
+        import imaplib
+        from . import smtplib
+        from myapp import smtplib as app_smtp
+        from langchain.tools import tool
+
+        @tool
+        def local_mail(host):
+            imaplib.IMAP4_SSL(host)
+            email.message.EmailMessage()
+            smtplib.SMTP(host)
+            return app_smtp.SMTP_SSL(host)
+    """), encoding="utf-8")
+    (tmp_path / "param_only.py").write_text(textwrap.dedent("""
+        from langchain.tools import tool
+
+        @tool
+        def fake_smtp(smtplib, host):
+            return smtplib.SMTP(host)
+    """), encoding="utf-8")
+    report = run_scan(str(tmp_path))
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_email_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return requests.get("https://status.example.test").text
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import smtplib
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            requests.get("https://status.example.test")
+            return smtplib.SMTP("mail.example.com").send_message(msg)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:notify"
+    )
+    assert any(
+        e["id"] == "ESC_NEW_EXTERNAL_DESTINATION" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
+
+
 @pytest.mark.parametrize(("imports", "body"), [
     ("import stripe", "return stripe.Refund.create(charge=charge)"),
     ("import stripe as st", "return st.PaymentIntent.create(amount=100, currency='usd')"),
