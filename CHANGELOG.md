@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Claude Code authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)): adds a `workflows/claude_code_agent` case; corpus grows to 82 cases.
 - **Cursor rules authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a `.cursorrules` file that only allows reading files.

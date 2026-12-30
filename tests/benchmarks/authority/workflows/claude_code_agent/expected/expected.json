@@ -1,0 +1,63 @@
+{
+  "agents": [],
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: the Claude Code settings allow only the Read tool on notes paths. That grants filesystem read through the named Read tool, with no shell, network or write authority declared."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "attributed",
+        "capability": "filesystem",
+        "tool": "Read"
+      }
+    ],
+    "relationships": [
+      {
+        "access_mode": "read",
+        "capability": "filesystem",
+        "resolvable": true,
+        "tool": "Read",
+        "type": "tool_has_capability"
+      }
+    ],
+    "tools": [
+      {
+        "attributable": true,
+        "id": "Read",
+        "kind": "tool",
+        "name": "Read"
+      }
+    ],
+    "unknown_expectations": []
+  },
+  "case": "workflows/claude_code_agent",
+  "evidence_refs": [
+    "settings.json"
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Claude Code settings allowing only Read on notes paths: filesystem read attributed to the Read tool. No shell or write authority is declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "filesystem"
+        }
+      ],
+      "tool_key": "tool:read"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": []
+}
