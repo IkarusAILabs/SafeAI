@@ -168,7 +168,12 @@ def _build_semantic_document(path, content, module_name):
     owners = _call_owners(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            call_name = _name_of(node.func)
+            func = node.func
+            # Agent[Context](...) creates an Agent. Other subscripts, such as
+            # handlers[0](), do not say what is called.
+            if isinstance(func, ast.Subscript) and (_name_of(func.value) or "").endswith("Agent"):
+                func = func.value
+            call_name = _name_of(func)
             if not call_name:
                 continue
             kwargs = {}
