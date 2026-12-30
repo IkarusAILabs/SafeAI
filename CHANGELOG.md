@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`CAP_payments` reports agents that can move money**
+  ([#599](https://github.com/IkarusAILabs/SafeAI/issues/599)): Stripe calls
+  that charge, capture, refund, transfer, pay out or pay an invoice are
+  reported with high severity, including through a `StripeClient`. Reading
+  payments, importing stripe alone, and the word stripe in comments or
+  strings do not count.
 - **Database access in a tool body is reported as that tool's access**
   ([#601](https://github.com/IkarusAILabs/SafeAI/issues/601)): a tool that
   opens a connection, for example with `sqlite3`, `psycopg2` or SQLAlchemy, is

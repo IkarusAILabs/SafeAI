@@ -113,6 +113,7 @@ _CATEGORY_MAP = [
     ("CAP_filesystem", "Tool and capability risk"),
     ("CAP_file_write", "Tool and capability risk"),
     ("CAP_db", "Tool and capability risk"),
+    ("CAP_payments", "Tool and capability risk"),
     ("MCP_TOOL_OVERLY_BROAD", "MCP or external server risk"),
     ("MCP_TRANSPORT_INSECURE", "MCP or external server risk"),
     ("MCP_ASSETS_DISCOVERED", "MCP or external server risk"),

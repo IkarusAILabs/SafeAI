@@ -102,12 +102,12 @@ claims:
 
 - id: readme-capability-categories
   source: README.md
-  quote: Maps 21 capability categories
+  quote: Maps 22 capability categories
   kind: count
   count: capability_categories
-  claimed: 21
+  claimed: 22
   status: counted
-  note: Read 19 until 2026-11-08; 20 until the messaging category (#598).
+  note: Read 19 until 2026-11-08; 20 until the messaging category (#598); 21 until the payments category (#599).
 
 - id: readme-escalation-rules
   source: README.md
