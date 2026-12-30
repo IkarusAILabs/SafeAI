@@ -404,6 +404,8 @@ def _kya_section(report):
     rows = []
     for agent in agents or []:
         caps = ", ".join(sorted({str(c.get("name", "")) for c in agent.get("capabilities") or [] if c.get("name")})) or "-"
+        if agent.get("tools_status") in ("partial", "unknown"):
+            caps += " (tools not all known)"
         locations = ", ".join(
             f"{loc.get('path')}:{loc.get('line_start')}" for loc in (agent.get("source_locations") or [])
         ) or "-"

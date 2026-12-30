@@ -10,6 +10,7 @@ from the registry and is HTML-escaped.
 from html import escape
 
 from safeai.kya import STATIC_ANALYSIS_DISCLAIMER
+from safeai.kya.enrich import tools_note
 from safeai.report import html_kit
 
 
@@ -102,6 +103,17 @@ def render_agent_show(agent, registry_path=None):
         for loc in (snapshot.get("source_locations") or [])
     ) or "<li class='muted'>no source locations</li>"
 
+    details = ""
+    note = tools_note(snapshot)
+    if note:
+        details += f"<p class='muted'>Not complete: {escape(note)}</p>"
+    others = ", ".join(str(cap.get("name")) for cap in snapshot.get("file_capabilities") or [])
+    if others:
+        details += (f"<p class='muted'>Also in the same file, not known to be this agent's: "
+                    f"{escape(others)}</p>")
+    if snapshot.get("previous_agent_ids"):
+        details += f"<p class='muted'>Earlier ID: {escape(', '.join(snapshot['previous_agent_ids']))}</p>"
+
     finding_rows = [
         [
             html_kit.sev_badge(f.get("severity", "info")),
@@ -127,6 +139,7 @@ def render_agent_show(agent, registry_path=None):
         <div>{_capability_badges(caps)}</div>
         <h3>Tools</h3>
         <div>{", ".join(f"<code>{escape(str(t))}</code>" for t in (snapshot.get("tools") or [])) or "<span class='muted'>-</span>"}</div>
+        {details}
       </div>
     </div>
     <h2>Findings in this scan</h2>

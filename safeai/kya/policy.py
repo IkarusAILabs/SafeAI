@@ -301,6 +301,8 @@ def _matches_when(when, finding, report):
         for model in agent_models:
             for item in (model.get("data", {}).get("agents") or []):
                 names.add(str(item.get("name") if isinstance(item, dict) else item).lower())
+                if isinstance(item, dict) and item.get("declared_name"):
+                    names.add(str(item["declared_name"]).lower())
         if str(agent).lower() not in names:
             return []
         reasons.append(f"agent={agent}")
