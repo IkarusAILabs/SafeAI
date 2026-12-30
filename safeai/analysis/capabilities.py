@@ -45,6 +45,29 @@ CAPABILITY_CATEGORIES = {
     "payments": "Payments",
 }
 
+# Stripe calls that move money, by resource. Reads such as
+# ``PaymentIntent.retrieve`` and ``Invoice.list`` are not here: listing
+# invoices is not paying one. Shared by the capability analyzer and tool-body
+# attribution so both stay in sync.
+STRIPE_MONEY_CALLS = {
+    "PaymentIntent": {"create", "confirm", "capture"},
+    "Charge": {"create", "capture"},
+    "Refund": {"create"},
+    "Transfer": {"create"},
+    "Payout": {"create"},
+    "Invoice": {"pay"},
+}
+# The same calls through a StripeClient, whose services are snake_case:
+# ``client.payment_intents.create(...)``.
+STRIPE_CLIENT_SERVICES = {
+    "payment_intents": {"create", "confirm", "capture"},
+    "charges": {"create", "capture"},
+    "refunds": {"create"},
+    "transfers": {"create"},
+    "payouts": {"create"},
+    "invoices": {"pay"},
+}
+
 #: Ordered by ascending severity of the authority granted.
 ACCESS_MODES = ["none", "read", "write", "mutate", "execute"]
 

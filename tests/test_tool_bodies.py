@@ -534,3 +534,126 @@ def test_a_lookalike_connect_is_not_database_access(tmp_path):
             return client.connect(sql)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "body"), [
+    ("import stripe", "return stripe.Refund.create(charge=charge)"),
+    ("import stripe as st", "return st.PaymentIntent.create(amount=100, currency='usd')"),
+    ("import stripe", "return stripe.Charge.capture_async(charge)"),
+    ("from stripe import PaymentIntent", "return PaymentIntent.confirm(charge)"),
+    ("from stripe import StripeClient", "return StripeClient(key).refunds.create(charge=charge)"),
+    ("import stripe", "client = stripe.StripeClient(key)\n            return client.v1.payment_intents.create(amount=100)"),
+])
+def test_stripe_payment_call_belongs_to_the_tool(tmp_path, imports, body):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            \"\"\"Refund a charge.\"\"\"
+            {body}
+    """)
+    assert _attributed(report) == {"tool:refund": {"payments": "mutate"}}
+    assert any(f["rule_id"] == "CAP_payments" for f in report["findings"])
+
+
+def test_stripe_client_on_base_tool_belongs_to_the_tool(tmp_path):
+    report = _scan(tmp_path, """
+        from crewai import Agent
+        from crewai.tools import BaseTool
+        from stripe import StripeClient
+
+        class Payer(BaseTool):
+            name: str = "pay_invoice"
+
+            def __init__(self, key):
+                self.client = StripeClient(key)
+
+            def _run(self, invoice_id):
+                return self.client.invoices.pay(invoice_id)
+
+        agent = Agent(role="billing", tools=[Payer("k")])
+    """)
+    assert _attributed(report) == {"tool:pay-invoice": {"payments": "mutate"}}
+    assert any(f["rule_id"] == "CAP_payments" for f in report["findings"])
+
+
+def test_stripe_reads_and_local_stripe_module_are_not_payments(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "stripe.py").write_text("class Refund:\n    @staticmethod\n    def create(**kw): return kw\n", encoding="utf-8")
+    (tmp_path / "pkg" / "agent.py").write_text(textwrap.dedent("""
+        import stripe as real_stripe
+        from . import stripe
+        from myapp import stripe as app_stripe
+        from langchain.tools import tool
+
+        @tool
+        def inspect_and_local(charge):
+            real_stripe.PaymentIntent.retrieve(charge)
+            real_stripe.Invoice.list()
+            stripe.Refund.create(charge=charge)
+            return app_stripe.Charge.create(amount=100)
+    """), encoding="utf-8")
+    (tmp_path / "param_only.py").write_text(textwrap.dedent("""
+        from langchain.tools import tool
+
+        @tool
+        def fake_stripe(stripe, charge):
+            return stripe.Refund.create(charge=charge)
+    """), encoding="utf-8")
+    report = run_scan(str(tmp_path))
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_payments_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import stripe
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            requests.get("https://billing.example.test/status")
+            return stripe.PaymentIntent.retrieve(charge)
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import stripe
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            requests.get("https://billing.example.test/status")
+            return stripe.Refund.create(charge=charge)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:refund"
+    )
+    assert any(
+        e["id"] == "ESC_NEW_EXTERNAL_DESTINATION" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
