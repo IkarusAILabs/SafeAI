@@ -81,11 +81,6 @@ _SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
 #: connection is the access: the tool can then run any query on it,
 #: including writes, so the mode is ``write``, not ``read``. A connection
 #: opened outside the tool and passed in is not followed.
-#: Creating an S3 client or resource in a tool is cloud storage access.
-#: The service name must be the literal "s3", as in the CAP_s3 rule, so
-#: other AWS services and a name known only at run time do not count.
-#: Resolved through imports, so a project's own boto3 module does not.
-_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
 _DATABASE_CALLS = frozenset({
     "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
     "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
@@ -93,6 +88,17 @@ _DATABASE_CALLS = frozenset({
     "motor.motor_asyncio.asynciomotorclient", "mysql.connector.connect",
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
+})
+#: Creating an S3 client or resource in a tool is cloud storage access.
+#: The service name must be the literal "s3", as in the CAP_s3 rule, so
+#: other AWS services and a name known only at run time do not count.
+#: Resolved through imports, so a project's own boto3 module does not.
+#: The mode comes from what the tool does with the client: ``read`` when
+#: it only calls read methods, ``write`` otherwise.
+_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
+_S3_READ_METHODS = frozenset({
+    "download_file", "download_fileobj", "select_object_content",
+    "get", "load", "all", "filter", "read",
 })
 
 
@@ -315,11 +321,21 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _lambda_calls(content):
-    """``(name, line)`` of the calls inside lambdas; the document gives them no owner."""
-    return {(_call_name(call), call.lineno)
-            for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Lambda)
-            for call in ast.walk(node.body) if isinstance(call, ast.Call)}
+def _body_ast_context(content):
+    """Collect lambda calls and relative-import names in a single AST walk."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+    return lambdas, relative_imports
 
 
 def _in_function(call, lambdas):
@@ -360,7 +376,9 @@ def _is_unsafe_load(doc, call):
     return False
 
 
-def _is_cloud_storage(doc, call):
+def _is_cloud_storage(doc, call, relative_imports=frozenset()):
+    if call["name"].split(".", 1)[0] in relative_imports:
+        return False
     if _qualified(doc, call["name"]) not in _CLOUD_STORAGE_CALLS:
         return False
     args = call.get("args") or []
@@ -369,8 +387,93 @@ def _is_cloud_storage(doc, call):
     return service == "s3"
 
 
-def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
+def _is_s3_creation(node):
+    """True for a ``.client("s3")`` / ``.resource("s3")`` call in the AST.
+
+    Import resolution is checked separately; this only finds the call so
+    the methods used on its result can set the access mode.
+    """
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    if name not in ("client", "resource"):
+        return False
+    service = None
+    if node.args and isinstance(node.args[0], ast.Constant):
+        service = node.args[0].value
+    for keyword in node.keywords:
+        if keyword.arg == "service_name" and isinstance(keyword.value, ast.Constant):
+            service = keyword.value.value
+    return service == "s3"
+
+
+def _s3_read_method(method):
+    return (method in _S3_READ_METHODS
+            or method.startswith(("get_", "list_", "head_")))
+
+
+def _cloud_access_modes(content):
+    """``{line: mode}`` for S3 client creations, from the methods used.
+
+    ``read`` only when the tool calls read methods on the client (or on
+    a bucket or object taken from it) and nothing else; a client that
+    is returned, passed on, or used any other way is ``write``.
+    """
+    modes = {}
+    for function in ast.walk(ast.parse(content)):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        creations = {}  # variable name -> creation line
+        derived = set()  # buckets/objects taken from a client variable
+        methods = {}  # creation line -> method names called on it
+        for node in ast.walk(function):
+            if isinstance(node, ast.Assign) and _is_s3_creation(node.value):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        creations[target.id] = node.value.lineno
+                        methods.setdefault(node.value.lineno, [])
+            elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                    and isinstance(node.value.func, ast.Attribute) \
+                    and isinstance(node.value.func.value, ast.Name) \
+                    and node.value.func.value.id in creations:
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        derived.add(target.id)
+        for node in ast.walk(function):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            receiver = node.func.value
+            if _is_s3_creation(receiver):
+                methods.setdefault(receiver.lineno, []).append(node.func.attr)
+                continue
+            if node.func.attr in ("Bucket", "Object"):
+                continue  # taking a bucket/object is not access by itself
+            # Only methods on the client, a bucket/object taken from it,
+            # or a collection of one count. A method on the result of a
+            # call, such as .read().decode() on a get_object body, does not.
+            root = receiver
+            while isinstance(root, ast.Call) and isinstance(root.func, ast.Attribute) \
+                    and root.func.attr in ("Bucket", "Object"):
+                root = root.func.value
+            if isinstance(root, ast.Attribute):
+                root = root.value
+            if _is_s3_creation(root):
+                methods.setdefault(root.lineno, []).append(node.func.attr)
+            elif isinstance(root, ast.Name) and root.id in creations:
+                methods[creations[root.id]].append(node.func.attr)
+            elif isinstance(root, ast.Name) and root.id in derived:
+                for line in creations.values():
+                    methods[line].append(node.func.attr)
+        for line, called in methods.items():
+            modes[line] = ("read" if called and all(_s3_read_method(m) for m in called)
+                           else "write")
+    return modes
+
+
+def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
+                      relative_imports=frozenset(), cloud_modes=None):
+    """Capabilities of the shell, code, database, cloud, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -403,10 +506,12 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
-        elif _is_cloud_storage(doc, call):
-            caps.append(make_capability("cloud", "Cloud", framework,
-                                        call["name"], confidence=0.9, risk_weight=1.2,
-                                        access_mode="write", **common))
+        elif _is_cloud_storage(doc, call, relative_imports):
+            caps.append(make_capability(
+                "cloud", "Cloud", framework, call["name"], confidence=0.9,
+                risk_weight=1.2,
+                access_mode=(cloud_modes or {}).get(call.get("line"), "write"),
+                **common))
         elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
@@ -449,13 +554,14 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas = _lambda_calls(content)
+    lambdas, relative_imports = _body_ast_context(content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas))
+        kept + body_capabilities(doc, units, framework, path, lambdas,
+                                 relative_imports, _cloud_access_modes(content)))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}

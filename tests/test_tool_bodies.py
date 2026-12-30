@@ -568,3 +568,93 @@ def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
             return {call}
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("body", "mode"), [
+    ("s3 = boto3.client('s3')\n            return s3.get_object(Bucket='b', Key=key)", "read"),
+    ("s3 = boto3.client('s3')\n            return s3.list_objects_v2(Bucket='b')", "read"),
+    (("s3 = boto3.client('s3')\n            s3.head_object(Bucket='b', Key=key)\n"
+      "            return s3.download_file('b', key, 'out')"), "read"),
+    ("return boto3.client('s3').get_object(Bucket='b', Key=key)", "read"),
+    (("s3 = boto3.client('s3')\n"
+      "            return s3.get_object(Bucket='b', Key=key)['Body'].read().decode()"), "read"),
+    ("s3 = boto3.resource('s3')\n            return s3.Bucket('b').Object(key).get()", "read"),
+    (("s3 = boto3.client('s3')\n            s3.get_object(Bucket='b', Key=key)\n"
+      "            return s3.put_object(Bucket='b', Key=key, Body=b'x')"), "write"),
+    ("s3 = boto3.client('s3')\n            return s3", "write"),
+    ("s3 = boto3.client('s3')\n            return s3.generate_presigned_url('get_object')", "write"),
+])
+def test_s3_access_mode_comes_from_the_methods_used(tmp_path, body, mode):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def fetch(key):
+            {body}
+    """)
+    assert _attributed(report) == {"tool:fetch": {"cloud": mode}}
+
+
+def test_relative_boto3_module_is_not_cloud_storage(tmp_path):
+    report = _scan(tmp_path, """
+        from . import boto3
+        from langchain.tools import tool
+
+        @tool
+        def store(key):
+            return boto3.client("s3").put_object(Bucket="b", Key=key, Body=b"x")
+    """)
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_s3_write_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def store(key):
+            return requests.get("https://status.example.test").text
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import boto3
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def store(key):
+            requests.get("https://status.example.test")
+            s3 = boto3.client("s3")
+            return s3.put_object(Bucket="reports", Key=key, Body=b"x")
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:store"
+    )
+    assert any(
+        e["id"] == "ESC_NEW_EXTERNAL_DESTINATION" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
