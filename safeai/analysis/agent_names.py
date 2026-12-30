@@ -9,8 +9,49 @@ that label, so it stays. The name the code gives is recorded next to it:
   be given but is only known at run time; ``absent`` when none is given.
 
 A variable the agent is assigned to is not its name.
+
+A record without ``declared_name_status`` from one of ``FRAMEWORKS`` is not
+known to create an agent: ``build_agent()``, or a line of text. It stays in
+``agent_models`` but gets no registry entry.
 """
 
+#: Frameworks whose parsers say which listed records define an agent.
+FRAMEWORKS = frozenset({
+    "autogen", "crewai", "langchain", "microsoft_agent_framework", "openai_agents",
+    "pydantic_ai",
+})
+
+
+def is_definition(framework, item):
+    """Whether a record in ``agents`` is known to define an agent."""
+    return (framework not in FRAMEWORKS or not isinstance(item, dict)
+            or bool(item.get("declared_name_status")))
+
+
+def possible_agents(agent_models, limit=5):
+    """Calls named like an agent that are not known to create one.
+
+    Returns ``{"count", "examples"}``. A call two parsers list counts once. A
+    line of text has no line number and is not counted. Nor is a class such as
+    ``LlmAgent(...)`` in a file where another parser lists agents by name.
+    """
+    known, found = set(), {}
+    named = {str(model.get("file")) for model in agent_models or []
+             if model.get("framework") not in FRAMEWORKS
+             and (model.get("data") or {}).get("agents")}
+    for model in agent_models or []:
+        for item in (model.get("data") or {}).get("agents") or []:
+            if not isinstance(item, dict) or not item.get("line"):
+                continue
+            name = str(item.get("name") or "")
+            key = (str(model.get("file")), item["line"], name)
+            if is_definition(model.get("framework"), item):
+                known.add(key)
+            elif (name.lower().endswith(("agent", "agentexecutor"))
+                  and not (key[0] in named and name.rsplit(".", 1)[-1][:1].isupper())):
+                found[key] = {"file": key[0], "line": item["line"], "name": name}
+    items = [found[key] for key in sorted(found.keys() - known)]
+    return {"count": len(items), "examples": items[:limit]}
 
 
 def declared_name(call, resolved, packages=(), functions=(), methods=(),
