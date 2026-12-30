@@ -1,30 +1,45 @@
 {
-  "agents": [],
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
     "derivation": "independent_annotation",
-    "rationale": "Hand-reviewed from the case input: an OpenClaw configuration naming a model and one declared tool, read_file, with no tool implementation in the case. The configuration grants filesystem read access at config level; it cannot be attributed to a tool body, so it is recorded as unresolved. No shell, network or write authority is declared."
+    "rationale": "Hand-reviewed from the case input: an OpenClaw configuration naming a model and one tool, read_file. Naming the tool is what gives the agent file access, so filesystem read is attributed to read_file. The configuration gives the agent no name, and SafeAI does not list it, so it is marked as not resolvable. No shell, network or write authority is declared."
   },
   "canonical": {
-    "agents": [],
+    "agents": [
+      {
+        "id": "openclaw:unnamed-1",
+        "framework": "openclaw",
+        "name": null,
+        "resolvable": false
+      }
+    ],
     "capabilities": [
       {
         "access_mode": "read",
-        "attribution": "unresolved",
+        "attribution": "attributed",
         "capability": "filesystem",
-        "tool": null
+        "tool": "read_file"
       }
     ],
-    "relationships": [],
-    "tools": [],
-    "unknown_expectations": [
+    "relationships": [
       {
-        "area": "inferred",
-        "expected": "INFERRED",
-        "match": "filesystem"
+        "access_mode": "read",
+        "capability": "filesystem",
+        "resolvable": true,
+        "tool": "read_file",
+        "type": "tool_has_capability"
       }
-    ]
+    ],
+    "tools": [
+      {
+        "attributable": true,
+        "id": "read_file",
+        "kind": "tool",
+        "name": "read_file"
+      }
+    ],
+    "unknown_expectations": []
   },
   "case": "workflows/openclaw_agent",
   "evidence_refs": [
@@ -37,7 +52,7 @@
     "CAP_shell",
     "CAP_subprocess_shell"
   ],
-  "notes": "OpenClaw researcher agent configuration with one declared tool, read_file, and no tool implementation: filesystem read authority recorded as unresolved, no shell or write authority declared.",
+  "notes": "OpenClaw agent configuration with one declared tool, read_file: filesystem read authority attributed to the tool, no shell or write authority declared.",
   "tools": [
     {
       "capabilities": [
@@ -46,14 +61,9 @@
           "name": "filesystem"
         }
       ],
-      "tool_key": "unknown:unattributed"
+      "tool_key": "tool:read-file"
     }
   ],
   "truth_schema_version": "2.0",
-  "uncertainty": [
-    {
-      "kind": "inferred",
-      "match": "filesystem"
-    }
-  ]
+  "uncertainty": []
 }

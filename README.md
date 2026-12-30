@@ -414,6 +414,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `directory` | required | Path to scan |
 | `--sarif` | `report.sarif` | SARIF output path (empty string to skip) |
 | `--json` | — | JSON output path |
+| `--csv` | — | CSV output path, one row per finding |
 | `--html` | — | HTML report output path |
 | `--manifest` | — | Canonical KYA manifest output path (`safeai-manifest.json`) |
 | `--ocsf` | — | Write findings and authority changes as OCSF 1.9.0 events (JSON Lines). File only; see [docs/exports](docs/exports/README.md) |

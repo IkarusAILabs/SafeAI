@@ -10,10 +10,24 @@ Examines tool function bodies in Python code for security risks:
 import ast
 import re
 
-from safeai.analysis.semantic import _name_of
+from safeai.analysis.capabilities import PROCESS_CALLS
+from safeai.analysis.semantic import _name_of, build_semantic_document, resolve_symbol
 from safeai.analyzers import register_analyzer
 
-_SHELL_RE = re.compile(r"subprocess|os\.system|popen|os\.popen|shell\s*=\s*True", re.IGNORECASE)
+#: Functions that start a program, by their full name in lower case. Other
+#: names in the same modules, such as ``subprocess.PIPE``, start nothing.
+_SHELL_CALL_RE = re.compile(
+    r"subprocess\.(?:run|popen|call|check_call|check_output|getoutput|getstatusoutput)"
+    r"|os\.(?:system|popen|startfile)|pty\.spawn|" + PROCESS_CALLS
+)
+_SHELL_METHOD_NAMES = frozenset({
+    "Popen",
+    "popen",
+    "create_subprocess_shell",
+    "create_subprocess_exec",
+    "subprocess_shell",
+    "subprocess_exec",
+})
 _EXEC_RE = re.compile(r"\bexec\(|\beval\(|os\.system", re.IGNORECASE)
 _WRITE_RE = re.compile(r"\bopen\([^)]*[\"'](?:w|a|x|r\+)[bt+]?[\"']", re.IGNORECASE)
 _DELETE_RE = re.compile(r"\bos\.(remove|unlink|rmdir|removedirs|rename|replace)\b", re.IGNORECASE)
@@ -50,6 +64,7 @@ class ToolDefAnalyzer:
     def run(self, file_cache, rules, agent_models=None, components=None):
         findings = []
         rule_map = {r.get("id"): r for r in (rules or [])}
+        documents = {}
 
         for comp in (components or []):
             if comp.get("type") != "tool":
@@ -71,6 +86,9 @@ class ToolDefAnalyzer:
             func_nodes = self._tool_bodies(tree, comp)
             if not func_nodes:
                 continue
+
+            if path not in documents:
+                documents[path] = build_semantic_document(path, content)
 
             for func_node in func_nodes:
 
@@ -100,8 +118,8 @@ class ToolDefAnalyzer:
                     ))
 
                 # --- Shell access ---
-                func_source = ast.get_source_segment(content, func_node) or ""
-                if _SHELL_RE.search(func_source):
+                if self._has_shell_call(func_node, documents[path]):
+                    func_source = ast.get_source_segment(content, func_node) or ""
                     findings.append(_base_finding(
                         "TOOL_SHELL_ACCESS",
                         rule_map.get("TOOL_SHELL_ACCESS", {}),
@@ -158,6 +176,44 @@ class ToolDefAnalyzer:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function_name:
                 return [node]
         return []
+
+    @staticmethod
+    def _has_shell_call(func_node, doc):
+        """Whether the tool body starts a program.
+
+        A function counts when it is called, passed on or assigned:
+        ``asyncio.to_thread(subprocess.run, x)`` runs it too. ``shell=True``
+        counts on any call, since a helper may hand it to ``subprocess``.
+        """
+        nodes = [node for stmt in func_node.body for node in ast.walk(stmt)]
+        local_names = {}
+        for node in nodes:
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    local_names[alias.asname or top] = alias.name if alias.asname else top
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                for alias in node.names:
+                    local_names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+
+        for node in nodes:
+            if isinstance(node, ast.Call) and any(
+                kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+                for kw in node.keywords
+            ):
+                return True
+            if not isinstance(node, (ast.Name, ast.Attribute)) or not isinstance(node.ctx, ast.Load):
+                continue
+            name = _name_of(node)
+            first, dot, rest = name.partition(".")
+            if first in local_names:
+                resolved = local_names[first] + dot + rest
+            else:
+                resolved = resolve_symbol(doc, name) or name
+            if (_SHELL_CALL_RE.fullmatch(resolved.lower())
+                    or resolved.rsplit(".", 1)[-1] in _SHELL_METHOD_NAMES):
+                return True
+        return False
 
     @staticmethod
     def _has_input_validation(func_node):

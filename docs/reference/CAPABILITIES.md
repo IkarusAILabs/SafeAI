@@ -313,7 +313,9 @@ review; treat AST-level findings as high-signal.
 - **OWASP LLM:** LLM06
 
 **Detection:**
-- AST: OpenAI Agents `Agent()`, CrewAI `Agent()`
+- AST: OpenAI Agents SDK files with more than one agent, an agent built in a
+  loop or copied, a handoff, or an agent used as a tool. A single `Agent()` is
+  not reported.
 - Confidence: 0.75
 
 **Evidence examples:**

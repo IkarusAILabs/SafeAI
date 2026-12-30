@@ -15,6 +15,11 @@ network, no execution of scanned code). Exit 0 means every case holds;
 exit 1 names the mismatched cases; exit 2 is a harness error (never a
 measurement).
 
+The records cover the 64 cases listed in `evaluation.json`. Cases added since
+are not in these results yet, but the command above measures them too. For the
+committed records, run it on a folder that holds only the listed cases, at
+`tests/benchmarks/authority`.
+
 Since v2.7.0 CI (`authority-benchmark` job in `.github/workflows/ci.yml`,
 Python 3.11–3.13) runs the full corpus with determinism checks on every
 pull request and push to `main`, and fails if any case stops holding.
@@ -142,10 +147,10 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043`
+`c6ea77f2ccf3851661012db36af8d93bbb355c5e12d23a0cb6e2a70bceebf206`
 
-Digest (default path with determinism checks, as run in CI):
-`b9c9fe38ced1b665cbb7d27d23d0d2f5ab91819b2773ca96da5ca85f5cfc994e`
+Digest (default path with determinism checks, same 64 cases):
+`447d920f020fddbfd2182d3dfe326fb15511c4c1696775cfd1efae0d827972d4`
 
 The two differ only because each case's `determinism.checked` flag is
 part of the digested evaluation; the measurements are identical. Both
@@ -154,16 +159,16 @@ history below) on Linux (Python 3.13); the CI job reruns the second on
 Linux (Python 3.11, 3.12, 3.13, 3.14).
 
 Discovery (harness-calibration rows; they move only when scanner or
-truth changes): agents 34/34, tools 44/44, capabilities 174/174,
+truth changes): agents 40/40, tools 44/44, capabilities 174/174,
 identities 28/28, grants 20/20, relationships 133/133 resolvable
-(6 explicitly unresolvable agent→tool edges counted separately,
-coverage 0.9568), statements 18/18 (all P/R/F1 1.0, contradicted 0).
+(8 explicitly unresolvable agent→tool edges counted separately,
+coverage 0.9433), statements 18/18 (all P/R/F1 1.0, contradicted 0).
 Rule-level detection (rule firing only, not authority discovery):
 P/R/F1 1.0 (63 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
 tool 44, capability 109 (applicable 174, resolvable 109, unresolved 65,
-resolution coverage 0.6264), agent 34, identity 28, grant 20,
+resolution coverage 0.6264), agent name 11, identity 28, grant 20,
 agent→identity 6, capability→grant 18, complete-chain end-to-end 5/5,
 contradicted 0 everywhere. End-to-end exercised authority
 attribution coverage: **0.6264 (109/174)**; attributable-only
@@ -212,8 +217,8 @@ accuracy without coverage does not graduate.
    registered tool function. Helpers a tool calls, and calls outside
    tools, still land in `unknown:unattributed` (65/174 caps).
    Findings still fire.
-2. `agent_uses_tool` edges are beyond the current model (6 gold edges
-   `resolvable: false`, relationship coverage 0.9568; excluded from
+2. `agent_uses_tool` edges are beyond the current model (8 gold edges
+   `resolvable: false`, relationship coverage 0.9433; excluded from
    P/R denominators — never scored as correct).
 3. Surface-blind material entries: 1 (a legacy code-tool baseline
    pair); detection via findings/summary enforced instead.
@@ -227,6 +232,30 @@ accuracy without coverage does not graduate.
    tests (identity, namespace, wildcard, grant, capability
    attribution, correlation, change classification, UNKNOWN
    downgrade) plus a live input-neutering test all require failure.
+
+## How agents are counted and named
+
+Every place in the input that defines an agent is one agent. Its name in the
+truth is the literal name in the input, or the role for CrewAI. The function
+that creates the agent (`Agent`, `initialize_agent`) and the variable it is
+assigned to are not its name. An agent without a name is recorded as unnamed.
+
+Two things are scored:
+
+- **Found:** the 64 cases define 40 agents, and SafeAI lists 40 of 40.
+- **Named:** 11 of the 40 have a name, and SafeAI gives 11 of 11. The other
+  29 are LangChain agents without a name.
+
+An agent that SafeAI does not list stays in the truth, marked
+`resolvable: false`, and lowers coverage. The 64 cases have none. Newer cases,
+not in these results, do: the Haystack, LlamaIndex and Bedrock agents.
+
+All 11 names are CrewAI roles written as text in small synthetic files. The
+score does not show how well agents are named in real projects.
+
+The name comes from the `declared_name` field. Agent IDs and the registry
+still use the label, so agents created by the same class in one file are one
+registry entry.
 
 ## Truth maintenance log
 
@@ -356,3 +385,17 @@ accuracy without coverage does not graduate.
   were mismatched. Rule-level true positives go from 67 to 63; no other
   measurement changed. The pending corpus holds 44/44, unedited. Digests moved
   from `dd0d5edc…` and `a2b68e76…` to `f74b98e4…` and `b9c9fe38…`.
+- 2026-12-29, text only: added what the agent score does not show, here and
+  in the brief. No truth, outcome or digest changed.
+- Unreleased (agent names): the truth named agents by the function that
+  creates them and counted agents of one class once per case, so a score of
+  34/34 could not show a wrong name or count. 42 of the 76 cases are revised,
+  34 of them among the 64 measured here: 29 `initialize_agent` agents are now
+  unnamed, and 5 cases name their 11 agents. The project owner accepts the
+  revision by merging the change. The benchmark now scores found (40/40) and
+  named (11/11) separately. The names come from the new `declared_name` field;
+  measured on the older agent labels, 0 of the 11 names would be right.
+  Relationship coverage goes from 0.9568 (133/139) to 0.9433 (133/141),
+  because one agent-to-tool relation became three. No other measurement
+  changed. The pending corpus is unedited. Digests moved from `f74b98e4…` and
+  `b9c9fe38…` to `c6ea77f2…` and `447d920f…`.

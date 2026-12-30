@@ -3,8 +3,9 @@
 Detects Azure AI Foundry agent definitions: a YAML mapping that mentions
 ``azure`` and has the shape of an agent (a top-level ``tools``,
 ``actions`` or ``instructions`` key), plus dependency metadata. Extracts
-tools, models, workflow names from YAML structure and infers cloud
-service capability.
+tools, models, workflow names from YAML structure. Infers the cloud
+service capability when a setting refers to Azure; a description, a prompt
+or the agent's name is not enough.
 
 A YAML file that merely mentions Azure is not an agent definition: CI
 pipelines (Azure Pipelines, GitHub workflows) and lockfiles are not
@@ -16,6 +17,7 @@ import os
 import yaml
 
 from safeai.analysis.capabilities import make_capability
+from safeai.analysis.config_text import settings_text
 from safeai.frameworks import register_parser
 
 # Top-level keys an agent definition has; CI pipelines and lockfiles have none.
@@ -64,9 +66,10 @@ class AzureFoundryParser:
                 else:
                     models.append(value)
 
-        capabilities = [
-            make_capability("cloud_service", "Cloud", self.name, "azure yaml config", confidence=0.95, risk_weight=1.2, source="configuration")
-        ]
+        capabilities = []
+        if "azure" in settings_text(data):
+            capabilities.append(
+                make_capability("cloud_service", "Cloud", self.name, "azure yaml config", confidence=0.95, risk_weight=1.2, source="configuration"))
 
         return {
             "framework": "azure_foundry",

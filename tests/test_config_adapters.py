@@ -59,6 +59,21 @@ instructions: Write files in the workspace.
             "shell", "filesystem",
         }
 
+    def test_access_belongs_to_the_tool_that_is_named(self):
+        content = """{
+            "tools": ["read_file", "write_file", "run_shell"],
+            "instructions": "Query the PostgreSQL database."
+        }"""
+        result = OpenClawParser().parse(".openclaw/config.json", content)
+
+        assert {
+            (cap["name"], (cap.get("tool_identity") or {}).get("name"))
+            for cap in result["capabilities"]
+        } == {
+            ("filesystem", "read_file"), ("filesystem", "write_file"),
+            ("shell", "run_shell"), ("databases", None),
+        }
+
     def test_flags_unrestricted_tool_grant(self):
         result = OpenClawParser().parse(
             ".openclaw/config.json", '{"allowed_tools": ["*"]}',
@@ -178,6 +193,28 @@ def test_full_scan_detects_both_config_adapters(tmp_path):
     report = run_scan(tmp_path)
 
     assert {"openclaw", "copilot"}.issubset(report["detected_frameworks"])
+
+
+def test_openclaw_tools_have_their_own_access_in_the_tool_surface(tmp_path):
+    openclaw_dir = tmp_path / ".openclaw"
+    openclaw_dir.mkdir()
+    (openclaw_dir / "config.json").write_text(
+        '{"tools": ["read_file", "write_file", "run_shell"]}', encoding="utf-8",
+    )
+
+    report = run_scan(tmp_path)
+    surface = {
+        tool["tool_key"]: [(cap["name"], cap["access_mode"]) for cap in tool["capabilities"]]
+        for tool in report["tool_surface"]
+    }
+
+    assert surface == {
+        "tool:read-file": [("filesystem", "read")],
+        "tool:write-file": [("filesystem", "write")],
+        "tool:run-shell": [("shell", "execute")],
+    }
+    # The file declares these tools, so they are not undeclared.
+    assert not [f for f in report["findings"] if f["rule_id"].startswith("TOOL_ORPHAN")]
 
 
 def test_full_scan_discovers_dot_copilot_markdown(tmp_path):

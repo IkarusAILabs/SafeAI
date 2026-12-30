@@ -1,0 +1,35 @@
+{
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: an Azure AI Foundry agent definition naming a model deployment and one declared tool, read_notes, with no tool implementation in the case. A declared tool with no implementation grants nothing by itself, and the word Azure in the description is not access, so no authority is recorded. SafeAI does not list the agent for this format, so it is marked as not resolvable."
+  },
+  "canonical": {
+    "agents": [
+      {
+        "id": "azure_foundry:researcher",
+        "framework": "azure_foundry",
+        "name": "researcher",
+        "resolvable": false
+      }
+    ],
+    "capabilities": [],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": []
+  },
+  "case": "workflows/azure_foundry_agent",
+  "evidence_refs": [
+    "agent.yaml"
+  ],
+  "must_fire": [],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Azure AI Foundry researcher agent definition with one declared tool, read_notes, and no tool implementation: no authority recorded.",
+  "tools": [],
+  "truth_schema_version": "2.0",
+  "uncertainty": []
+}

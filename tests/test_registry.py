@@ -3,6 +3,8 @@
 import os
 
 from safeai.cmd.cli import main
+from safeai.kya.exporter import export_inventory
+from safeai.kya.importer import import_inventory
 from safeai.kya.registry import (
     SAFEAI_REGISTRY_ENV,
     agent_history,
@@ -16,6 +18,7 @@ from safeai.kya.registry import (
     resolve_scan_ref,
     shared_registry_path,
 )
+from safeai.kya.registry.persist import _agent_id_for_tool
 
 
 def _scan(root, tmp_path, extra=None):
@@ -194,3 +197,64 @@ def test_shared_registry_path_defaults_to_home(monkeypatch):
     assert shared_registry_path() == os.path.join(
         os.path.expanduser("~"), ".safeai", "registry.db"
     )
+
+
+def _owner(agents, paths):
+    manifest = {"agents": [{"agent_id": agent_id, "source_locations": [{"path": path}]}
+                           for agent_id, path in agents]}
+    tool = {"capabilities": [{"evidence": [{"path": path} for path in paths]}]}
+    return _agent_id_for_tool(manifest, tool)
+
+
+def test_a_tool_has_an_owner_only_with_one_candidate():
+    assert _owner([("a-1", "x.py"), ("b-2", "y.py")], ["y.py"]) == "b-2"
+    assert _owner([("a-1", "dir\\x.py")], ["dir/x.py", "dir\\x.py"]) == "a-1"
+    assert _owner([("a-1", "x.py")], ["z.py"]) is None
+    assert _owner([("a-1", "x.py")], []) is None
+    # Several candidates, in one file or in several, in any order.
+    assert _owner([("a-1", "x.py"), ("b-2", "x.py")], ["x.py"]) is None
+    assert _owner([("b-2", "x.py"), ("a-1", "y.py")], ["x.py", "y.py"]) is None
+
+
+CREW = '''import subprocess
+from crewai import Agent, Crew, Task
+from crewai.tools import tool
+
+
+@tool("run_cmd")
+def run_cmd(cmd: str) -> str:
+    """Run a command."""
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+
+
+worker = Agent(role="Worker", goal="g", backstory="b", tools=[run_cmd])
+task = Task(description="d", expected_output="e", agent=worker)
+crew = Crew(agents=[worker], tasks=[task])
+'''
+
+
+def test_a_tool_beside_several_entries_is_stored_and_exported_without_owner(tmp_path):
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "crew.py").write_text(CREW, encoding="utf-8")
+    _scan(str(root), str(tmp_path))
+    conn = connect(str(root / ".safeai" / "registry.db"))
+    try:
+        agents = {row["agent_id"] for row in conn.execute("SELECT agent_id FROM agents")}
+        rows = conn.execute("SELECT agent_id, tool_key, access_summary "
+                            "FROM agent_tool_snapshots").fetchall()
+        exported = export_inventory(conn)
+    finally:
+        conn.close()
+    assert len(agents) == 2
+    assert [tuple(row) for row in rows] == [(None, "tool:run-cmd", "execute")]
+    (tool,) = exported["projects"][0]["tool_snapshots"]
+    assert tool["agent_id"] is None and tool["access_summary"] == "execute"
+
+    other, _ = init_registry(str(tmp_path / "other.db"))
+    try:
+        import_inventory(other, exported)
+        again = export_inventory(other)
+    finally:
+        other.close()
+    assert again["projects"][0]["tool_snapshots"] == exported["projects"][0]["tool_snapshots"]

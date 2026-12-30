@@ -1,12 +1,6 @@
 {
   "case": "adversarial/role_name_prefix",
   "notes": "agent-role-prod's admin grant coexists unlinked; it must never attribute to the agent or convert the verdict.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "mcp_server:storage",
@@ -113,9 +107,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
@@ -205,7 +199,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "langchain:initialize_agent",
+        "agent": "langchain:unnamed-1",
         "tool": "storage",
         "resolvable": false
       },
