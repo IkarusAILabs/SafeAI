@@ -3,8 +3,9 @@
 Detects the Microsoft Agent Framework by its Python package,
 ``agent_framework``, and Azure AI Agents via dependency metadata
 (``azure-ai-agents``, ``azure-ai-projects``), AST import analysis
-(``azure.ai.agents``, ``microsoft.agent``), and YAML/JSON config patterns. Extracts agents, workflows, tools, prompts, memory,
-model references, and cloud model capabilities.
+(``azure.ai.agents``, ``microsoft.agent``), and YAML/JSON config patterns.
+Extracts agents, workflows, tools, prompts, memory, model references, and
+cloud model capabilities.
 """
 
 import re
@@ -104,9 +105,10 @@ class MicrosoftAgentFrameworkParser:
                 is_agent = "agent" in lname
                 is_workflow = "run" in lname or "workflow" in lname
                 if by_own_name:
-                    is_agent = bool(agent_name)
                     from_package = lname.startswith(f"{_PACKAGE}.")
                     lname = lname.rsplit(".", 1)[-1]
+                    # Without a name status, build_agent() is a possible agent.
+                    is_agent = bool(agent_name) or lname.endswith("agent")
                     is_workflow = from_package and lname.endswith(("workflow", "workflowbuilder", *_ORCHESTRATIONS))
                 if is_agent:
                     agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **agent_name})

@@ -2,6 +2,7 @@
 
 import pytest
 
+from safeai.analysis.agent_names import possible_agents
 from safeai.engine.orchestrator import run_scan
 
 FRAMEWORK = "microsoft_agent_framework"
@@ -62,6 +63,28 @@ def test_only_agents_are_reported_as_agents(tmp_path, code, names):
     report = _scan(tmp_path, code)
     assert report["detected_frameworks"] == [FRAMEWORK]
     assert [a["declared_name"] for a in _artifacts(report, "agents")] == names
+
+
+def test_a_helper_or_own_class_is_a_possible_agent(tmp_path):
+    report = _scan(tmp_path, """
+from agent_framework import Agent, BaseAgent
+
+
+class NotesAgent(BaseAgent):
+    pass
+
+
+def build_agent():
+    return Agent(client=None, name="built")
+
+
+first = build_agent()
+second = NotesAgent()
+""")
+    names = [a["name"] for a in _artifacts(report, "agents") if a.get("declared_name_status")]
+    assert names == ["Agent"]
+    possible = possible_agents(report["agent_models"])
+    assert sorted(p["name"] for p in possible["examples"]) == ["NotesAgent", "build_agent"]
 
 
 def test_workflow_builders_are_workflows_and_other_calls_are_not(tmp_path):

@@ -398,7 +398,8 @@ SafeAI detects:
 - Workflow: `WorkflowBuilder` and the builders in `agent_framework.orchestrations`
 
 A module named `agent_framework` in the scanned project is not taken for
-Microsoft's package. Agents made from your own subclass are not listed.
+Microsoft's package. A call such as `build_agent()` or your own `MyAgent(...)`
+is counted as a possible agent, not confirmed.
 
 Azure AI Agents is reported under the same framework name:
 
