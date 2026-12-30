@@ -20,6 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OpenClaw authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with an agent configuration and one declared
+  read-file tool. Corpus grows to 79 cases.
+- **Dify authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a Dify workflow that has one HTTP request step. Corpus grows to 78 cases.
+- **Azure AI Foundry authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with an agent definition and one declared tool that has
+  no implementation, so no authority is expected. Corpus grows to 77 cases.
 - **`safeai scan --csv PATH`** writes findings as a flat CSV report
   (`rule_id,severity,file,line,message,risk_category,remediation`) for
   spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
@@ -45,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`TOOL_SHELL_ACCESS` now inspects resolved AST calls instead of raw function text**
+  ([#518](https://github.com/IkarusAILabs/SafeAI/issues/518)). Docstrings or
+  comments mentioning words such as `subprocess` no longer trigger false
+  positives, while imported and aliased shell calls (`from os import system`,
+  `from subprocess import run`, `import subprocess as sp`,
+  `asyncio.create_subprocess_shell`, etc.) are detected. So are functions
+  passed on without being called, as in `asyncio.to_thread(subprocess.run, x)`.
 - **The registry no longer guesses which agent a tool belongs to.** When
   several agents or workflows shared a file with a tool, the registry stored
   the one whose ID comes first in the alphabet as the owner. The tool is now

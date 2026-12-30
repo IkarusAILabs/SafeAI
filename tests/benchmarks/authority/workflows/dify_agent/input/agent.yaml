@@ -1,0 +1,21 @@
+app:
+  name: researcher
+  mode: workflow
+kind: app
+version: 0.1.5
+workflow:
+  graph:
+    edges:
+      - source: start
+        target: get_notes
+    nodes:
+      - id: start
+        data:
+          type: start
+          title: Start
+      - id: get_notes
+        data:
+          type: http-request
+          title: Get notes
+          method: get
+          url: https://notes.example.com/today
