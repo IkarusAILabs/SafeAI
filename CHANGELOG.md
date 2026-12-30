@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. A report written before `code_flow` existed still gets its
+  path from the finding's evidence string.
+- **List LangGraph agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `create_react_agent` and `create_agent` calls imported from `langgraph`
+  (recording `declared_name` via `declared_name()`, or `None` when unnamed),
+  and ignores calls with the same name imported from other packages.
+- **List Haystack agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `haystack` `Agent(...)` calls (only when imported from `haystack`), records
+  `declared_name` via `declared_name()` (`None` when unnamed), and marks
+  `workflows/haystack_agent` resolvable in the authority benchmark.
+- **Claude Agent SDK adapter (`claude_agent_sdk`)**
+  ([#603](https://github.com/IkarusAILabs/SafeAI/issues/603)). Detects Python
+  files importing `claude_agent_sdk`, reads `allowed_tools` and
+  `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
+  tool permission model, and attributes capabilities in `@tool(...)` function
+  bodies.
+- **Imports inside functions, classes, `try` and `if` are read**
+  ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
+  tool body that uses a package imported below the top of the file is now
+  recognised. A top-level name wins over an import in a function, a name that
+  two functions use for different things is left out, and imports under
+  `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
+  new access once.
+- **A tool that uses a database connection opened at the top of its file
+  is listed with database access**
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)): for example
+  `conn = sqlite3.connect(...)` at module level, used by a tool in the
+  same file, gives that tool `databases` write access. A parameter or
+  local variable with the same name does not count, and a connection
+  passed in, set on `self` or imported from another file is still not
+  followed. Existing baselines can show this as new access once.
+- **Outbound email calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): import-resolved
+  `smtplib.SMTP`/`SMTP_SSL`/`LMTP`, `aiosmtplib.SMTP`/`send`,
+  `sendgrid.SendGridAPIClient`, and `resend.Emails.send`/`Batch.send` calls in
+  a tool body are listed as that tool's `email` write access and trigger
+  `ESC_NEW_EXTERNAL_DESTINATION` (high). Existing baselines can show this as
+  new access once.
+- **Payment calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): Stripe calls
+  that move money (`PaymentIntent.create/confirm/capture`, `Charge.create/capture`,
+  `Refund.create`, `Transfer.create`, `Payout.create`, `Invoice.pay`, and the
+  `StripeClient` service equivalents) in a tool body are listed as that tool's
+  `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
+  Existing baselines can show this as new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added

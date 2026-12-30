@@ -376,3 +376,41 @@ class TestSinkModelGapsFoundWhileWiring96:
         rule_ids = [f["rule_id"] for f in self._analyzer().run({"app.py": content}, [])]
         assert "DATAFLOW_FILE_WRITE" not in rule_ids
     
+
+
+class TestCodeFlowSteps:
+    """The path as data, for SARIF codeFlows, not only as evidence prose."""
+
+    def _findings(self, content):
+        from safeai.analyzers.dataflow.analyzer import DataFlowAnalyzer
+        return DataFlowAnalyzer().run({"app.py": content}, [])
+
+    def test_direct_flow_has_source_and_sink_steps(self):
+        findings = self._findings(
+            "user_input = input()\nos.system(user_input)\n"
+        )
+        flows = [f["code_flow"] for f in findings if f["rule_id"] == "DATAFLOW_shell"]
+        assert flows
+        assert [(s["kind"], s["file"], s["line"]) for s in flows[0]] == [
+            ("source", "app.py", 1),
+            ("sink", "app.py", 2),
+        ]
+
+    def test_call_flow_names_the_hop_as_a_step(self):
+        findings = self._findings(
+            "def save(data):\n"
+            "    open('/tmp/out.txt', 'w').write(data)\n"
+            "\n"
+            "user_input = request.form['x']\n"
+            "save(user_input)\n"
+        )
+        flows = [
+            f["code_flow"] for f in findings
+            if f["rule_id"] == "DATAFLOW_file_write"
+        ]
+        assert flows
+        assert [(s["kind"], s["line"], s["label"]) for s in flows[0]] == [
+            ("source", 4, "Untrusted input 'user_input'"),
+            ("call", 5, "Passed to save()"),
+            ("sink", 2, "file_write sink"),
+        ]

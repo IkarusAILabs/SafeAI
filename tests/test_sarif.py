@@ -71,3 +71,95 @@ def test_rule_gets_the_highest_severity_of_its_findings(tmp_path, order):
 def test_every_severity_has_a_level():
     assert set(SARIF_LEVELS) == set(SEVERITIES)
     assert set(SECURITY_SEVERITY) == set(SEVERITIES) - {"info"}
+
+
+def _result(tmp_path, finding):
+    out = tmp_path / "out.sarif"
+    write_sarif({"findings": [finding], "counts": {}}, str(out))
+    return json.loads(out.read_text())["runs"][0]["results"][0]
+
+
+def _locations(result):
+    return result["codeFlows"][0]["threadFlows"][0]["locations"]
+
+
+def test_code_flow_steps_reach_the_sarif_result(tmp_path):
+    result = _result(tmp_path, {
+        "rule_id": "DATAFLOW_shell",
+        "message": "msg",
+        "file": "app.py",
+        "line": 5,
+        "severity": "high",
+        "code_flow": [
+            {"kind": "source", "file": "app.py", "line": 4,
+             "label": "Untrusted input 'user_input'"},
+            {"kind": "call", "file": "app.py", "line": 5,
+             "label": "Passed to save()"},
+            {"kind": "sink", "file": "app.py", "line": 2,
+             "label": "file_write sink"},
+        ],
+    })
+    locations = _locations(result)
+    assert [
+        loc["location"]["physicalLocation"]["region"]["startLine"]
+        for loc in locations
+    ] == [4, 5, 2]
+    assert [
+        loc["location"]["message"]["text"] for loc in locations
+    ] == ["Untrusted input 'user_input'", "Passed to save()", "file_write sink"]
+    assert locations[0]["kinds"] == ["taint"]
+    assert locations[1]["kinds"] == ["call", "taint"]
+    assert locations[0]["importance"] == "essential"
+    assert locations[1]["importance"] == "important"
+    assert locations[-1]["importance"] == "essential"
+
+
+def test_dataflow_evidence_string_still_gives_a_code_flow(tmp_path):
+    """A report from before structured steps keeps its path in evidence."""
+    result = _result(tmp_path, {
+        "rule_id": "DATAFLOW_file_write",
+        "message": "msg",
+        "file": "app.py",
+        "line": 2,
+        "severity": "high",
+        "evidence": "source:user_input@L4 -> call:save()@L5 -> sink:file_write@L2",
+    })
+    locations = _locations(result)
+    assert [
+        loc["location"]["physicalLocation"]["region"]["startLine"]
+        for loc in locations
+    ] == [4, 5, 2]
+    assert locations[0]["location"]["physicalLocation"]["artifactLocation"] == {
+        "uri": "app.py"
+    }
+
+
+def test_a_finding_without_a_path_has_no_code_flows(tmp_path):
+    result = _result(tmp_path, {
+        "rule_id": "TEST",
+        "message": "msg",
+        "file": "a.py",
+        "line": 1,
+        "severity": "low",
+        "evidence": "something else entirely",
+    })
+    assert "codeFlows" not in result
+
+
+@pytest.mark.parametrize("code_flow", [
+    [{"kind": "source", "file": "a.py", "line": 1, "label": "only step"}],
+    [{"kind": "source", "line": 0, "label": "bad line"},
+     {"kind": "sink", "line": "2", "label": "bad line too"}],
+    "not a list",
+    [None, 42],
+])
+def test_unusable_code_flow_steps_emit_nothing(tmp_path, code_flow):
+    result = _result(tmp_path, {
+        "rule_id": "TEST",
+        "message": "msg",
+        "file": "a.py",
+        "line": 1,
+        "severity": "low",
+        "code_flow": code_flow,
+    })
+    assert "codeFlows" not in result

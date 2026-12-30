@@ -271,7 +271,36 @@ def _track_interprocedural(content, sources, sinks):
     return findings
 
 
-def _finding(rule_id, rule, message, path, line, evidence=None):
+def _code_flow(path, prop):
+    """The source to sink steps of one propagation, in order.
+
+    The same path the evidence string spells out, as data, so report
+    writers (SARIF ``codeFlows``) do not have to parse it back out of
+    prose. Every step is in ``path``: this analyzer never crosses files.
+    """
+    steps = [{
+        "kind": "source",
+        "file": path,
+        "line": prop["source_line"],
+        "label": f"Untrusted input '{prop['source_var']}'",
+    }]
+    if prop.get("via_call"):
+        steps.append({
+            "kind": "call",
+            "file": path,
+            "line": prop["call_line"],
+            "label": f"Passed to {prop['via_call']}()",
+        })
+    steps.append({
+        "kind": "sink",
+        "file": path,
+        "line": prop["sink_line"],
+        "label": f"{prop['sink_type']} sink",
+    })
+    return steps
+
+
+def _finding(rule_id, rule, message, path, line, evidence=None, code_flow=None):
     """Create a data-flow finding dict, deriving severity/owasp from the rule."""
     return {
         "rule_id": rule_id,
@@ -282,6 +311,7 @@ def _finding(rule_id, rule, message, path, line, evidence=None):
         "line": line,
         "owasp_llm": rule.get("owasp_llm", "LLM01"),
         "evidence": evidence or message,
+        "code_flow": code_flow or [],
         "reason": "Untrusted input propagates into sensitive sink",
         "risk_category": "Safety",
         "affected_framework": "generic",
@@ -366,6 +396,7 @@ class DataFlowAnalyzer:
                         )
                         + f"sink:{prop['sink_type']}@L{prop['sink_line']}"
                     ),
+                    code_flow=_code_flow(path, prop),
                 ))
 
         return findings
