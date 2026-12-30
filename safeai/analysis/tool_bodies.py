@@ -81,6 +81,13 @@ _SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
 #: connection is the access: the tool can then run any query on it,
 #: including writes, so the mode is ``write``, not ``read``. A connection
 #: opened outside the tool and passed in is not followed.
+#: Calls that open a shared HTTP client, resolved through imports, so a
+#: project's own ``Session`` does not count. The client itself is not the
+#: access: the method a tool calls on it gives the mode, as it does for
+#: ``requests.post(...)``. A client passed in from outside is not followed.
+_HTTP_CLIENT_CALLS = frozenset({
+    "requests.session", "httpx.client", "httpx.asyncclient",
+})
 _DATABASE_CALLS = frozenset({
     "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
     "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
@@ -355,6 +362,137 @@ def _is_unsafe_load(doc, call):
     return False
 
 
+def _module_http_clients(tree, doc):
+    """``{name: opening call}`` for HTTP clients opened at the top of the file.
+
+    The last top-level binding of a name wins, so a name rebound to
+    something else, imported or redefined is no longer a client.
+    A plain alias of a client (``api = session``) is one too.
+    """
+    clients = {}
+    for node in tree.body:
+        targets, value = [], None
+        if isinstance(node, ast.Assign):
+            targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            value = node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            targets, value = [node.target.id], node.value
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                clients.pop(alias.asname or alias.name.split(".", 1)[0], None)
+            continue
+        elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            clients.pop(node.name, None)
+            continue
+        else:
+            continue
+        opening = None
+        if isinstance(value, ast.Call) and _qualified(doc, _call_name(value)) in _HTTP_CLIENT_CALLS:
+            opening = _call_name(value)
+        elif isinstance(value, ast.Name):
+            opening = clients.get(value.id)
+        for name in targets:
+            if opening:
+                clients[name] = opening
+            else:
+                clients.pop(name, None)
+    return clients
+
+
+def _parameter_names(args):
+    names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    if args.vararg:
+        names.add(args.vararg.arg)
+    if args.kwarg:
+        names.add(args.kwarg.arg)
+    return names
+
+
+def _bound_names(node):
+    """Names bound in one function body, not counting nested scopes."""
+    bound, declared_global = set(), set()
+
+    def visit(child):
+        if isinstance(child, (*_FUNCTION_NODES, ast.ClassDef)):
+            bound.add(child.name)
+            return
+        if isinstance(child, ast.Lambda):
+            return
+        if isinstance(child, ast.Global):
+            declared_global.update(child.names)
+            return
+        if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
+            bound.add(child.id)
+        elif isinstance(child, (ast.Import, ast.ImportFrom)):
+            bound.update(a.asname or a.name.split(".", 1)[0] for a in child.names)
+        elif isinstance(child, ast.ExceptHandler) and child.name:
+            bound.add(child.name)
+        for grandchild in ast.iter_child_nodes(child):
+            visit(grandchild)
+
+    for statement in node.body:
+        visit(statement)
+    return bound - declared_global
+
+
+def _shared_http_capabilities(content, doc, units, framework, path):
+    """External API access for tools using a client opened at file top level."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    clients = _module_http_clients(tree, doc)
+    if not clients:
+        return []
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [node]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = methods
+            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
+    caps = []
+    for unit, tool in units.items():
+        seen = set()
+        for node in nodes.get(unit, []):
+            bound = _parameter_names(node.args) | _bound_names(node)
+
+            def visit(child, scope):
+                if isinstance(child, _FUNCTION_NODES) and child is not node:
+                    inner = scope | _parameter_names(child.args) | _bound_names(child)
+                    for statement in child.body:
+                        visit(statement, inner)
+                    return
+                if isinstance(child, ast.Lambda):
+                    visit(child.body, scope | _parameter_names(child.args))
+                    return
+                if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
+                    base = child.func.value
+                    method = child.func.attr.lower()
+                    if (isinstance(base, ast.Name) and base.id in clients
+                            and base.id not in scope):
+                        mode = _HTTP_MODES.get(method)
+                        if method == "request" and child.args:
+                            verb = _literal_str(child.args[0])
+                            mode = _HTTP_MODES.get(verb.lower()) if verb else None
+                        key = (base.id, method, mode)
+                        if mode and key not in seen:
+                            seen.add(key)
+                            caps.append(make_capability(
+                                "external_apis", "External APIs", framework,
+                                f"{base.id}.{method}", confidence=0.85,
+                                access_mode=mode,
+                                tool_identity=make_tool_identity(
+                                    "tool", tool, framework, source_path=path),
+                                line=child.lineno))
+                for grandchild in ast.iter_child_nodes(child):
+                    visit(grandchild, scope)
+
+            visit(node, bound)
+    return caps
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
     """Capabilities of the shell, code, database, file and HTTP calls in bodies.
 
@@ -437,7 +575,8 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas))
+        kept + body_capabilities(doc, units, framework, path, lambdas)
+        + _shared_http_capabilities(content, doc, units, framework, path))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}

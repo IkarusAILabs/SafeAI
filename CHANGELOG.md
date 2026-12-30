@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
+  baselines can show this as new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added
