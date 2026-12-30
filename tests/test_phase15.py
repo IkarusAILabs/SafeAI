@@ -196,6 +196,91 @@ class TestToolDefAnalyzer:
             findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
             assert len(findings) == 1
 
+    def test_tool_shell_access_ignores_docstring_and_comments(self):
+        with tempfile.TemporaryDirectory() as td:
+            code = (
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def add(a: int, b: int) -> int:\n"
+                '    """Add two numbers. Never uses subprocess or os.system."""\n'
+                "    # Does not call popen either\n"
+                "    return a + b\n"
+            )
+            _write(td, "tools.py", code)
+            report = run_scan(td)
+            findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+            assert findings == []
+
+    def test_tool_shell_access_resolves_imported_and_aliased_calls(self):
+        cases = [
+            (
+                "from os import system\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str) -> int:\n"
+                '    """Run a saved job."""\n'
+                "    return system(name)\n"
+            ),
+            (
+                "from subprocess import run\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str):\n"
+                "    return run([name])\n"
+            ),
+            (
+                "import subprocess as sp\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "def run_job(name: str):\n"
+                "    return sp.run([name])\n"
+            ),
+            (
+                "import asyncio\n"
+                "from langchain.tools import tool\n\n"
+                "@tool\n"
+                "async def run_job(name: str):\n"
+                "    return await asyncio.create_subprocess_shell(name)\n"
+            ),
+        ]
+        for code in cases:
+            with tempfile.TemporaryDirectory() as td:
+                _write(td, "tools.py", code)
+                report = run_scan(td)
+                findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+                assert len(findings) == 1, f"expected TOOL_SHELL_ACCESS for:\n{code}"
+
+    @pytest.mark.parametrize(("body", "expected"), [
+        ("return await asyncio.to_thread(subprocess.run, x)", 1),
+        ("return await loop.run_in_executor(None, subprocess.check_output, x)", 1),
+        ("return partial(subprocess.run, check=True)(x)", 1),
+        ("runner = subprocess.Popen\n    return runner(x)", 1),
+        ("return helper(x, shell=True)", 1),
+        ("import subprocess as sp\n    return sp.run(x)", 1),
+        ("from os import system as go\n    return go(x)", 1),
+        ("return await loop.subprocess_shell(factory, x)", 1),
+        ("return os.execvp(x, [x])", 1),
+        ("return psutil.Popen(x)", 1),
+        ("raise subprocess.CalledProcessError(1, x)", 0),
+        ("return helper(x, stdout=subprocess.PIPE)", 0),
+        ("return helper(x, shell=False)", 0),
+        ("return repo.run(x)", 0),
+    ])
+    def test_tool_shell_access_covers_functions_that_are_passed_on(self, body, expected):
+        code = (
+            "import asyncio, os, subprocess\n"
+            "from functools import partial\n"
+            "from langchain.tools import tool\n\n"
+            "@tool\n"
+            "async def run_job(x: str):\n"
+            f"    {body}\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "tools.py", code)
+            report = run_scan(td)
+        findings = [f for f in report["findings"] if f["rule_id"] == "TOOL_SHELL_ACCESS"]
+        assert len(findings) == expected
+
     def test_tool_dangerous_params(self):
         with tempfile.TemporaryDirectory() as td:
             code = (

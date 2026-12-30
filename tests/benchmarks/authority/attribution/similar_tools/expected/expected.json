@@ -8,12 +8,6 @@
     "derivation": "independent_annotation"
   },
   "notes": "Tool X reads, Tool Y writes; names differ by one word. Each tool's filesystem access is attributed to it with its own access mode.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:read-note",
@@ -64,9 +58,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
