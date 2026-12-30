@@ -211,7 +211,7 @@ response = requests.get("https://api.example.com")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count) |
+| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count). A connection opened in a tool body (`sqlite3.connect`, `psycopg2.connect`, `sqlalchemy.create_engine` and the like, resolved through imports) is also reported as that tool's `databases` write access |
 
 **Evidence example:**
 ```python
@@ -221,6 +221,31 @@ conn = sqlite3.connect("customer_data.db")
 **Why it matters:** Database access can lead to SQL injection, data breaches, and unauthorized data modification.
 
 **Recommendation:** Grant read-only access where possible, use parameterized queries, and audit all database operations.
+
+---
+
+### CAP_payments
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_payments` |
+| **Name** | Payment Capability |
+| **Description** | A call that moves money, such as creating a charge or a refund |
+| **Severity** | High |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 12 |
+| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
+
+**Evidence example:**
+```python
+import stripe
+stripe.PaymentIntent.create(amount=amount, currency="usd")
+```
+
+**Why it matters:** Moving money often cannot be undone. An agent that can charge, refund or pay out needs a tighter limit than one that only reads invoices.
+
+**Recommendation:** Require human approval above a set amount, use restricted keys, and audit every payment call.
 
 ---
 
@@ -249,12 +274,12 @@ conn = sqlite3.connect("customer_data.db")
 |-------|-------|
 | **Rule ID** | `CAP_code_exec` |
 | **Name** | Code Execution Capability |
-| **Description** | Code execution (`exec`/`eval`) capability detected |
+| **Description** | Code execution capability detected: `exec`/`eval`, or loading pickled or unsafe YAML data in a tool |
 | **Severity** | High |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `exec(`, `eval(` |
+| **Detection** | Regex: `exec(`, `eval(`. In a tool body, import-resolved `pickle`/`dill`/`cloudpickle` `load`/`loads`, `yaml.unsafe_load`, `yaml.full_load`, and `yaml.load` with `Loader`, `UnsafeLoader` or `FullLoader` (also `load_all` and the `C` loaders) are also code execution of that tool; `json.loads`, `yaml.safe_load`, `SafeLoader` and `pickle.dumps` are not |
 
 **Evidence example:**
 ```python
@@ -263,7 +288,7 @@ result = eval(user_formula)
 
 **Why it matters:** Arbitrary code execution gives agents full runtime control.
 
-**Recommendation:** Never execute untrusted code. Use safe evaluation libraries for formula evaluation.
+**Recommendation:** Never execute untrusted code. Use safe evaluation libraries for formula evaluation, and load data with `yaml.safe_load` or a data-only format instead of pickle.
 
 ---
 

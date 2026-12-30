@@ -146,6 +146,113 @@ def _subprocess_shell_calls(content):
     return sorted(calls)
 FILE_WRITE_RE = re.compile(r"\bopen\([^)]*[\"'](?:w|a|x)[bt+]?[\"']", re.IGNORECASE)
 
+# Stripe calls that move money, by resource. Reads such as
+# ``PaymentIntent.retrieve`` and ``Invoice.list`` are not here: listing
+# invoices is not paying one. Importing stripe alone is not reported
+# either, so only a call that charges, captures, refunds, transfers,
+# pays out or pays an invoice counts.
+STRIPE_MONEY_CALLS = {
+    "PaymentIntent": {"create", "confirm", "capture"},
+    "Charge": {"create", "capture"},
+    "Refund": {"create"},
+    "Transfer": {"create"},
+    "Payout": {"create"},
+    "Invoice": {"pay"},
+}
+# The same calls through a StripeClient, whose services are snake_case:
+# ``client.payment_intents.create(...)``.
+STRIPE_CLIENT_SERVICES = {
+    "payment_intents": {"create", "confirm", "capture"},
+    "charges": {"create", "capture"},
+    "refunds": {"create"},
+    "transfers": {"create"},
+    "payouts": {"create"},
+    "invoices": {"pay"},
+}
+
+
+def _stripe_payment_calls(content):
+    """Return ``(lineno, evidence)`` for Stripe calls that move money.
+
+    Resolves ``import stripe [as x]``, ``from stripe import PaymentIntent``
+    and ``from stripe import StripeClient`` bindings, so the word stripe
+    in a comment, a string or a name such as ``striped_rows`` never
+    counts. A client made inline, ``StripeClient(key).refunds.create()``,
+    and the ``client.v1.payment_intents`` form count too. Unparseable
+    sources yield nothing.
+    """
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    modules, resources, client_classes, clients = set(), {}, set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "stripe":
+                    modules.add(alias.asname or "stripe")
+        elif isinstance(node, ast.ImportFrom) and node.module == "stripe":
+            for alias in node.names:
+                if alias.name in STRIPE_MONEY_CALLS:
+                    resources[alias.asname or alias.name] = alias.name
+                elif alias.name == "StripeClient":
+                    client_classes.add(alias.asname or alias.name)
+    if not modules and not resources and not client_classes:
+        return []
+    # Names bound to a client: ``client = StripeClient(key)``,
+    # ``client = stripe.StripeClient(key)`` or ``self.client = ...``.
+    for node in ast.walk(tree):
+        if (not isinstance(node, (ast.Assign, ast.AnnAssign))
+                or not isinstance(node.value, ast.Call)):
+            continue
+        func = node.value.func
+        is_client = (isinstance(func, ast.Name) and func.id in client_classes) or (
+            isinstance(func, ast.Attribute) and func.attr == "StripeClient"
+            and isinstance(func.value, ast.Name) and func.value.id in modules)
+        if is_client:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    clients.add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    clients.add(f"{target.value.id}.{target.attr}")
+
+    def chain(node):
+        parts = []
+        while isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        if isinstance(node, ast.Name):
+            parts.append(node.id)
+            return list(reversed(parts))
+        if isinstance(node, ast.Call):  # StripeClient(key).refunds.create()
+            func = node.func
+            if (isinstance(func, ast.Name) and func.id in client_classes) or (
+                isinstance(func, ast.Attribute) and func.attr == "StripeClient"
+                and isinstance(func.value, ast.Name) and func.value.id in modules):
+                return ["<client>"] + list(reversed(parts))
+        return None
+
+    calls = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        parts = chain(node.func)
+        if not parts or len(parts) < 2:
+            continue
+        method, hit = parts[-1].removesuffix("_async"), False
+        if parts[0] in modules and len(parts) == 3:
+            hit = method in STRIPE_MONEY_CALLS.get(parts[1], ())
+        elif parts[0] in resources and len(parts) == 2:
+            hit = method in STRIPE_MONEY_CALLS[resources[parts[0]]]
+        elif parts[0] in clients or ".".join(parts[:2]) in clients or parts[0] == "<client>":
+            service = parts[-2]
+            hit = method in STRIPE_CLIENT_SERVICES.get(service, ())
+        if hit:
+            segment = ast.get_source_segment(content, node) or ""
+            calls.append((node.lineno, " ".join(segment.split())[:200]))
+    return sorted(calls)
+
 RULE_BY_CAP = {
     "shell": "CAP_shell",
     "filesystem": "CAP_filesystem",
@@ -167,6 +274,7 @@ RULE_BY_CAP = {
     "browser_use": "CAP_browser_use",
     "gcp": "CAP_gcp",
     "package_manager": "CAP_package_manager",
+    "payments": "CAP_payments",
 }
 
 #: How an agent is built, not what it may touch. These are listed in the tool
@@ -208,6 +316,7 @@ CATEGORY_BY_CAP = {
     "browser_use": "Browser",
     "gcp": "Cloud",
     "package_manager": "Package Manager",
+    "payments": "Payments",
 }
 
 
@@ -457,6 +566,24 @@ class CapabilityAnalyzer:
                             evidence=evidence,
                             confidence=0.7,
                             score_contribution=15,
+                        ))
+                    # Stripe calls that move money. Reads and the import
+                    # alone are not reported.
+                    for lineno, evidence in _stripe_payment_calls(content):
+                        key = (path, "payments", lineno)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        findings.append(_finding(
+                            "CAP_payments",
+                            rule_map.get("CAP_payments", {}),
+                            "Stripe call that moves money",
+                            path,
+                            lineno,
+                            "Payments",
+                            evidence=evidence,
+                            confidence=0.85,
+                            score_contribution=12,
                         ))
             except Exception:
                 continue

@@ -33,6 +33,11 @@
   severity: medium
   owasp_llm: LLM06
 
+- id: CAP_payments
+  description: Payment capability (a call that moves money)
+  severity: high
+  owasp_llm: LLM06
+
 - id: CAP_subprocess_shell
   description: subprocess with shell=True
   severity: critical

@@ -7,8 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.24.0] - 2026-12-30
+
 ### Added
 
+- **`CAP_payments` reports agents that can move money**
+  ([#599](https://github.com/IkarusAILabs/SafeAI/issues/599)): Stripe calls
+  that charge, capture, refund, transfer, pay out or pay an invoice are
+  reported with high severity, including through a `StripeClient`. Reading
+  payments, importing stripe alone, and the word stripe in comments or
+  strings do not count.
+- **Database access in a tool body is reported as that tool's access**
+  ([#601](https://github.com/IkarusAILabs/SafeAI/issues/601)): a tool that
+  opens a connection, for example with `sqlite3`, `psycopg2` or SQLAlchemy, is
+  listed with `databases` write access, since it can run any query on the
+  connection. Existing baselines can show this as new access once, and one
+  more `CAP_db` finding of medium severity per file.
+- **Tools that load pickled or unsafe YAML data are reported as code
+  execution** ([#600](https://github.com/IkarusAILabs/SafeAI/issues/600)):
+  `pickle`, `dill` and `cloudpickle` loads, and YAML loads with an unsafe
+  loader, in a tool body belong to that tool. `json.loads`, `yaml.safe_load`
+  and `pickle.dumps` are not reported. Existing baselines can show this as
+  new access once.
 - **Claude Code authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with settings that only allow the `Read` tool on notes.
@@ -27,8 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comments or text do not count.
 - **Commands run on other machines over SSH are reported as shell
   access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
-  imports of `paramiko`, `fabric` and `asyncssh` are `CAP_shell`, and
-  `exec_command(...)` in a tool body is that tool's shell execution when
+  imports of `paramiko`, `fabric` and `asyncssh` that the code uses are
+  `CAP_shell`, and `exec_command(...)` in a tool body is that tool's shell execution when
   the file imports one of those packages. An `exec_command` method in a
   file without such an import is not reported.
 - **`CAP_db` detects more database clients**
@@ -89,6 +109,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   With an older baseline, `--fail-on-escalation medium` can fail once, because
   a file with several such agents now counts as multi-agent.
 - **A CrewAI agent is listed once** in files without a `Task(...)`.
+- **LlamaIndex agents are listed when they are made with any agent class**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)), such as
+  `FunctionAgent` and `CodeActAgent`, or with `ReActAgent.from_tools(...)`,
+  and they carry `declared_name`. An agent without a name is listed under its
+  class. A class of the same name from another package is no longer listed.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and
