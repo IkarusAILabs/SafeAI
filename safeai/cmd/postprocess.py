@@ -121,6 +121,7 @@ class ScanPostProcessor:
     _OUTPUT_DIR_OPTIONS = (
         ("--json", "json_path"),
         ("--csv", "csv_path"),
+        ("--markdown", "markdown_path"),
         ("--sarif", "sarif"),
         ("--html", "html_path"),
         ("--manifest", "manifest_path"),
@@ -484,6 +485,7 @@ class ScanPostProcessor:
             self.args.manifest_path,
             self.args.json_path,
             getattr(self.args, "csv_path", None),
+            getattr(self.args, "markdown_path", None),
             self.args.html_path,
             self.args.sarif,
             self.args.pr_comment_path,
@@ -948,6 +950,10 @@ class ScanPostProcessor:
         if getattr(self.args, "csv_path", None):
             from safeai.report.csv_report import write_csv
             write_csv(self.report, self.args.csv_path)
+
+        if getattr(self.args, "markdown_path", None):
+            from safeai.report.markdown_report import write_markdown
+            write_markdown(self.report, self.args.markdown_path)
 
         if self.args.html_path:
             from safeai.report.html import write_html
