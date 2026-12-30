@@ -12,7 +12,7 @@ safeai:
   image: python:3.12
   stage: test
   script:
-    - pip install SafeAI-Static-Analyzer==2.21.0
+    - pip install SafeAI-Static-Analyzer==2.24.0
     - safeai scan . --no-registry --all-findings --fail-on high
         --html safeai-report.html --json safeai-report.json
   artifacts:
@@ -58,10 +58,7 @@ Create the manifest once, from a scan of the default branch:
 safeai scan . --no-registry --all-findings --manifest safeai-manifest.json
 ```
 
-Review `safeai-manifest.json` and commit it. Use that file name: if
-the committed baseline is named `safeai-baseline.json`, a later scan
-picks that file up and scans it itself, and the job fails on its own
-baseline.
+Review `safeai-manifest.json` and commit it.
 
 Then run the merge request job against the committed manifest:
 

@@ -10,8 +10,6 @@ Run a baseline scan on the default branch once and commit the result as `safeai-
 safeai scan . --no-registry --all-findings --manifest safeai-manifest.json
 ```
 
-Use that file name. A committed baseline named `safeai-baseline.json` gets picked up and scanned by a later scan, so the job fails on its own baseline.
-
 Compare pull requests and merge requests against the committed manifest:
 
 ```bash
