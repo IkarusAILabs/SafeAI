@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Cursor rules authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)): adds a `workflows/cursor_agent` case; corpus grows to 80 cases.
+- **Cursor rules authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a `.cursorrules` file that only allows reading files.
+- **GitHub Copilot authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with repository instructions that only allow reading files.
 - **`CAP_messaging` reports agents that can send messages**
   ([#598](https://github.com/IkarusAILabs/SafeAI/issues/598)) through Discord,
   Telegram or Twilio (SMS and WhatsApp), with medium severity. The names in
@@ -40,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Agents built with Microsoft's `agent_framework` package are found.**
+  SafeAI looked for `microsoft.agent` and `azure.ai.agents` only, so a project
+  that imports the Microsoft Agent Framework by its real name showed no
+  framework, agent or tool. Its agents, tools and workflows are now reported,
+  which can add findings to a project that had none for them.
 - **`Agent[Context](...)` is read as an agent.** Agents written with a type in
   brackets were not listed, and their tools were reported as not declared.
   With an older baseline, `--fail-on-escalation medium` can fail once, because

@@ -360,7 +360,7 @@ SafeAI detects:
 
 **Priority:** AST → configuration → dependencies → regex fallback
 
-- **Imports:** Detects `azure.ai.agents`, `microsoft.agent`
+- **Imports:** Detects `agent_framework`, `azure.ai.agents`, `microsoft.agent`
 - **Dependencies:** `azure-ai-agents`, `azure-ai-projects`
 - **AST:** Parses `AgentClient`, tool, run, workflow patterns
 - **Configuration:** YAML/JSON files with agent references
@@ -384,6 +384,24 @@ SafeAI detects:
 - **Multi-Agent** — Multiple agent definitions
 
 ### Detection Example
+
+```python
+from agent_framework import Agent, tool
+
+agent = Agent(client=client, name="researcher", tools=[read_notes])
+```
+
+SafeAI detects:
+- Framework: `microsoft_agent_framework`
+- Agent: `Agent` with its name, also when made with `client.as_agent(...)`
+- Tools: the functions in `tools=[...]` or marked `@tool`, with their access
+- Workflow: `WorkflowBuilder` and the builders in `agent_framework.orchestrations`
+
+A module named `agent_framework` in the scanned project is not taken for
+Microsoft's package. A call such as `build_agent()` or your own `MyAgent(...)`
+is counted as a possible agent, not confirmed.
+
+Azure AI Agents is reported under the same framework name:
 
 ```python
 from azure.ai.agents import AgentClient

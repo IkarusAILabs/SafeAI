@@ -196,8 +196,8 @@ FRAMEWORKS = {
     "semantic_kernel": (("from semantic_kernel import Kernel\n"
                          "from semantic_kernel.functions import kernel_function"),
                         "@kernel_function", "k = Kernel()"),
-    "microsoft_agent": ("from microsoft.agents import ChatAgent, ai_function",
-                        "@ai_function", "a = ChatAgent(chat_client=None, tools=[act])"),
+    "microsoft_agent": ("from agent_framework import Agent, tool",
+                        "@tool", "a = Agent(client=None, tools=[act])"),
 }
 
 
