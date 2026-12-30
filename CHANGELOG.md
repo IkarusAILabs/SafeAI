@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **SafeAI no longer scans its own JSON reports as project files**
+  ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). Any JSON file
+  matching the `"report_type": "safeai.scan"` report structure is skipped
+  regardless of filename and recorded by path in `skipped_files`, so using a
+  saved JSON report as a `--baseline` produces zero self-findings while
+  agent configs that only include the `report_type` marker are still scanned.
 - **`TOOL_SHELL_ACCESS` now inspects resolved AST calls instead of raw function text**
   ([#518](https://github.com/IkarusAILabs/SafeAI/issues/518)). Docstrings or
   comments mentioning words such as `subprocess` no longer trigger false
