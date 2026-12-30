@@ -13,6 +13,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_messaging", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -182,6 +183,35 @@ def test_sending_email(line):
 ])
 def test_an_email_lookalike_is_not_reported(line):
     assert all(f["rule_id"] != "CAP_email" for f in _run_analyzer(line + "\n"))
+
+
+@pytest.mark.parametrize("line", [
+    "import discord",
+    "from discord.ext import commands",
+    "import telegram",
+    "from telegram import Bot",
+    "from twilio.rest import Client",
+    "import twilio",
+    "import telebot",
+    "from aiogram import Bot",
+    "import Client from 'discord.js';",
+    "const twilio = require('twilio');",
+    "const url = 'https://api.telegram.org/bot123/sendMessage'",
+    "const hook = 'https://discord.com/api/webhooks/123/abc'",
+])
+def test_messaging_capability_detected(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_messaging"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("medium", "Messaging")]
+
+
+@pytest.mark.parametrize("line", [
+    "# send a message to discord later",
+    "telegram_enabled = False",
+    "from app.notify import twilio_note",
+    "twilio_count = 3",
+])
+def test_messaging_lookalikes_are_not_reported(line):
+    assert all(f["rule_id"] != "CAP_messaging" for f in _run_analyzer(line + "\n"))
 
 
 def test_teams_import():
