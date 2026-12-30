@@ -1,0 +1,1 @@
+{"case": "workflows/openclaw_agent", "category": "workflows", "description": "OpenClaw agent configuration with one declared read-file tool; filesystem read attributed to the tool.", "version": "v2.6"}

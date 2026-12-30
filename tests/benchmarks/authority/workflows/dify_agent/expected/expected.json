@@ -1,0 +1,58 @@
+{
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: a Dify workflow with a start node and one http-request node that sends a GET request to a notes service. The node grants external API read access. The access belongs to the workflow and not to a tool, so it is recorded as unresolved. The workflow has no agent or model node. No shell, filesystem or write authority is declared."
+  },
+  "canonical": {
+    "agents": [],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "unresolved",
+        "capability": "external_apis",
+        "tool": null
+      }
+    ],
+    "relationships": [],
+    "tools": [],
+    "unknown_expectations": [
+      {
+        "area": "inferred",
+        "expected": "INFERRED",
+        "match": "external_apis"
+      }
+    ]
+  },
+  "case": "workflows/dify_agent",
+  "evidence_refs": [
+    "agent.yaml"
+  ],
+  "must_fire": [
+    "CAP_http"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Dify workflow with one HTTP request step: external API read authority recorded as unresolved, no shell or write authority declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "external_apis"
+        }
+      ],
+      "tool_key": "unknown:unattributed"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": [
+    {
+      "kind": "inferred",
+      "match": "external_apis"
+    }
+  ]
+}
