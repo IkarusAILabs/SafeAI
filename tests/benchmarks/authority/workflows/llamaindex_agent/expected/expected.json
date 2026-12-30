@@ -1,6 +1,6 @@
 {
   "case": "workflows/llamaindex_agent",
-  "notes": "LlamaIndex researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No shell or write authority is declared. SafeAI does not list the agent, so it is marked resolvable: false.",
+  "notes": "LlamaIndex researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No shell or write authority is declared.",
   "tools": [
     {
       "tool_key": "tool:read-notes",
@@ -35,8 +35,7 @@
       {
         "id": "llamaindex:researcher",
         "framework": "llamaindex",
-        "name": "researcher",
-        "resolvable": false
+        "name": "researcher"
       }
     ],
     "tools": [

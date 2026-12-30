@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   With an older baseline, `--fail-on-escalation medium` can fail once, because
   a file with several such agents now counts as multi-agent.
 - **A CrewAI agent is listed once** in files without a `Task(...)`.
+- **LlamaIndex agents are listed when they are made with any agent class**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)), such as
+  `FunctionAgent` and `CodeActAgent`, or with `ReActAgent.from_tools(...)`,
+  and they carry `declared_name`. An agent without a name is listed under its
+  class. A class of the same name from another package is no longer listed.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and
