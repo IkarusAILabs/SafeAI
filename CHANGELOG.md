@@ -14,9 +14,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `.ipynb` files go through the same analysis as `.py` files, so a tool
   with shell access in a notebook is reported like the same code in a
   Python file. Markdown cells and cell outputs are not read, magic and
-  shell lines are left out, and a broken or non-Python notebook is listed
-  as skipped with the reason. Existing baselines can show new agents and
+  shell lines are left out, and each cell is checked on its own: a cell
+  in another language or a cell that is not valid Python is listed as
+  skipped with its cell number, and the rest of the notebook is still
+  read. Findings point at the line of the code in the `.ipynb` file. A
+  broken or non-Python notebook is listed as skipped with the reason. Existing baselines can show new agents and
   access from notebooks once.
+- **List LangGraph agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `create_react_agent` and `create_agent` calls imported from `langgraph`
+  (recording `declared_name` via `declared_name()`, or `None` when unnamed),
+  and ignores calls with the same name imported from other packages.
+- **List Haystack agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `haystack` `Agent(...)` calls (only when imported from `haystack`), records
+  `declared_name` via `declared_name()` (`None` when unnamed), and marks
+  `workflows/haystack_agent` resolvable in the authority benchmark.
+- **Claude Agent SDK adapter (`claude_agent_sdk`)**
+  ([#603](https://github.com/IkarusAILabs/SafeAI/issues/603)). Detects Python
+  files importing `claude_agent_sdk`, reads `allowed_tools` and
+  `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
+  tool permission model, and attributes capabilities in `@tool(...)` function
+  bodies.
+- **Imports inside functions, classes, `try` and `if` are read**
+  ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
+  tool body that uses a package imported below the top of the file is now
+  recognised. A top-level name wins over an import in a function, a name that
+  two functions use for different things is left out, and imports under
+  `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
+  new access once.
 
 ## [2.24.0] - 2026-12-30
 

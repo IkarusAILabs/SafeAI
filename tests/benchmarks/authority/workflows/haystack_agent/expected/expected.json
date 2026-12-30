@@ -10,8 +10,7 @@
       {
         "id": "haystack:unnamed-1",
         "framework": "haystack",
-        "name": null,
-        "resolvable": false
+        "name": null
       }
     ],
     "capabilities": [

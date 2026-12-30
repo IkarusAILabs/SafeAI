@@ -23,7 +23,7 @@
 | Source | Status | Notes |
 |--------|--------|-------|
 | Python (`.py`) | Supported | Full analysis |
-| Jupyter notebook (`.ipynb`) | Supported | Python code cells only; markdown and outputs are not read, magic and shell lines are left out |
+| Jupyter notebook (`.ipynb`) | Supported | Python code cells only; markdown and outputs are not read, magic and shell lines are left out, a cell that is not Python is skipped and listed by cell number, findings use the line in the `.ipynb` file |
 | Other languages | Counted, not analysed | Reported as unread source |
 
 ## Framework Adapters
@@ -32,6 +32,7 @@
 |-----------|---------|---------|--------------|
 | Azure AI Foundry | `azure_foundry` | AzureFoundry framework | Python imports |
 | Bedrock Agent | `bedrock_agent` | Bedrock Agent framework | Python imports |
+| Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
 | CrewAI | `crewai` | CrewAI framework | Python imports |
 | Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules` |

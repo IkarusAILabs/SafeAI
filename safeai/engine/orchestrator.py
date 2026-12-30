@@ -35,7 +35,7 @@ from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
 from safeai.engine.file_discovery import is_safeai_scan_report
-from safeai.engine.notebook import NotebookError, notebook_python_source
+from safeai.engine.notebook import NotebookError, extract_notebook
 from safeai.engine.script_tools import find_script_tools
 from safeai.engine.unread_source import unread_source_type
 from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
@@ -370,7 +370,21 @@ class ScanOrchestrator:
                 with open(path, "r", encoding="utf-8") as f:
                     content = f.read()
                 if _is_notebook(path):
-                    content = notebook_python_source(content)
+                    content, skipped_cells = extract_notebook(content)
+                    relative = _relativize(path, self.directory)
+                    for cell_number, reason in skipped_cells:
+                        # A cell left out is named, so the report does
+                        # not read as complete when part of a notebook
+                        # was not analysed.
+                        self.skipped_files[
+                            f"notebook cell skipped ({relative} cell {cell_number}): {reason}"
+                        ] = 1
+                        self.diagnostics.append({
+                            "file": path,
+                            "stage": "source_read",
+                            "kind": "notebook_cell_skipped",
+                            "error": f"cell {cell_number}: {reason}",
+                        })
             except NotebookError as exc:
                 # A broken or non-Python notebook is skipped with its
                 # reason, and never stops the scan. Non-Python notebooks

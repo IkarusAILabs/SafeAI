@@ -18,12 +18,21 @@
   }
  ],
  "delegation_unresolved": 1,
- "agents": [],
+ "agents": [
+  {
+   "framework": "langgraph",
+   "name": "flights"
+  },
+  {
+   "framework": "langgraph",
+   "name": "hotels"
+  }
+ ],
  "must_fire": [],
  "must_not_fire": [],
  "evidence_refs": [],
  "uncertainty": [
-  "agents lists what the LangGraph and AutoGen inventory parsers report today (they do not name these agents); the delegation graph is the subject of this case"
+  "agents lists what the LangGraph and AutoGen inventory parsers report today (AutoGen does not name its agents); the delegation graph is the subject of this case"
  ],
  "truth_schema_version": "2.0",
  "annotation": {

@@ -564,7 +564,9 @@ files beside a Python agent are reported but do not fail the gate. Without
 
 - **Counted:** JavaScript, TypeScript, Vue, Svelte, Go, Rust, Java, Kotlin,
   Scala, Clojure, C#, F#, Visual Basic, Ruby, PHP, Swift, Dart, Elixir, Lua,
-  Perl, R, Julia, C and C++, and Python in `.ipynb`, `.pyw` and `.pyx` files.
+  Perl, R, Julia, C and C++, Python in `.pyw` and `.pyx` files, and notebooks
+  (`.ipynb`) whose declared language is not Python. Python code cells in a
+  notebook are read; markdown cells and outputs are not.
 - **Not counted:** documents, images, styles, markup, lock files, SQL and shell
   scripts; type declarations (`.d.ts`) and minified files (`.min.js`);
   settings of JavaScript tools (`eslint.config.js`, `vite.config.ts`); and code
