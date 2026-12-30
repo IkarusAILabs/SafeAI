@@ -235,7 +235,7 @@ conn = sqlite3.connect("customer_data.db")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
-| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
+| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. A Stripe payment call in a tool body is also reported as that tool's `payments` mutate access. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, a project's own `stripe` module, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
 
 **Evidence example:**
 ```python

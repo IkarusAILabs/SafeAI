@@ -42,7 +42,7 @@ AUTONOMY_NAMES = {"planner", "delegation", "multi_agent", "autonomy", "handoff"}
 UNTRUSTED_NAMES = {"untrusted_input", "argument_injection", "user_input"}
 DESTINATION_NAMES = {
     "filesystem", "databases", "cloud", "github", "slack", "email",
-    "external_apis", "s3", "blob",
+    "external_apis", "s3", "blob", "payments",
 }
 DATA_NAMES = {"databases", "rag", "memory", "cloud"}
 SIDE_EFFECT_MODES = {"write", "mutate", "execute"}

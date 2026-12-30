@@ -37,6 +37,8 @@ import re
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
     PROCESS_CALLS,
+    STRIPE_CLIENT_SERVICES,
+    STRIPE_MONEY_CALLS,
     dedupe_capabilities,
     is_file_call,
     make_capability,
@@ -109,6 +111,11 @@ _WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "s
                "shutil.move", ".rename")
 _HTTP_MODES = {"get": "read", "head": "read", "options": "read", "post": "write", "put": "write",
                "patch": "write", "delete": "mutate"}
+_STRIPE_CALLS = frozenset(
+    f"stripe.{resource.lower()}.{method}"
+    for resource, methods in STRIPE_MONEY_CALLS.items()
+    for method in methods
+)
 
 
 def _file_mode(name, call):
@@ -323,23 +330,6 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _body_ast_context(content):
-    """Collect lambda calls and relative-import names in a single AST walk."""
-    tree = ast.parse(content)
-    lambdas = set()
-    relative_imports = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Lambda):
-            for call in ast.walk(node.body):
-                if isinstance(call, ast.Call):
-                    lambdas.add((_call_name(call), call.lineno))
-        elif isinstance(node, ast.ImportFrom) and node.level > 0:
-            for alias in node.names:
-                if alias.name != "*":
-                    relative_imports.add(alias.asname or alias.name)
-    return lambdas, relative_imports
-
-
 def _email_imported(doc, relative_imports=frozenset()):
     """True when the file imports an outbound email package (not relatively)."""
     for local, module in doc.imports.items():
@@ -531,9 +521,81 @@ def _shared_connection_capabilities(content, doc, units, framework, path):
     return caps
 
 
+def _stripe_imported(doc, relative_imports=frozenset()):
+    """True when the file imports third-party ``stripe`` (not via relative import)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and (module == "stripe" or module.startswith("stripe.")):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and target.startswith("stripe."):
+            return True
+    return False
+
+
+def _body_ast_context(doc, content):
+    """Collect lambda calls, relative imports, and ``StripeClient`` bindings in one pass."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    client_assigns = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+        elif (isinstance(node, (ast.Assign, ast.AnnAssign))
+                and isinstance(node.value, ast.Call)):
+            client_assigns.append(node)
+    stripe_clients = set()
+    if _stripe_imported(doc, relative_imports):
+        for node in client_assigns:
+            called = _call_name(node.value)
+            if not called or called.split(".", 1)[0] in relative_imports:
+                continue
+            if _qualified(doc, called) != "stripe.stripeclient":
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    stripe_clients.add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    stripe_clients.add(f"{target.value.id}.{target.attr}")
+    return lambdas, stripe_clients, relative_imports
+
+
+def _is_payment_call(doc, call_name, stripe_clients=frozenset(), relative_imports=frozenset()):
+    """True for import-resolved Stripe calls that move money."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    qualified = _qualified(doc, call_name)
+    base, dot, method = qualified.rpartition(".")
+    if not dot:
+        return False
+    method = method.removesuffix("_async")
+    if f"{base}.{method}" in _STRIPE_CALLS:
+        return True
+    parts = qualified.split(".")
+    if (len(parts) >= 4 and parts[0] == "stripe" and parts[1] == "stripeclient"
+            and method in STRIPE_CLIENT_SERVICES.get(parts[-2], ())):
+        return True
+    raw_parts = call_name.split(".")
+    if len(raw_parts) >= 3 and (
+        raw_parts[0] in stripe_clients or ".".join(raw_parts[:2]) in stripe_clients
+    ):
+        raw_method = raw_parts[-1].removesuffix("_async")
+        return raw_method in STRIPE_CLIENT_SERVICES.get(raw_parts[-2], ())
+    return False
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
-                      relative_imports=frozenset()):
-    """Capabilities of the shell, code, database, email, file and HTTP calls in bodies.
+                      stripe_clients=frozenset(), relative_imports=frozenset()):
+    """Capabilities of the shell, code, database, email, payment, file and
+    HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -544,6 +606,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
         for module in (*doc.imports.values(), *doc.from_imports.values())
         for package in _SSH_PACKAGES)
     email_imported = _email_imported(doc, relative_imports)
+    stripe_imported = _stripe_imported(doc, relative_imports)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -575,6 +638,12 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("email", "Email", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
                                         access_mode="write", **common))
+        elif stripe_imported and _is_payment_call(
+            doc, call["name"], stripe_clients, relative_imports
+        ):
+            caps.append(make_capability("payments", "Payments", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.6,
+                                        access_mode="mutate", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -613,14 +682,14 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas, relative_imports = _body_ast_context(content)
+    lambdas, stripe_clients, relative_imports = _body_ast_context(doc, content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
-                                 relative_imports)
+                                 stripe_clients, relative_imports)
         + _shared_connection_capabilities(content, doc, units, framework, path))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
