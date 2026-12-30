@@ -31,6 +31,7 @@ CAPABILITY_CATEGORIES = {
     "github": "GitHub",
     "slack": "Slack",
     "email": "Email",
+    "messaging": "Messaging",
     "databases": "Databases",
     "cloud": "Cloud",
     "external_apis": "External APIs",
@@ -41,6 +42,7 @@ CAPABILITY_CATEGORIES = {
     "collaboration": "Collaboration",
     "untrusted_input": "Untrusted Input",
     "package_manager": "Package Manager",
+    "payments": "Payments",
 }
 
 #: Ordered by ascending severity of the authority granted.

@@ -55,8 +55,40 @@ _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 _SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
 _CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
+#: Loading pickled data runs code hidden in the data, so these calls are
+#: code execution of the tool that makes them. Names are resolved through
+#: the file's imports, so ``json.loads`` and a local ``loads`` do not count.
+_UNSAFE_LOAD = frozenset({
+    "pickle.load", "pickle.loads", "_pickle.load", "_pickle.loads",
+    "dill.load", "dill.loads", "cloudpickle.load", "cloudpickle.loads",
+    "yaml.unsafe_load", "yaml.unsafe_load_all", "yaml.full_load", "yaml.full_load_all",
+})
+#: YAML loaders that build arbitrary Python objects. ``FullLoader`` is
+#: included: it still resolves some Python-specific tags, so it is not a
+#: safe loader for untrusted text. ``SafeLoader`` is fine and not listed.
+_UNSAFE_YAML_LOADERS = frozenset({
+    "yaml.loader", "yaml.unsafeloader", "yaml.fullloader",
+    "yaml.cloader", "yaml.cunsafeloader", "yaml.cfullloader",
+})
 _PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
+#: SSH clients: ``exec_command(...)`` on one of their clients runs a
+#: command on another machine. The method name alone proves nothing, so
+#: it counts only in a file that imports one of these packages.
+_SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
+#: Calls that open a database connection, resolved through imports, so a
+#: lookalike ``connect`` on another object does not count. Opening the
+#: connection is the access: the tool can then run any query on it,
+#: including writes, so the mode is ``write``, not ``read``. A connection
+#: opened outside the tool and passed in is not followed.
+_DATABASE_CALLS = frozenset({
+    "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
+    "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
+    "duckdb.connect", "pymongo.mongoclient",
+    "motor.motor_asyncio.asynciomotorclient", "mysql.connector.connect",
+    "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
+    "sqlalchemy.ext.asyncio.create_async_engine",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -289,13 +321,51 @@ def _in_function(call, lambdas):
     return bool(call.get("function")) or (call["name"], call.get("line")) in lambdas
 
 
+def _qualified(doc, name):
+    """``name`` in lower case with its first part replaced by what it imports.
+
+    ``pickle.loads`` is ``app.store.pickle.loads`` after ``from app.store
+    import pickle``, and ``mysql.connect`` is ``mysql.connector.connect``
+    after ``import mysql.connector as mysql``.
+    """
+    first, sep, rest = name.partition(".")
+    module = doc.imports.get(first)
+    if first in doc.from_imports:
+        name = f"{doc.from_imports[first]}{sep}{rest}"
+    elif module and sep and not name.startswith(f"{module}."):
+        name = f"{module}.{rest}"
+    elif not module:
+        name = resolve_symbol(doc, name) or name
+    return name.lower()
+
+
+def _is_unsafe_load(doc, call):
+    """True for a pickle-style load, or a YAML load with an unsafe loader."""
+    name = _qualified(doc, call["name"])
+    if name in _UNSAFE_LOAD:
+        return True
+    if name not in ("yaml.load", "yaml.load_all"):
+        return False
+    loader = (call.get("kwargs") or {}).get("Loader")
+    if loader is None:
+        args = call.get("args") or []
+        loader = args[1] if len(args) > 1 else None
+    if isinstance(loader, tuple) and len(loader) == 2 and loader[0] in ("ref", "call"):
+        return _qualified(doc, loader[1]) in _UNSAFE_YAML_LOADERS
+    return False
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, file and HTTP calls in function bodies.
+    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
     """
     caps = []
+    ssh_imported = any(
+        module == package or module.startswith(f"{package}.")
+        for module in (*doc.imports.values(), *doc.from_imports.values())
+        for package in _SSH_PACKAGES)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -304,7 +374,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if name in _CODE_EXEC:
+        if name in _CODE_EXEC or _is_unsafe_load(doc, call):
             caps.append(make_capability("code_exec", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
@@ -315,6 +385,14 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             pm = package_managers.call_capability(call, framework, tool_identity=identity)
             if pm:
                 caps.append(pm)
+        elif ssh_imported and _last(name) == "exec_command":
+            caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
+        elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
+            caps.append(make_capability("databases", "Databases", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -337,6 +415,8 @@ def tool_records(units, doc):
 #: Capabilities this module reports for function bodies; a parser's own
 #: unattributed copy of one is dropped when every call behind it is in a
 #: function body (it is now reported, with its line, from here).
+#: ``databases`` is not listed: parsers report access that is not found here,
+#: such as LlamaIndex's ``SQLDatabase``, and it must not be dropped.
 BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_access",
                                "package_manager", "external_apis"})
 

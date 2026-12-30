@@ -12,9 +12,137 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
+- **List LangGraph agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `create_react_agent` and `create_agent` calls imported from `langgraph`
+  (recording `declared_name` via `declared_name()`, or `None` when unnamed),
+  and ignores calls with the same name imported from other packages.
+- **List Haystack agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `haystack` `Agent(...)` calls (only when imported from `haystack`), records
+  `declared_name` via `declared_name()` (`None` when unnamed), and marks
+  `workflows/haystack_agent` resolvable in the authority benchmark.
+- **Claude Agent SDK adapter (`claude_agent_sdk`)**
+  ([#603](https://github.com/IkarusAILabs/SafeAI/issues/603)). Detects Python
+  files importing `claude_agent_sdk`, reads `allowed_tools` and
+  `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
+  tool permission model, and attributes capabilities in `@tool(...)` function
+  bodies.
+- **Imports inside functions, classes, `try` and `if` are read**
+  ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
+  tool body that uses a package imported below the top of the file is now
+  recognised. A top-level name wins over an import in a function, a name that
+  two functions use for different things is left out, and imports under
+  `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
+  new access once.
+
+## [2.24.0] - 2026-12-30
+
+### Added
+
+- **`CAP_payments` reports agents that can move money**
+  ([#599](https://github.com/IkarusAILabs/SafeAI/issues/599)): Stripe calls
+  that charge, capture, refund, transfer, pay out or pay an invoice are
+  reported with high severity, including through a `StripeClient`. Reading
+  payments, importing stripe alone, and the word stripe in comments or
+  strings do not count.
+- **Database access in a tool body is reported as that tool's access**
+  ([#601](https://github.com/IkarusAILabs/SafeAI/issues/601)): a tool that
+  opens a connection, for example with `sqlite3`, `psycopg2` or SQLAlchemy, is
+  listed with `databases` write access, since it can run any query on the
+  connection. Existing baselines can show this as new access once, and one
+  more `CAP_db` finding of medium severity per file.
+- **Tools that load pickled or unsafe YAML data are reported as code
+  execution** ([#600](https://github.com/IkarusAILabs/SafeAI/issues/600)):
+  `pickle`, `dill` and `cloudpickle` loads, and YAML loads with an unsafe
+  loader, in a tool body belong to that tool. `json.loads`, `yaml.safe_load`
+  and `pickle.dumps` are not reported. Existing baselines can show this as
+  new access once.
+- **Claude Code authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with settings that only allow the `Read` tool on notes.
+- **Windsurf rules authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a `.windsurfrules` file that only allows reading files.
+- **Cursor rules authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a `.cursorrules` file that only allows reading files.
+- **GitHub Copilot authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with repository instructions that only allow reading files.
+- **`CAP_messaging` reports agents that can send messages**
+  ([#598](https://github.com/IkarusAILabs/SafeAI/issues/598)) through Discord,
+  Telegram or Twilio (SMS and WhatsApp), with medium severity. The names in
+  comments or text do not count.
+- **Commands run on other machines over SSH are reported as shell
+  access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
+  imports of `paramiko`, `fabric` and `asyncssh` that the code uses are
+  `CAP_shell`, and `exec_command(...)` in a tool body is that tool's shell execution when
+  the file imports one of those packages. An `exec_command` method in a
+  file without such an import is not reported.
+- **`CAP_db` detects more database clients**
+  ([#596](https://github.com/IkarusAILabs/SafeAI/issues/596)): imports and
+  typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor`
+  and `duckdb` are reported as database access. Comments, strings and
+  names such as `motor_speed` are not.
+
+### Changed
+
+- **Agent IDs change for agents that have a name in the code.** The registry,
+  the manifest and the reports now list each named agent of AutoGen, CrewAI,
+  LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI by its
+  own name (`name=`, or CrewAI `role=`). Before, all agents created by the same
+  class in one file were one entry called, for example, `Agent`. Agents without
+  a name keep their entry and ID. What to do after the upgrade:
+  - The first scan copies owner, environment and purpose to the new entry when
+    the old one became exactly one agent. When it became several, nothing is
+    copied and the scan names the agents that need an owner.
+  - In `.safeai/config.yml`, `agent: Agent` no longer matches a named agent.
+    The scan warns and gives the new names. An old `agent_id` still works if it
+    became exactly one agent.
+  - A Kubernetes workload linked only by its start file loses the link if that
+    file defines several agents. Name the agent with the
+    `ai.safeai.dev/agent` annotation.
+  - Old entries and their history stay in the registry. New entries give the
+    old ID in `previous_agent_ids`.
+  Baselines do not depend on agent IDs.
+- **An agent entry lists only its own tools.** Before, each agent had all tools
+  and capabilities of its file. `tools_status` says whether the list is
+  complete (`known`, `partial` or `unknown`); if it is not, `file_tools` has the
+  other tools of the file. The attestation and the agent routes export give the
+  same note as unknown. A tool has an owner in the registry only if exactly one
+  agent lists it. Finding counts per agent still cover the whole file. The
+  manifest contract is now `1.4.1`; earlier readers ignore the new fields.
+- **Only agents that the code defines get a registry entry.** For AutoGen,
+  CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic
+  AI, calls such as `build_agent()` or `get_user_agent()` and lines of text
+  with `Agent(` had an entry too. They are now counted as "possible agents, not
+  confirmed" in the scan output, the HTML report and the JSON report
+  (`possible_agents`). A class of your own that SafeAI does not know as an
+  agent can lose its entry this way; its file keeps an entry of type
+  `unknown` if nothing else is found there. IDs of the other entries do not
+  change, and entries from earlier scans stay in the registry.
 
 ### Fixed
 
+- **`safeai registry metadata set` saves the owner.** The command reported
+  success but did not store the change, so owner, environment, purpose and
+  lifecycle set with it were lost. Please set them again.
+- **Agents built with Microsoft's `agent_framework` package are found.**
+  SafeAI looked for `microsoft.agent` and `azure.ai.agents` only, so a project
+  that imports the Microsoft Agent Framework by its real name showed no
+  framework, agent or tool. Its agents, tools and workflows are now reported,
+  which can add findings to a project that had none for them.
+- **`Agent[Context](...)` is read as an agent.** Agents written with a type in
+  brackets were not listed, and their tools were reported as not declared.
+  With an older baseline, `--fail-on-escalation medium` can fail once, because
+  a file with several such agents now counts as multi-agent.
+- **A CrewAI agent is listed once** in files without a `Task(...)`.
+- **LlamaIndex agents are listed when they are made with any agent class**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)), such as
+  `FunctionAgent` and `CodeActAgent`, or with `ReActAgent.from_tools(...)`,
+  and they carry `declared_name`. An agent without a name is listed under its
+  class. A class of the same name from another package is no longer listed.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and

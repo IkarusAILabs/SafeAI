@@ -7,6 +7,7 @@ All additions are additive keys — existing consumers of the report dict
 are unaffected.
 """
 
+from safeai.analysis.agent_names import is_definition
 from safeai.kya.contract import GATEABILITY_VALUES, PROVENANCE_CLASSES
 from safeai.kya.fingerprints import (
     fingerprint_finding,
@@ -23,6 +24,7 @@ __all__ = [
     "gateability_for",
     "normalize_findings",
     "provenance_class_for",
+    "tools_note",
 ]
 
 # Concise, actionable remediation guidance for the highest-value rules.
@@ -180,14 +182,145 @@ def _locations_for_model(model, project_root=None):
     return [location] if path else []
 
 
+#: Optional fields of a record built from agent definitions.
+AGENT_DETAIL_FIELDS = ("tools_status", "file_tools", "file_capabilities", "definitions",
+                       "constructors", "previous_agent_ids")
+
+
+def tools_note(agent):
+    """Why an agent record's tools are not the whole list, or ``""``.
+
+    Records without ``tools_status`` hold the tools of their whole file.
+    """
+    status = agent.get("tools_status")
+    if status not in ("partial", "unknown"):
+        return ""
+    note = "it has or can have more tools" if status == "partial" else "its tools are not known"
+    others = agent.get("file_tools") or []
+    if others:
+        note += f"; tools in the same file: {', '.join(str(t) for t in others)}"
+    return note
+
+
+def agent_keys(agents):
+    """``{agent_id: names a declaration can use for the agent}``.
+
+    These are its name and its ID, and an earlier ID if that became this
+    agent only. An earlier ID that became several agents names none of them.
+    """
+    present = {a.get("agent_id") for a in agents}
+    heirs = {}
+    for agent in agents:
+        for previous in agent.get("previous_agent_ids") or []:
+            heirs.setdefault(previous, set()).add(agent.get("agent_id"))
+    return {a.get("agent_id"): {a.get("name"), a.get("agent_id")} - {None} | {
+                p for p in a.get("previous_agent_ids") or []
+                if len(heirs[p]) == 1 and p not in present}
+            for a in agents}
+
+
+def renamed_hint(agents, name):
+    """For a declaration that names a constructor: the agents to name instead."""
+    names = sorted({str(a.get("name")) for a in agents if name in (a.get("constructors") or [])
+                    or name in (a.get("previous_agent_ids") or [])})
+    return f" (agents are now listed by the name in the code: {', '.join(names)})" if names else ""
+
+
+def _entry_name(name):
+    """A name on one line, so that reformatting a long role keeps the ID."""
+    return " ".join(str(name).split())
+
+
+def _definitions(report):
+    """Agent definitions by file and label, and labels that define none.
+
+    Only frameworks that tell definitions apart are covered; agents of others
+    are recorded as before, by the name their parser gives.
+    """
+    defined, listed = {}, set()
+    known = set()
+    for model in report.get("agent_models") or []:
+        for item in (model.get("data") or {}).get("agents") or []:
+            name = (item.get("name") or item.get("id") or item.get("evidence")
+                    if isinstance(item, dict) else item)
+            key = (model.get("file"), str(name).lower())
+            listed.add(key)
+            if is_definition(model.get("framework"), item):
+                known.add(key)
+                if isinstance(item, dict) and item.get("declared_name_status"):
+                    defined.setdefault(key, []).append(item)
+    return defined, listed - known
+
+
+def _tool_capabilities(report):
+    """``{tool name: [(capability, files it was seen in)]}`` from the tool surface."""
+    found = {}
+    for entry in report.get("tool_surface") or []:
+        tool = entry.get("tool") or {}
+        if tool.get("name"):
+            found.setdefault(str(tool["name"]), []).extend(
+                ({"name": cap.get("name"), "category": cap.get("category", "Capability")},
+                 {fingerprint_path(ref.get("path")) for ref in cap.get("evidence") or []})
+                for cap in entry.get("capabilities") or [] if cap.get("name"))
+    return found
+
+
+def _add_definitions(record, items, label):
+    """Merge agent definitions with one name into ``record``."""
+    record["definitions"] = record.get("definitions", 0) + len(items)
+    record["constructors"] = sorted({*record.get("constructors", []), label})
+    path = record["source_locations"][0]["path"] if record["source_locations"] else None
+    lines = {loc["line_start"] for loc in record["source_locations"]} | {
+        int(item.get("line") or 0) for item in items}
+    if path:
+        record["source_locations"] = [{"path": path, "line_start": line, "line_end": line}
+                                      for line in sorted(lines - {0}) or [0]]
+    record["tools"] = sorted({*record["tools"],
+                              *(tool for item in items for tool in item.get("own_tools") or [])})
+    states = {item.get("own_tools_status") or "unknown" for item in items}
+    states |= {record["tools_status"]} if "tools_status" in record else set()
+    record["tools_status"] = ("known" if states == {"known"}
+                              else "partial" if record["tools"] else "unknown")
+
+
+def _finish_definitions(record, tool_capabilities):
+    """Leave an agent only what its own tools show; keep the rest of the file apart."""
+    own = set(record["tools"])
+    paths = {loc["path"] for loc in record["source_locations"]}
+    file_tools, file_capabilities = record.pop("_file_tools"), record.pop("_file_capabilities")
+    capabilities = {}
+    for tool in record["tools"]:
+        found = tool_capabilities.get(tool) or []
+        # Files can define different tools with one name: its own file comes first.
+        here = [cap for cap, files in found if files & paths]
+        for cap in here or [cap for cap, _ in found]:
+            capabilities.setdefault(cap["name"], cap)
+    record["capabilities"] = [capabilities[name] for name in sorted(capabilities)]
+    record["file_capabilities"] = [cap for cap in file_capabilities
+                                   if cap["name"] not in capabilities]
+    if record["tools_status"] != "known":
+        record["file_tools"] = [tool for tool in file_tools if tool not in own]
+
+
 def build_agent_records(report, project_id, first_seen=None):
     """Build KYA agent records from unified parser models in a report.
 
     Agent identity is deterministic (project + framework + name + primary
     path + type). ``first_seen`` is supplied by the registry when the
     agent was observed before; new agents use the scan timestamp.
+
+    An agent record needs a definition in the code. A name that is listed in
+    a file only for calls not known to create an agent gets no record.
+
+    Where the parser records definitions, each name in the code is one
+    record. It holds the tools its own definition lists (``tools``), and
+    ``tools_status`` says whether that is all of them. Definitions with the
+    same name in one file share a record, and so do unnamed ones, which keep
+    the constructor as their name. ``previous_agent_ids`` holds the ID the
+    agent had when IDs were built from the constructor.
     """
     records = {}
+    defined, unconfirmed = _definitions(report)
     models = report.get("unified_models") or []
 
     for model in models:
@@ -211,19 +344,36 @@ def build_agent_records(report, project_id, first_seen=None):
         named = []
         for kind, agent_type in (("agents", "agent"), ("workflows", "workflow")):
             for item in data.get(kind) or []:
-                if isinstance(item, dict):
-                    named.append((item.get("name") or item.get("id"), agent_type, item))
+                label = item.get("name") if isinstance(item, dict) else item
+                if kind == "agents" and (model.get("file"), str(label).lower()) in unconfirmed:
+                    continue
+                items = (defined.get((model.get("file"), str(label).lower())) or []
+                         if kind == "agents" else [])
+                groups = {}
+                for one in items:
+                    groups.setdefault(_entry_name(one.get("declared_name") or label).lower(),
+                                      []).append(one)
+                if groups:
+                    named.extend((_entry_name(group[0].get("declared_name") or label),
+                                  agent_type, item, group, label) for group in groups.values())
+                elif isinstance(item, dict):
+                    named.append((item.get("name") or item.get("id"), agent_type, item, [], None))
                 else:
-                    named.append((str(item), agent_type, {"name": str(item)}))
+                    named.append((str(item), agent_type, {"name": str(item)}, [], None))
 
         if not named:
-            named = [(None, "unknown", {})]
+            named = [(None, "unknown", {}, [], None)]
 
-        for name, agent_type, item in named:
+        # Definitions first, so that another parser's entry of the same name
+        # adds no tools of the whole file to theirs.
+        for name, agent_type, item, group, label in sorted(named, key=lambda n: not n[3]):
             # The ID keeps the frozen pre-2.12 path form, so agent identities
             # (and registry history) survive the path-display fix.
-            agent_id = derive_agent_id(project_id, framework, name,
-                                       fingerprint_path(model.get("file")), agent_type)
+            # A secret in a name must not reach the readable part of the ID.
+            path = fingerprint_path(model.get("file"))
+            agent_id = derive_agent_id(project_id, framework,
+                                       redact_secrets(name, full_mask=True) if group else name,
+                                       path, agent_type)
             record = records.get(agent_id)
             if record is None:
                 record = {
@@ -256,22 +406,35 @@ def build_agent_records(report, project_id, first_seen=None):
                 if loc not in record["source_locations"]:
                     record["source_locations"].append(loc)
 
+            if group:
+                _add_definitions(record, group, label)
+                previous = derive_agent_id(project_id, framework, label, path, agent_type)
+                if previous != agent_id:
+                    record["previous_agent_ids"] = sorted(
+                        {*record.get("previous_agent_ids", []), previous})
+            apart = "definitions" in record
+            capabilities = record.setdefault("_file_capabilities", []) if apart else record["capabilities"]
+            tools = record.setdefault("_file_tools", []) if apart else record["tools"]
+
             for cap in data.get("capabilities") or []:
                 cap_name = cap.get("name") if isinstance(cap, dict) else str(cap)
-                if cap_name and cap_name not in [c.get("name") for c in record["capabilities"]]:
-                    record["capabilities"].append({
+                if cap_name and cap_name not in [c.get("name") for c in capabilities]:
+                    capabilities.append({
                         "name": cap_name,
                         "category": cap.get("category", "Capability") if isinstance(cap, dict) else "Capability",
                     })
             for tool in data.get("tools") or []:
                 tool_name = tool.get("name") if isinstance(tool, dict) else str(tool)
-                if tool_name and tool_name not in record["tools"]:
-                    record["tools"].append(tool_name)
+                if tool_name and tool_name not in tools:
+                    tools.append(tool_name)
 
     # Attach MCP assets to the project-level pseudo records via evidence;
     # assets without a clear owning agent are surfaced at manifest level.
+    tool_capabilities = _tool_capabilities(report)
     for record in records.values():
-        if not record["capabilities"]:
+        if "definitions" in record:
+            _finish_definitions(record, tool_capabilities)
+        elif not record["capabilities"]:
             for cap in report.get("normalized_capabilities") or []:
                 frameworks = cap.get("source_frameworks") or []
                 if record["framework"] in frameworks:

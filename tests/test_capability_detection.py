@@ -14,11 +14,14 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_shell", "severity": "high", "owasp_llm": "LLM06"},
+        {"id": "CAP_messaging", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_use", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_gcp", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_payments", "severity": "high", "owasp_llm": "LLM06"},
     ]
     analyzer = CapabilityAnalyzer()
     return analyzer.run(file_cache, rules)
@@ -236,6 +239,71 @@ def test_psycopg2_is_still_reported_once_per_line():
     assert len(findings) == 1
 
 
+@pytest.mark.parametrize("code", [
+    "import paramiko\nclient = paramiko.SSHClient()\nclient.exec_command(cmd)\n",
+    "import paramiko as ssh\nclient = ssh.SSHClient()\n",
+    "import os, paramiko\nclient = paramiko.SSHClient()\n",
+    "from paramiko import SSHClient\nclient = SSHClient()\n",
+    "import fabric\nconn = fabric.Connection(host)\nconn.run(cmd)\n",
+    "from fabric import Connection\nconn = Connection(host)\nconn.run(cmd)\n",
+    "import asyncssh\nconn = await asyncssh.connect(host)\n",
+    "from asyncssh import connect\nconn = await connect(host)\n",
+])
+def test_ssh_clients_are_shell_access(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_shell"]
+    assert findings
+    assert findings[0]["affected_capability"] == "Shell"
+
+
+@pytest.mark.parametrize("line", [
+    "# import paramiko",
+    "note = 'paramiko runs commands over SSH'",
+    "fabricate = True",
+    "import fabricate",
+    "from app.fabric import weave",
+    "from app import fabric",
+    "import app.fabric",
+])
+def test_an_ssh_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_shell" for f in _run_analyzer(line + "\n"))
+
+
+@pytest.mark.parametrize("line", [
+    "import discord",
+    "from discord.ext import commands",
+    "import telegram",
+    "from telegram import Bot",
+    "from twilio.rest import Client",
+    "import twilio",
+    "import telebot",
+    "from aiogram import Bot",
+    "bot = telegram.Bot(token)",
+    "hook = discord.Webhook.from_url(url, session=session)",
+    "import Client from 'discord.js';",
+    "const twilio = require('twilio');",
+    "const url = 'https://api.telegram.org/bot123/sendMessage'",
+    "const hook = 'https://discord.com/api/webhooks/123/abc'",
+])
+def test_messaging_capability_detected(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_messaging"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("medium", "Messaging")]
+
+
+@pytest.mark.parametrize("line", [
+    "# send a message to discord later",
+    "telegram_enabled = False",
+    "from app.notify import twilio_note",
+    "from app import telegram",
+    "import app.telegram",
+    "# from telegram import Bot",
+    "# discord.Client keeps the connection open",
+    "text = 'import discord'",
+    "twilio_count = 3",
+])
+def test_messaging_lookalikes_are_not_reported(line):
+    assert all(f["rule_id"] != "CAP_messaging" for f in _run_analyzer(line + "\n"))
+
+
 def test_teams_import():
     findings = _run_analyzer("import teams\nclient = teams.TeamsClient()\n")
     assert any(f["rule_id"] == "CAP_ms_teams" for f in findings)
@@ -310,3 +378,37 @@ def test_deduplication_same_line():
     findings = _run_analyzer(code)
     docker_findings = [f for f in findings if f["rule_id"] == "CAP_docker"]
     assert len(docker_findings) == 1
+
+
+@pytest.mark.parametrize("code", [
+    "import stripe\nstripe.PaymentIntent.create(amount=1, currency='usd')\n",
+    "import stripe as st\nst.Refund.create(charge='ch_1')\n",
+    "from stripe import PaymentIntent\nPaymentIntent.confirm('pi_1')\n",
+    "from stripe import StripeClient\nclient = StripeClient(key)\nclient.payment_intents.create(amount=1)\n",
+    "from stripe import StripeClient\nStripeClient(key).refunds.create(charge='ch_1')\n",
+    "import stripe\nclient = stripe.StripeClient(key)\nclient.v1.payouts.create(amount=1)\n",
+    "import stripe\nstripe.Invoice.pay('in_1')\n",
+    "import stripe\nstripe.Refund.create_async(charge='ch_1')\n",
+    "from stripe import StripeClient\nclient: StripeClient = StripeClient(key)\nclient.transfers.create()\n",
+    ("import stripe\nclass Pay:\n    def __init__(self):\n        self.client = stripe.StripeClient(key)\n"
+     "    def refund(self):\n        self.client.refunds.create(charge='ch_1')\n"),
+])
+def test_stripe_calls_that_move_money_are_payments(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_payments"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("high", "Payments")]
+
+
+@pytest.mark.parametrize("code", [
+    "import stripe\n",
+    "import stripe\nstripe.PaymentIntent.retrieve('pi_1')\n",
+    "import stripe\nstripe.Invoice.list()\n",
+    "from stripe import StripeClient\nclient = StripeClient(key)\nclient.invoices.list()\n",
+    "# stripe.PaymentIntent.create(amount=1)\n",
+    "note = 'stripe charges the card'\n",
+    "striped_rows = 3\n",
+    ("import stripe\nself.client = stripe.StripeClient(key)\n"
+     "self.shop.refunds.create()\nself.client.refunds.list()\n"),
+    "from app.payments import stripe\nstripe.PaymentIntent.create(amount=1)\n",
+])
+def test_stripe_reads_and_lookalikes_are_not_payments(code):
+    assert all(f["rule_id"] != "CAP_payments" for f in _run_analyzer(code))

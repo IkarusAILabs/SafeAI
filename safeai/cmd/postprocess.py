@@ -707,12 +707,14 @@ class ScanPostProcessor:
         return None
 
     def _resolve_identity(self):
+        from safeai.analysis.agent_names import possible_agents
         from safeai.kya.enrich import build_agent_records
         from safeai.kya.identity import git_metadata, resolve_project_id
 
         self.project_id, self.remote_fp = resolve_project_id(self.directory)
         self.git_meta = git_metadata(self.directory)
         self.agents = build_agent_records(self.report, self.project_id)
+        self.report["possible_agents"] = possible_agents(self.report.get("agent_models"))
         # v2.12: declared / repository-observed SPIFFE or WIMSE identity.
         from safeai.kya.agent_identity import (
             AgentIdentityError,
@@ -874,6 +876,8 @@ class ScanPostProcessor:
                     conn.close()
                 self.registry_status["state"] = "initialized" if created else "updated"
                 self.registry_status["stats"] = stats
+                for note in stats.get("notes") or []:
+                    print(f"Registry note: {note}", file=sys.stderr)
                 if created:
                     print(f"Initialized KYA registry at {registry_path}")
                     print(

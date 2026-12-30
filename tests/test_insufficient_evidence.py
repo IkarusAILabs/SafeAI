@@ -12,7 +12,7 @@ from safeai.kya.contract import POLICY_OUTCOMES, validate_manifest
 from safeai.report.pr_comment import MARKER, render_pr_comment
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_V14 = json.loads((ROOT / "schemas/safeai-manifest/v1.4.0.json").read_text(encoding="utf-8"))
+SCHEMA_V14 = json.loads((ROOT / "schemas/safeai-manifest/v1.4.1.json").read_text(encoding="utf-8"))
 
 
 def _project(tmp_path):
@@ -67,7 +67,7 @@ def test_diff_blind_baseline_records_insufficient_evidence(tmp_path, capsys, gat
     assert "Policy message:" in out
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["contract"]["version"] == "1.4.0"
+    assert manifest["contract"]["version"] == "1.4.1"
     decision = manifest["summary"]["policy_decision"]
     assert decision["outcome"] == "insufficient-evidence"
     assert decision["reason_code"] == "baseline-diff-unavailable"

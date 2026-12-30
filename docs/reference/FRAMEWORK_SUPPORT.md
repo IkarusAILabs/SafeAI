@@ -38,6 +38,7 @@ we deliberately do not overclaim coverage.
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
 | Azure AI Foundry | Configuration | Tools, models from YAML | Cloud | Minimal | Experimental |
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
+| Claude Agent SDK | AST + imports (`claude_agent_sdk`) | `ClaudeAgentOptions` (`allowed_tools`, `permission_mode`), `@tool` tools | Shell, filesystem, external APIs, MCP (via Claude Code tool model and tool bodies) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
 | Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
 | Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
@@ -360,7 +361,7 @@ SafeAI detects:
 
 **Priority:** AST → configuration → dependencies → regex fallback
 
-- **Imports:** Detects `azure.ai.agents`, `microsoft.agent`
+- **Imports:** Detects `agent_framework`, `azure.ai.agents`, `microsoft.agent`
 - **Dependencies:** `azure-ai-agents`, `azure-ai-projects`
 - **AST:** Parses `AgentClient`, tool, run, workflow patterns
 - **Configuration:** YAML/JSON files with agent references
@@ -384,6 +385,24 @@ SafeAI detects:
 - **Multi-Agent** — Multiple agent definitions
 
 ### Detection Example
+
+```python
+from agent_framework import Agent, tool
+
+agent = Agent(client=client, name="researcher", tools=[read_notes])
+```
+
+SafeAI detects:
+- Framework: `microsoft_agent_framework`
+- Agent: `Agent` with its name, also when made with `client.as_agent(...)`
+- Tools: the functions in `tools=[...]` or marked `@tool`, with their access
+- Workflow: `WorkflowBuilder` and the builders in `agent_framework.orchestrations`
+
+A module named `agent_framework` in the scanned project is not taken for
+Microsoft's package. A call such as `build_agent()` or your own `MyAgent(...)`
+is counted as a possible agent, not confirmed.
+
+Azure AI Agents is reported under the same framework name:
 
 ```python
 from azure.ai.agents import AgentClient

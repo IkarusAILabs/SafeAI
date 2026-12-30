@@ -113,19 +113,41 @@ Each agent/workflow discovered in source or configuration:
 | Field | Description |
 |---|---|
 | `agent_id` | Deterministic ID: `sha256(project_id, framework, name, primary path, type)` |
-| `name` | Discovered or derived human-readable name |
+| `name` | Name in the code (`name=`, or CrewAI `role=`); without one, the class or function that creates the agent |
 | `agent_type` | `agent` \| `workflow` \| `application` \| `unknown` |
 | `framework` | e.g. `langgraph`, `crewai` |
 | `source_locations` | Project-relative `{path, line_start, line_end}` list |
 | `first_seen` | Managed by the registry (scan time when new) |
 | `capabilities` | `[{name, category}]` detected in source/configuration |
-| `tools` | Discovered tool names |
+| `tools` | Tool names. With `tools_status`: those in the agent's own definition; without it: those of its file |
+| `tools_status` | `known`: `tools` is the whole list. `partial`: the agent has or can have more. `unknown`: they could not be read |
+| `file_tools` | Other tools in the same file, when `tools_status` is `partial` or `unknown`: the agent might use them |
+| `file_capabilities` | Capabilities in the same file that no tool of this agent shows |
+| `definitions` | How many definitions in the file share the name. More than one: the entry has the tools of all of them |
+| `constructors` | The classes or functions that create the agent |
+| `previous_agent_ids` | The ID the agent had before SafeAI 2.24 |
 | `resources`, `mcp_assets`, `autonomy_signals`, `governance_evidence`, `authority_evidence` | Evidence lists (may be empty) |
 | `confidence` | `high` \| `medium` \| `low` |
 | `provenance` | Which parser/discovery method produced the record |
 
-Renaming or moving the primary source file creates a **new** agent identity.
-Aliasing/migration is deferred to a future release.
+An agent gets a record when the code defines it. For AutoGen, CrewAI,
+LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI, a call
+that is only named like an agent, such as `build_agent()`, gets none. The scan
+output and the JSON report (`possible_agents`) give the number of these calls
+and up to five examples, because one of them can be an agent that SafeAI does
+not know. A file that uses a framework but defines no agent or workflow has one
+record of type `unknown`.
+
+For the same frameworks and LlamaIndex, each name in the code is one record with
+its own tools.
+Definitions with the same name in one file share a record, and so do agents
+without a name. A name that is only known at run time counts as no name.
+`tools_status: known` is about the file that defines the agent: tools that
+another file adds later are not seen.
+
+`agent_id` stays the same when agents are added, reordered or removed, or when
+a variable is renamed. Changing the name (or CrewAI role), or renaming or moving
+the source file, creates a **new** agent identity.
 
 ## Tool Surface (added in schema 1.1)
 

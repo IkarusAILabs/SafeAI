@@ -44,6 +44,10 @@ RULE_MAPPINGS = {
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC02"),
     ],
+    "CAP_payments": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC02"),
+    ],
     "CAP_docker": [
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC03"),
@@ -69,6 +73,10 @@ RULE_MAPPINGS = {
         ("owasp_agentic", "AGENTIC06"),
     ],
     "CAP_email": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC06"),
+    ],
+    "CAP_messaging": [
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC06"),
     ],
