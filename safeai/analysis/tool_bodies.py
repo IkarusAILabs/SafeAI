@@ -21,8 +21,9 @@ detected (the forms are framework-neutral, so a parser only opts in):
 The tool is named by a literal ``name=`` (or a decorator's first string
 argument) when there is one, otherwise by the function or class name.
 
-Only direct calls in the tool's own body are the tool's. A helper the
-tool calls is not followed, so whose authority it is stays unknown: the
+Only direct calls in the tool's own body are the tool's, plus a database
+connection opened at the top of the same file that the tool uses. A helper
+the tool calls is not followed, so whose authority it is stays unknown: the
 same kinds of call in any other function, method or lambda of the file
 are reported as unattributed, with their line. They are never dropped,
 because a silent drop would read as "no change" in a comparison. Calls
@@ -36,6 +37,8 @@ import re
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
     PROCESS_CALLS,
+    STRIPE_CLIENT_SERVICES,
+    STRIPE_MONEY_CALLS,
     dedupe_capabilities,
     is_file_call,
     make_capability,
@@ -80,7 +83,9 @@ _SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
 #: lookalike ``connect`` on another object does not count. Opening the
 #: connection is the access: the tool can then run any query on it,
 #: including writes, so the mode is ``write``, not ``read``. A connection
-#: opened outside the tool and passed in is not followed.
+#: opened at the top of the same file belongs to a tool that uses it. One
+#: passed in as an argument, set on ``self`` or imported from another file
+#: is not followed.
 _DATABASE_CALLS = frozenset({
     "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
     "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
@@ -96,6 +101,16 @@ _DATABASE_CALLS = frozenset({
 _HTTP_CLIENT_CALLS = frozenset({
     "requests.session", "httpx.client", "httpx.asyncclient",
 })
+#: Calls that open an email transport or send email, resolved through imports.
+#: Only outbound email libraries count; reading mailboxes (``imaplib``) or
+#: building messages (``email``) do not.
+_EMAIL_PACKAGES = ("smtplib", "aiosmtplib", "sendgrid", "resend")
+_EMAIL_CALLS = frozenset({
+    "smtplib.smtp", "smtplib.smtp_ssl", "smtplib.lmtp",
+    "aiosmtplib.smtp", "aiosmtplib.send",
+    "sendgrid.sendgridapiclient", "sendgrid.sendgrid.sendgridapiclient",
+    "resend.emails.send", "resend.batch.send",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -103,6 +118,11 @@ _WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "s
                "shutil.move", ".rename")
 _HTTP_MODES = {"get": "read", "head": "read", "options": "read", "post": "write", "put": "write",
                "patch": "write", "delete": "mutate"}
+_STRIPE_CALLS = frozenset(
+    f"stripe.{resource.lower()}.{method}"
+    for resource, methods in STRIPE_MONEY_CALLS.items()
+    for method in methods
+)
 
 
 def _file_mode(name, call):
@@ -317,21 +337,23 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _body_ast_context(content):
-    """Collect lambda calls and relative-import names in a single AST walk."""
-    tree = ast.parse(content)
-    lambdas = set()
-    relative_imports = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Lambda):
-            for call in ast.walk(node.body):
-                if isinstance(call, ast.Call):
-                    lambdas.add((_call_name(call), call.lineno))
-        elif isinstance(node, ast.ImportFrom) and node.level > 0:
-            for alias in node.names:
-                if alias.name != "*":
-                    relative_imports.add(alias.asname or alias.name)
-    return lambdas, relative_imports
+def _email_imported(doc, relative_imports=frozenset()):
+    """True when the file imports an outbound email package (not relatively)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and _matches_prefix(module, _EMAIL_PACKAGES):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and _matches_prefix(target, _EMAIL_PACKAGES):
+            return True
+    return False
+
+
+def _is_email_call(doc, call_name, relative_imports=frozenset()):
+    """True for import-resolved outbound email calls."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    return _qualified(doc, call_name) in _EMAIL_CALLS
 
 
 def _in_function(call, lambdas):
@@ -372,14 +394,16 @@ def _is_unsafe_load(doc, call):
     return False
 
 
-def _module_http_clients(tree, doc, relative_imports=frozenset()):
-    """``{name: opening call}`` for HTTP clients opened at the top of the file.
+def _module_openings(tree, doc, opening_calls, relative_imports=frozenset()):
+    """``{name: opening call}`` for connections or clients opened at the top of the file.
+
+    ``opening_calls`` holds the qualified names of the calls that count.
 
     The last top-level binding of a name wins, so a name rebound to
-    something else, imported or redefined is no longer a client.
-    A plain alias of a client (``api = session``) is one too.
+    something else, imported or redefined no longer counts. A plain alias
+    (``db = conn``) does.
     """
-    clients = {}
+    opened = {}
     for node in tree.body:
         targets, value = [], None
         if isinstance(node, ast.Assign):
@@ -389,26 +413,26 @@ def _module_http_clients(tree, doc, relative_imports=frozenset()):
             targets, value = [node.target.id], node.value
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for alias in node.names:
-                clients.pop(alias.asname or alias.name.split(".", 1)[0], None)
+                opened.pop(alias.asname or alias.name.split(".", 1)[0], None)
             continue
         elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
-            clients.pop(node.name, None)
+            opened.pop(node.name, None)
             continue
         else:
             continue
         opening = None
         if (isinstance(value, ast.Call)
                 and _call_name(value).split(".", 1)[0] not in relative_imports
-                and _qualified(doc, _call_name(value)) in _HTTP_CLIENT_CALLS):
+                and _qualified(doc, _call_name(value)) in opening_calls):
             opening = _call_name(value)
         elif isinstance(value, ast.Name):
-            opening = clients.get(value.id)
+            opening = opened.get(value.id)
         for name in targets:
             if opening:
-                clients[name] = opening
+                opened[name] = opening
             else:
-                clients.pop(name, None)
-    return clients
+                opened.pop(name, None)
+    return opened
 
 
 def _parameter_names(args):
@@ -447,6 +471,138 @@ def _bound_names(node):
     return bound - declared_global
 
 
+def _free_uses(node, bound):
+    """``{name: first line}`` loaded in a tool body but not bound there."""
+    uses = {}
+
+    def visit(child, scope):
+        if isinstance(child, _FUNCTION_NODES):
+            inner = scope | _parameter_names(child.args) | _bound_names(child)
+            for statement in child.body:
+                visit(statement, inner)
+            return
+        if isinstance(child, ast.Lambda):
+            visit(child.body, scope | _parameter_names(child.args))
+            return
+        if isinstance(child, ast.ClassDef):
+            for statement in child.body:
+                visit(statement, scope)
+            return
+        if (isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load)
+                and child.id not in scope):
+            uses.setdefault(child.id, child.lineno)
+        for grandchild in ast.iter_child_nodes(child):
+            visit(grandchild, scope)
+
+    visit(node, bound)
+    return uses
+
+
+def _shared_connection_capabilities(content, doc, units, framework, path):
+    """Database access for tools using a connection opened at file top level."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    connections = _module_openings(tree, doc, _DATABASE_CALLS)
+    if not connections:
+        return []
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [node]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = methods
+            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
+    caps = []
+    for unit, tool in units.items():
+        uses = {}
+        for node in nodes.get(unit, []):
+            bound = _parameter_names(node.args) | _bound_names(node)
+            for name, line in _free_uses(node, bound).items():
+                uses.setdefault(name, line)
+        for name in sorted(connections.keys() & uses.keys()):
+            caps.append(make_capability(
+                "databases", "Databases", framework, connections[name],
+                confidence=0.9, risk_weight=1.2, access_mode="write",
+                tool_identity=make_tool_identity("tool", tool, framework,
+                                                 source_path=path),
+                line=uses[name]))
+    return caps
+
+
+def _stripe_imported(doc, relative_imports=frozenset()):
+    """True when the file imports third-party ``stripe`` (not via relative import)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and (module == "stripe" or module.startswith("stripe.")):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and target.startswith("stripe."):
+            return True
+    return False
+
+
+def _body_ast_context(doc, content):
+    """Collect lambda calls, relative imports, and ``StripeClient`` bindings in one pass."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    client_assigns = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+        elif (isinstance(node, (ast.Assign, ast.AnnAssign))
+                and isinstance(node.value, ast.Call)):
+            client_assigns.append(node)
+    stripe_clients = set()
+    if _stripe_imported(doc, relative_imports):
+        for node in client_assigns:
+            called = _call_name(node.value)
+            if not called or called.split(".", 1)[0] in relative_imports:
+                continue
+            if _qualified(doc, called) != "stripe.stripeclient":
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    stripe_clients.add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    stripe_clients.add(f"{target.value.id}.{target.attr}")
+    return lambdas, stripe_clients, relative_imports
+
+
+def _is_payment_call(doc, call_name, stripe_clients=frozenset(), relative_imports=frozenset()):
+    """True for import-resolved Stripe calls that move money."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    qualified = _qualified(doc, call_name)
+    base, dot, method = qualified.rpartition(".")
+    if not dot:
+        return False
+    method = method.removesuffix("_async")
+    if f"{base}.{method}" in _STRIPE_CALLS:
+        return True
+    parts = qualified.split(".")
+    if (len(parts) >= 4 and parts[0] == "stripe" and parts[1] == "stripeclient"
+            and method in STRIPE_CLIENT_SERVICES.get(parts[-2], ())):
+        return True
+    raw_parts = call_name.split(".")
+    if len(raw_parts) >= 3 and (
+        raw_parts[0] in stripe_clients or ".".join(raw_parts[:2]) in stripe_clients
+    ):
+        raw_method = raw_parts[-1].removesuffix("_async")
+        return raw_method in STRIPE_CLIENT_SERVICES.get(raw_parts[-2], ())
+    return False
+
+
 def _shared_http_capabilities(content, doc, units, framework, path,
                               relative_imports=frozenset()):
     """External API access for tools using a client opened at file top level."""
@@ -454,7 +610,7 @@ def _shared_http_capabilities(content, doc, units, framework, path,
         tree = ast.parse(content)
     except (SyntaxError, ValueError):
         return []
-    clients = _module_http_clients(tree, doc, relative_imports)
+    clients = _module_openings(tree, doc, _HTTP_CLIENT_CALLS, relative_imports)
     if not clients:
         return []
     nodes = {}
@@ -512,8 +668,10 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
                            tool, framework, path)
 
 
-def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
+def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
+                      stripe_clients=frozenset(), relative_imports=frozenset()):
+    """Capabilities of the shell, code, database, email, payment, file and
+    HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -523,6 +681,8 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         module == package or module.startswith(f"{package}.")
         for module in (*doc.imports.values(), *doc.from_imports.values())
         for package in _SSH_PACKAGES)
+    email_imported = _email_imported(doc, relative_imports)
+    stripe_imported = _stripe_imported(doc, relative_imports)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -550,6 +710,16 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
                                         access_mode="write", **common))
+        elif email_imported and _is_email_call(doc, call["name"], relative_imports):
+            caps.append(make_capability("email", "Email", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
+        elif stripe_imported and _is_payment_call(
+            doc, call["name"], stripe_clients, relative_imports
+        ):
+            caps.append(make_capability("payments", "Payments", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.6,
+                                        access_mode="mutate", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -588,13 +758,15 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas, relative_imports = _body_ast_context(content)
+    lambdas, stripe_clients, relative_imports = _body_ast_context(doc, content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas)
+        kept + body_capabilities(doc, units, framework, path, lambdas,
+                                 stripe_clients, relative_imports)
+        + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))
     tools = parsed.setdefault("tools", [])
