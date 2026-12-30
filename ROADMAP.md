@@ -33,7 +33,7 @@ machine-readable evidence for policy and human review.
 
 Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
-is v2.23.0, 2026-12-30; the benchmark figures, the Credibility track
+is v2.24.0, 2026-12-30; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
 2026-12-07, and the Credibility track again on 2026-12-19; see
 *Repository status* below), not earlier milestone claims:
@@ -950,6 +950,11 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
+- **v2.24.0** — One registry entry per named agent, with its own tools and a
+  new ID; `possible_agents`; manifest contract 1.4.1; `CAP_payments` and
+  `CAP_messaging`; database, SSH and unsafe-load access per tool; more
+  database clients; Microsoft's `agent_framework` package and all LlamaIndex
+  agent classes recognised; SafeAI's own JSON reports skipped.
 - **v2.23.0** — `safeai scan --csv`; `declared_name` for agents in the JSON
   report; `CAP_s3` only with S3 evidence; `TOOL_SHELL_ACCESS` from calls; no findings from Dify and Azure AI
   Foundry descriptions; OpenClaw access per tool; one OpenAI agent is not

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.24.0] - 2026-12-30
+
 ### Added
 
 - **`CAP_payments` reports agents that can move money**
@@ -45,8 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comments or text do not count.
 - **Commands run on other machines over SSH are reported as shell
   access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
-  imports of `paramiko`, `fabric` and `asyncssh` are `CAP_shell`, and
-  `exec_command(...)` in a tool body is that tool's shell execution when
+  imports of `paramiko`, `fabric` and `asyncssh` that the code uses are
+  `CAP_shell`, and `exec_command(...)` in a tool body is that tool's shell execution when
   the file imports one of those packages. An `exec_command` method in a
   file without such an import is not reported.
 - **`CAP_db` detects more database clients**
