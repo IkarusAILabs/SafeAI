@@ -8,6 +8,7 @@ contains raw source code or unredacted secret values.
 import json
 
 from safeai.kya import STATIC_ANALYSIS_DISCLAIMER
+from safeai.kya.enrich import AGENT_DETAIL_FIELDS
 from safeai.kya.integrity import stamp_integrity
 from safeai.kya.registry import (
     agent_history,
@@ -108,6 +109,9 @@ def export_inventory(conn, *, project_id=None, include_history=False, include_su
                 ],
                 "metadata": get_agent_metadata(conn, record["agent_id"]),
             }
+            for field in AGENT_DETAIL_FIELDS:
+                if field in snapshot:
+                    entry[field] = snapshot[field]
             if include_history:
                 entry["history"] = agent_history(conn, record["agent_id"])
             agents.append(entry)

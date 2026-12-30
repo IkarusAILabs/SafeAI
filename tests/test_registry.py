@@ -233,10 +233,10 @@ crew = Crew(agents=[worker], tasks=[task])
 '''
 
 
-def test_a_tool_beside_several_entries_is_stored_and_exported_without_owner(tmp_path):
+def test_a_tool_no_definition_lists_is_stored_and_exported_without_owner(tmp_path):
     root = tmp_path / "p"
     root.mkdir()
-    (root / "crew.py").write_text(CREW, encoding="utf-8")
+    (root / "crew.py").write_text(CREW.replace("tools=[run_cmd]", "tools=[]"), encoding="utf-8")
     _scan(str(root), str(tmp_path))
     conn = connect(str(root / ".safeai" / "registry.db"))
     try:

@@ -59,6 +59,7 @@ from safeai.kya.contract import (  # noqa: F401
     IDENTITY_PROVENANCE_CLASSES,
     IDENTITY_STATES,
 )
+from safeai.kya.enrich import agent_keys, renamed_hint
 
 CONFIG_PATH = ".safeai/config.yml"
 
@@ -153,8 +154,9 @@ def workload_links(agents, workload_identity):
     """
     links = {}
     by_key = {}
+    names = agent_keys(agents)
     for agent in agents:
-        for key in (agent.get("name"), agent.get("agent_id")):
+        for key in names[agent.get("agent_id")]:
             if key:
                 by_key.setdefault(key, []).append(agent)
     for state in (workload_identity or {}).get("workloads") or []:
@@ -186,10 +188,10 @@ def workload_links(agents, workload_identity):
     return links
 
 
-def identity_field(agent, declared, workload_identity, links=None):
+def identity_field(agent, declared, workload_identity, links=None, keys=None):
     """The ``workload_identity`` field for one agent record (see module docstring)."""
     observed = _observed(workload_identity)
-    keys = {agent.get("name"), agent.get("agent_id")} - {None}
+    keys = keys or {agent.get("name"), agent.get("agent_id")} - {None}
     identifiers = []
     issued = {}
     for assignment in (workload_identity or {}).get("assignments") or []:
@@ -260,21 +262,23 @@ def attach_identities(agents, declared, workload_identity):
     A declaration naming no reported agent is returned as a note rather
     than dropped, so a typo in the agent name is visible.
     """
-    names = {key for agent in agents for key in (agent.get("name"), agent.get("agent_id"))}
+    keys = agent_keys(agents)
+    names = set().union(*keys.values())
     links = workload_links(agents, workload_identity)
     for agent in agents:
         agent["workload_identity"] = identity_field(agent, declared, workload_identity,
-                                                    links.get(agent.get("agent_id")))
+                                                    links.get(agent.get("agent_id")),
+                                                    keys[agent.get("agent_id")])
     notes = [f"{CONFIG_PATH}: agent_identities names agent {item['agent']!r}, "
-             "which this scan did not report" for item in declared
+             "which this scan did not report" + renamed_hint(agents, item["agent"])
+             for item in declared
              if item["agent"] not in names]
     for state in (workload_identity or {}).get("workloads") or []:
         annotation = ((state.get("agent_hints") or {}).get("annotation")
                       if isinstance(state, dict) else "")
         if not annotation:
             continue
-        matches = {a.get("agent_id") for a in agents
-                   if annotation in (a.get("name"), a.get("agent_id"))}
+        matches = {agent_id for agent_id, own in keys.items() if annotation in own}
         if len(matches) != 1:
             notes.append(f"{state['workload']}: {AGENT_ANNOTATION} names {annotation!r}, which "
                          + ("matches several agents (use the agent_id)" if matches
