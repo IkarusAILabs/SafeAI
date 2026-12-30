@@ -46,6 +46,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`TOOL_SHELL_ACCESS` now inspects resolved AST calls instead of raw function text**
+  ([#518](https://github.com/IkarusAILabs/SafeAI/issues/518)). Docstrings or
+  comments mentioning words such as `subprocess` no longer trigger false
+  positives, while imported and aliased shell calls (`from os import system`,
+  `from subprocess import run`, `import subprocess as sp`,
+  `asyncio.create_subprocess_shell`, etc.) are detected. So are functions
+  passed on without being called, as in `asyncio.to_thread(subprocess.run, x)`.
 - **The registry no longer guesses which agent a tool belongs to.** When
   several agents or workflows shared a file with a tool, the registry stored
   the one whose ID comes first in the alphabet as the owner. The tool is now
