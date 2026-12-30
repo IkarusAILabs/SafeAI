@@ -61,6 +61,18 @@ _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
 #: command on another machine. The method name alone proves nothing, so
 #: it counts only in a file that imports one of these packages.
 _SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
+#: Calls that open a database connection, resolved through imports, so a
+#: lookalike ``connect`` on another object does not count. Opening the
+#: connection is the access: the tool can then run any query on it,
+#: including writes, so the mode is ``write``, not ``read``. A connection
+#: opened outside the tool and passed in is not followed.
+_DATABASE_CALLS = frozenset({
+    "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
+    "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
+    "duckdb.connect", "pymongo.mongoclient",
+    "motor.motor_asyncio.asyncmotorclient", "mysql.connector.connect",
+    "pymysql.connect", "mariadb.connect",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -294,7 +306,7 @@ def _in_function(call, lambdas):
 
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, file and HTTP calls in function bodies.
+    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -327,6 +339,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
+        elif name in _DATABASE_CALLS:
+            caps.append(make_capability("databases", "Databases", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -350,7 +366,7 @@ def tool_records(units, doc):
 #: unattributed copy of one is dropped when every call behind it is in a
 #: function body (it is now reported, with its line, from here).
 BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_access",
-                               "package_manager", "external_apis"})
+                               "package_manager", "external_apis", "databases"})
 
 
 def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):

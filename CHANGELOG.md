@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Database access in a tool body is reported as that tool's access**
+  ([#601](https://github.com/IkarusAILabs/SafeAI/issues/601)): a tool that
+  opens a connection with `sqlite3`, `psycopg2` or SQLAlchemy is listed
+  with `databases` write access, since it can run any query on the
+  connection. Existing baselines can show this as new access once.
 - **Windsurf rules authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a `.windsurfrules` file that only allows reading files.

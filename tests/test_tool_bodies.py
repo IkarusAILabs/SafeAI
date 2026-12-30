@@ -423,3 +423,36 @@ def test_model_eval_is_not_code_execution(tmp_path):
             return model(text)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import sqlite3", "sqlite3.connect('app.db')"),
+    ("import sqlite3 as db", "db.connect('app.db')"),
+    ("from sqlite3 import connect", "connect('app.db')"),
+    ("import psycopg2", "psycopg2.connect(dsn)"),
+    ("from sqlalchemy import create_engine", "create_engine(url)"),
+    ("import sqlalchemy", "sqlalchemy.create_engine(url)"),
+])
+def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def query(sql):
+            return {call}.execute(sql).fetchall()
+    """)
+    # Opening the connection is write access: the tool can run any SQL
+    # on it, not only reads.
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_a_lookalike_connect_is_not_database_access(tmp_path):
+    report = _scan(tmp_path, """
+        from langchain.tools import tool
+
+        @tool
+        def query(client, sql):
+            return client.connect(sql)
+    """)
+    assert _attributed(report) == {}
