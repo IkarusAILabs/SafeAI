@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Agents built with Microsoft's `agent_framework` package are found.**
+  SafeAI looked for `microsoft.agent` and `azure.ai.agents` only, so a project
+  that imports the Microsoft Agent Framework by its real name showed no
+  framework, agent or tool. Its agents, tools and workflows are now reported,
+  which can add findings to a project that had none for them.
 - **`Agent[Context](...)` is read as an agent.** Agents written with a type in
   brackets were not listed, and their tools were reported as not declared.
   With an older baseline, `--fail-on-escalation medium` can fail once, because
