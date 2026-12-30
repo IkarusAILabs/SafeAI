@@ -10,6 +10,7 @@ expressions (shell, filesystem, model API calls).
 import re
 
 from safeai.analysis import package_managers
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import (
     dedupe_capabilities,
     is_file_call,
@@ -22,6 +23,8 @@ from safeai.analysis.semantic import (
 )
 from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
+
+_AGENT_FUNCTIONS = frozenset({"create_react_agent", "create_agent"})
 
 
 @register_parser
@@ -56,6 +59,7 @@ class LangGraphParser:
         doc = build_semantic_document(path, content, module_name=module_name)
 
         nodes = list(doc.functions.keys())
+        agents = []
         edges = []
         tools = []
         workflows = []
@@ -70,8 +74,21 @@ class LangGraphParser:
         named_like_a_tool = False
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
+            if resolved == call["name"] and "." in call["name"]:
+                first, rest = call["name"].split(".", 1)
+                if first in doc.from_imports:
+                    resolved = f"{doc.from_imports[first]}.{rest}"
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
+            if info := declared_name(call, resolved, packages=("langgraph",), functions=_AGENT_FUNCTIONS):
+                base = (resolved or call["name"]).rsplit(".", 1)[-1]
+                agents.append({
+                    "name": info.get("declared_name") or base,
+                    "line": call.get("line"),
+                    "kwargs": call.get("kwargs", {}),
+                    "evidence": call["name"],
+                    **info,
+                })
             if lname.endswith(("add_edge", "add_conditional_edges")):
                 edges.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
@@ -124,6 +141,7 @@ class LangGraphParser:
 
         return {
             "framework": "langgraph",
+            "agents": agents,
             "nodes": nodes,
             "edges": edges,
             "workflows": workflows,
