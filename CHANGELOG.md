@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Dify authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a Dify workflow that has one HTTP request step. Corpus grows to 78 cases.
 - **Azure AI Foundry authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared tool that has
