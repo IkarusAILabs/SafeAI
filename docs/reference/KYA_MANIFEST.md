@@ -124,6 +124,14 @@ Each agent/workflow discovered in source or configuration:
 | `confidence` | `high` \| `medium` \| `low` |
 | `provenance` | Which parser/discovery method produced the record |
 
+An agent gets a record when the code defines it. For AutoGen, CrewAI,
+LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI, a call
+that is only named like an agent, such as `build_agent()`, gets none. The scan
+output and the JSON report (`possible_agents`) give the number of these calls
+and up to five examples, because one of them can be an agent that SafeAI does
+not know. A file that uses a framework but defines no agent or workflow has one
+record of type `unknown`.
+
 Renaming or moving the primary source file creates a **new** agent identity.
 Aliasing/migration is deferred to a future release.
 

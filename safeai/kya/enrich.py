@@ -7,6 +7,7 @@ All additions are additive keys — existing consumers of the report dict
 are unaffected.
 """
 
+from safeai.analysis.agent_names import is_definition
 from safeai.kya.contract import GATEABILITY_VALUES, PROVENANCE_CLASSES
 from safeai.kya.fingerprints import (
     fingerprint_finding,
@@ -186,8 +187,21 @@ def build_agent_records(report, project_id, first_seen=None):
     Agent identity is deterministic (project + framework + name + primary
     path + type). ``first_seen`` is supplied by the registry when the
     agent was observed before; new agents use the scan timestamp.
+
+    An agent record needs a definition in the code. A name that is listed in
+    a file only for calls not known to create an agent gets no record.
     """
     records = {}
+    defined, listed = set(), set()
+    for model in report.get("agent_models") or []:
+        for item in (model.get("data") or {}).get("agents") or []:
+            name = (item.get("name") or item.get("id") or item.get("evidence")
+                    if isinstance(item, dict) else item)
+            key = (model.get("file"), str(name).lower())
+            listed.add(key)
+            if is_definition(model.get("framework"), item):
+                defined.add(key)
+    unconfirmed = listed - defined
     models = report.get("unified_models") or []
 
     for model in models:
@@ -211,6 +225,9 @@ def build_agent_records(report, project_id, first_seen=None):
         named = []
         for kind, agent_type in (("agents", "agent"), ("workflows", "workflow")):
             for item in data.get(kind) or []:
+                label = item.get("name") if isinstance(item, dict) else item
+                if kind == "agents" and (model.get("file"), str(label).lower()) in unconfirmed:
+                    continue
                 if isinstance(item, dict):
                     named.append((item.get("name") or item.get("id"), agent_type, item))
                 else:
