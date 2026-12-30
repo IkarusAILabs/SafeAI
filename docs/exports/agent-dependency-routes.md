@@ -77,6 +77,8 @@ the local checkout. It sends nothing. The two tools exchange the file
 
 Listed in `unknowns`, never turned into a route:
 
+- **an agent whose tools are not all known**: its routes can be missing; the
+  reason names the other tools of its file;
 - a **shell grant** (`Bash`, or the shell side of `Bash(npm install:*)`):
   dependency changes through it are not inferred beyond the routes listed;
 - a **file-write grant that names no manifest** (`Write(*)`);

@@ -60,6 +60,14 @@ def _agents(code):
      'a = Worker(name="ops")\n'), ("ops", "ops", "literal")),
     (("from llama_index.core.agent import AgentRunner\n"
      "a = AgentRunner(worker)\n"), ("AgentRunner", None, "absent")),
+    # Imports that are not at the top of the file.
+    (("def make():\n    from llama_index.core.agent import ReActAgent\n"
+     '    return ReActAgent(name="ops")\n'), ("ops", "ops", "literal")),
+    (("try:\n    from llama_index.core.agent import ReActAgent\n"
+     "except ImportError:\n    from llama_index.agent import ReActAgent\n"
+     'a = ReActAgent.from_tools([run], name="ops")\n'), ("ops", "ops", "literal")),
+    (("from llama_index.core.agent import *\n"
+     'a = ReActAgent(name="ops")\n'), ("ops", "ops", "literal")),
 ])
 def test_agent_is_listed_with_the_name_in_the_code(code, expected):
     assert _agents(code) == [expected]
@@ -71,6 +79,9 @@ def test_agent_is_listed_with_the_name_in_the_code(code, expected):
     'from mylib import ReActAgent\na = ReActAgent.from_tools([run], name="ops")',
     'class FunctionAgent:\n    pass\na = FunctionAgent(name="ops")',
     'from llama_index.core.agent import ReActAgent\nx = isinstance(a, ReActAgent)',
+    'from llama_index.core.agent import *\nclass OpsAgent:\n    pass\na = OpsAgent()',
+    'from llama_index.core.agent import *\na = client.create.Agent()',
+    'from mylib import OpsAgent\nfrom llama_index.core.agent import *\na = OpsAgent()',
 ])
 def test_a_call_that_creates_no_llamaindex_agent_is_not_listed(line):
     assert _agents(f"from llama_index.core.tools import FunctionTool\n{line}\n") == []

@@ -26,6 +26,7 @@ both for backward compatibility.
 import logging
 import os
 
+from safeai.analysis.agent_tools import attach_own_tools
 from safeai.analysis.aggregation import aggregate_capabilities, aggregate_parser_models
 from safeai.analysis.components import extract_components
 from safeai.analysis.import_graph import build_import_graph, module_name_from_path
@@ -420,6 +421,8 @@ class ScanOrchestrator:
                             and getattr(parser, "attributes_tool_bodies", False)):
                         attach_tool_bodies(parsed, path, content, parsed["framework"],
                                            as_names=getattr(parser, "tool_entries_are_names", False))
+                    if parsed:
+                        attach_own_tools(parsed, content)
                 except Exception as exc:
                     self.diagnostics.append({
                         "file": path,

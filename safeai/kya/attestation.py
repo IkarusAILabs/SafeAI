@@ -38,6 +38,7 @@ was deployed.
 import hashlib
 import json
 
+from safeai.kya.enrich import tools_note
 from safeai.kya.integrity import OK, verify_document
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
@@ -91,6 +92,9 @@ def _agent_entry(agent, delegation, sod):
             for c in sod.get("conflicts") or [] if c.get("holder") == holder],
     }
     unknown = []
+    note = tools_note(agent)
+    if note:
+        unknown.append({"field": "tools", "reason": f"static scan: {note}"})
     if nodes:
         machine["delegates_to"] = sorted({e["to"] for e in edges if e["from"] in node_ids})
         machine["delegated_by"] = sorted({e["from"] for e in edges if e["to"] in node_ids})

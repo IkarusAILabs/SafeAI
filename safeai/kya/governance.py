@@ -29,6 +29,8 @@ import re
 
 import yaml
 
+from safeai.kya.enrich import agent_keys, renamed_hint
+
 CONFIG_PATH = ".safeai/config.yml"
 LIFECYCLE_STATES = ("proposed", "development", "testing", "production", "deprecated",
                     "retired")
@@ -164,12 +166,13 @@ def governance_field(item, documents):
 def attach_governance(agents, declared, documents):
     """Set ``governance`` on each agent a declaration names; return notes."""
     notes = []
+    keys = agent_keys(agents)
     for item in declared:
-        matches = [a for a in agents if item["agent"] in (a.get("name"), a.get("agent_id"))]
+        matches = [a for a in agents if item["agent"] in keys[a.get("agent_id")]]
         if len({a.get("agent_id") for a in matches}) != 1:
             notes.append(f"{CONFIG_PATH}: agent_governance names agent {item['agent']!r}, which "
                          + ("matches several agents (use the agent_id)" if matches
-                            else "this scan did not report"))
+                            else "this scan did not report" + renamed_hint(agents, item["agent"])))
             continue
         matches[0]["governance"] = governance_field(item, documents)
     return notes
