@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Agents built with Microsoft's `agent_framework` package are found.**
+  SafeAI looked for `microsoft.agent` and `azure.ai.agents` only, so a project
+  that imports the Microsoft Agent Framework by its real name showed no
+  framework, agent or tool. Its agents, tools and workflows are now reported,
+  which can add findings to a project that had none for them.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and
