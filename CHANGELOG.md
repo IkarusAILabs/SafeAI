@@ -16,6 +16,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   project's own module with the same name does not count, and the
   file-level `CAP_messaging` finding stays. Existing baselines can show
   this as new access once.
+- **List LangGraph agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `create_react_agent` and `create_agent` calls imported from `langgraph`
+  (recording `declared_name` via `declared_name()`, or `None` when unnamed),
+  and ignores calls with the same name imported from other packages.
+- **List Haystack agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `haystack` `Agent(...)` calls (only when imported from `haystack`), records
+  `declared_name` via `declared_name()` (`None` when unnamed), and marks
+  `workflows/haystack_agent` resolvable in the authority benchmark.
+- **Claude Agent SDK adapter (`claude_agent_sdk`)**
+  ([#603](https://github.com/IkarusAILabs/SafeAI/issues/603)). Detects Python
+  files importing `claude_agent_sdk`, reads `allowed_tools` and
+  `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
+  tool permission model, and attributes capabilities in `@tool(...)` function
+  bodies.
+- **Imports inside functions, classes, `try` and `if` are read**
+  ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
+  tool body that uses a package imported below the top of the file is now
+  recognised. A top-level name wins over an import in a function, a name that
+  two functions use for different things is left out, and imports under
+  `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
+  new access once.
 
 ## [2.24.0] - 2026-12-30
 

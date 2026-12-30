@@ -321,11 +321,21 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _lambda_calls(content):
-    """``(name, line)`` of the calls inside lambdas; the document gives them no owner."""
-    return {(_call_name(call), call.lineno)
-            for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Lambda)
-            for call in ast.walk(node.body) if isinstance(call, ast.Call)}
+def _body_ast_context(content):
+    """Collect lambda calls and relative-import names in a single AST walk."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+    return lambdas, relative_imports
 
 
 def _in_function(call, lambdas):
@@ -366,8 +376,9 @@ def _is_unsafe_load(doc, call):
     return False
 
 
-def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
+def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
+                      relative_imports=frozenset()):
+    """Capabilities of the shell, code, database, messaging, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -404,7 +415,8 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
                                         access_mode="write", **common))
-        elif _qualified(doc, call["name"]) in _MESSAGING_CALLS:
+        elif (call["name"].split(".", 1)[0] not in relative_imports
+              and _qualified(doc, call["name"]) in _MESSAGING_CALLS):
             caps.append(make_capability("messaging", "Messaging", framework,
                                         call["name"], confidence=0.9, risk_weight=1.0,
                                         access_mode="write", **common))
@@ -446,13 +458,14 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas = _lambda_calls(content)
+    lambdas, relative_imports = _body_ast_context(content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas))
+        kept + body_capabilities(doc, units, framework, path, lambdas,
+                                 relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}
