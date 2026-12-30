@@ -118,7 +118,7 @@ def parse_entry(entry):
     return match.group("tool"), match.group("arg")
 
 
-def classify_entry(entry, decision, path, line=0):
+def classify_entry(entry, decision, path, line=0, framework="claude_code"):
     """Translate one permission entry into a structured record.
 
     ``decision`` is ``allow``, ``deny``, or ``ask``. The returned record
@@ -130,7 +130,7 @@ def classify_entry(entry, decision, path, line=0):
     mcp_match = split_mcp_entry(text)
     if mcp_match:
         server, mcp_tool = mcp_match
-        identity = make_tool_identity("mcp_server", server, "claude_code", source_path=path)
+        identity = make_tool_identity("mcp_server", server, framework, source_path=path)
         return {
             "entry": redacted_text,
             "decision": decision,
@@ -159,7 +159,7 @@ def classify_entry(entry, decision, path, line=0):
             "access_mode": "read",
             "wildcard": False,
             "mcp_server": None,
-            "identity": make_tool_identity("unknown", None, "claude_code", source_path=path),
+            "identity": make_tool_identity("unknown", None, framework, source_path=path),
             "path": path,
             "line": line,
             "recognized": False,
@@ -178,14 +178,14 @@ def classify_entry(entry, decision, path, line=0):
         "access_mode": access_mode,
         "wildcard": _wildcard(argument),
         "mcp_server": None,
-        "identity": make_tool_identity("tool", tool, "claude_code", source_path=path),
+        "identity": make_tool_identity("tool", tool, framework, source_path=path),
         "path": path,
         "line": line,
         "recognized": tool.lower() in BUILTIN_TOOLS,
     }
 
 
-def capability_for(record, evidence_prefix="claude code permission"):
+def capability_for(record, evidence_prefix="claude code permission", framework="claude_code"):
     """Build a SafeAI capability from a classified permission record.
 
     Only ``allow`` grants confer authority. ``deny`` and ``ask`` entries
@@ -196,7 +196,7 @@ def capability_for(record, evidence_prefix="claude code permission"):
     return make_capability(
         record["capability"],
         record["category"],
-        "claude_code",
+        framework,
         f"{evidence_prefix}: {record['entry']}",
         confidence=0.9 if record["recognized"] else 0.6,
         source="config",
@@ -210,7 +210,12 @@ def capability_for(record, evidence_prefix="claude code permission"):
 _FILE_WRITE_TOOLS = {"write", "edit", "multiedit"}
 
 
-def capabilities_for(record, evidence_prefix="claude code permission", credentials=()):
+def capabilities_for(
+    record,
+    evidence_prefix="claude code permission",
+    credentials=(),
+    framework="claude_code",
+):
     """All capabilities an ``allow`` grant confers, as a list (v2.9).
 
     The first is :func:`capability_for`'s, unchanged except that a write
@@ -222,7 +227,7 @@ def capabilities_for(record, evidence_prefix="claude code permission", credentia
     its shell or filesystem authority is already reported, and reading a
     dependency route into it would be a guess.
     """
-    primary = capability_for(record, evidence_prefix=evidence_prefix)
+    primary = capability_for(record, evidence_prefix=evidence_prefix, framework=framework)
     if primary is None:
         return []
     tool = str(record.get("tool") or "").lower()
@@ -236,7 +241,7 @@ def capabilities_for(record, evidence_prefix="claude code permission", credentia
         targets = package_managers.command_targets(argument)
         if targets:
             capabilities.append(make_capability(
-                "package_manager", "Package Manager", "claude_code",
+                "package_manager", "Package Manager", framework,
                 f"{evidence_prefix}: {record['entry']}",
                 confidence=0.9, source="config",
                 tool_identity=record["identity"],
