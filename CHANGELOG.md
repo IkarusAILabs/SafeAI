@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
 - **Messaging access in a tool body is reported as that tool's access**
   ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
   creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
