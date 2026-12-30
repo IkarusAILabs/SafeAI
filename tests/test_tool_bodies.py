@@ -426,12 +426,77 @@ def test_model_eval_is_not_code_execution(tmp_path):
 
 
 @pytest.mark.parametrize(("imports", "call"), [
+    ("import pickle", "pickle.loads(bytes.fromhex(data))"),
+    ("from pickle import loads", "loads(data)"),
+    ("import pickle as pk", "pk.load(data)"),
+    ("import dill", "dill.loads(data)"),
+    ("from cloudpickle import loads as cloud_loads", "cloud_loads(data)"),
+    ("import yaml", "yaml.load(data, Loader=yaml.Loader)"),
+    ("import yaml", "yaml.load(data, yaml.UnsafeLoader)"),
+    ("from yaml import FullLoader, load", "load(data, Loader=FullLoader)"),
+    ("import yaml as y", "y.unsafe_load(data)"),
+    ("import yaml", "yaml.full_load(data)"),
+    ("import yaml", "yaml.load(data, Loader=yaml.CLoader)"),
+    ("import yaml", "list(yaml.load_all(data, Loader=yaml.UnsafeLoader))"),
+])
+def test_unsafe_load_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def restore(data):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:restore": {"code_exec": "execute"}}
+
+
+def test_a_projects_own_loads_is_not_code_execution(tmp_path):
+    report = _scan(tmp_path, """
+        import yaml
+        from app.store import loads, pickle
+        from langchain.tools import tool
+
+        class Loader(yaml.SafeLoader):
+            pass
+
+        @tool
+        def restore(data):
+            loads(data)
+            yaml.load(data, Loader=Loader)
+            return pickle.loads(data)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_safe_loads_are_not_code_execution(tmp_path):
+    report = _scan(tmp_path, """
+        import json
+        import pickle
+        import yaml
+        from langchain.tools import tool
+
+        @tool
+        def restore(data):
+            json.loads(data)
+            yaml.safe_load(data)
+            yaml.load(data, Loader=yaml.SafeLoader)
+            return pickle.dumps(data)
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
     ("import sqlite3", "sqlite3.connect('app.db')"),
     ("import sqlite3 as db", "db.connect('app.db')"),
     ("from sqlite3 import connect", "connect('app.db')"),
     ("import psycopg2", "psycopg2.connect(dsn)"),
     ("from sqlalchemy import create_engine", "create_engine(url)"),
     ("import sqlalchemy", "sqlalchemy.create_engine(url)"),
+    ("import mysql.connector", "mysql.connector.connect(host=host)"),
+    ("import mysql.connector as mysql", "mysql.connect(host=host)"),
+    ("from mysql import connector", "connector.connect(host=host)"),
+    ("import motor.motor_asyncio", "motor.motor_asyncio.AsyncIOMotorClient(url)"),
 ])
 def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -445,6 +510,19 @@ def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
     # Opening the connection is write access: the tool can run any SQL
     # on it, not only reads.
     assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_database_access_found_by_a_parser_is_kept(tmp_path):
+    report = _scan(tmp_path, """
+        from llama_index.core import SQLDatabase
+        from llama_index.core.tools import FunctionTool
+
+        def query(sql):
+            return SQLDatabase(engine).run_sql(sql)
+
+        tool = FunctionTool.from_defaults(fn=query)
+    """)
+    assert "databases" in {c["name"] for t in report["tool_surface"] for c in t["capabilities"]}
 
 
 def test_a_lookalike_connect_is_not_database_access(tmp_path):
