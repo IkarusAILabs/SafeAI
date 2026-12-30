@@ -504,3 +504,24 @@ review; treat AST-level findings as high-signal.
 **Mitigation:**
 - Limit messages to known chats and numbers
 - Require human approval before a message is sent
+
+---
+
+### 20. Payments
+
+- **Category:** Payments
+- **Default Severity:** High
+- **OWASP LLM:** LLM06
+
+**Detection:**
+- AST (`CAP_payments`): import-resolved Stripe calls that move money, such as `stripe.PaymentIntent.create(...)`, `stripe.Refund.create(...)` and `client.payouts.create(...)` through a `StripeClient`. Reads, the import alone, and the word stripe in comments or strings do not count
+
+**Evidence examples:**
+- `stripe.PaymentIntent.create(amount=amount, currency="usd")`
+- `StripeClient(key).refunds.create(charge=charge_id)`
+
+**Risk:** An agent can charge customers, issue refunds or pay money out, and some of that cannot be undone.
+
+**Mitigation:**
+- Require human approval above a set amount
+- Use restricted API keys and audit every payment call

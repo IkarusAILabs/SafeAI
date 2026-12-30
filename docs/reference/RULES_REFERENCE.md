@@ -224,6 +224,31 @@ conn = sqlite3.connect("customer_data.db")
 
 ---
 
+### CAP_payments
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_payments` |
+| **Name** | Payment Capability |
+| **Description** | A call that moves money, such as creating a charge or a refund |
+| **Severity** | High |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 12 |
+| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
+
+**Evidence example:**
+```python
+import stripe
+stripe.PaymentIntent.create(amount=amount, currency="usd")
+```
+
+**Why it matters:** Moving money often cannot be undone. An agent that can charge, refund or pay out needs a tighter limit than one that only reads invoices.
+
+**Recommendation:** Require human approval above a set amount, use restricted keys, and audit every payment call.
+
+---
+
 ### CAP_package_manager
 
 | Field | Value |

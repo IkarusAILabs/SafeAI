@@ -42,6 +42,7 @@ CAPABILITY_CATEGORIES = {
     "collaboration": "Collaboration",
     "untrusted_input": "Untrusted Input",
     "package_manager": "Package Manager",
+    "payments": "Payments",
 }
 
 #: Ordered by ascending severity of the authority granted.

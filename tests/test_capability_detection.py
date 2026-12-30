@@ -21,6 +21,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_use", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_gcp", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_payments", "severity": "high", "owasp_llm": "LLM06"},
     ]
     analyzer = CapabilityAnalyzer()
     return analyzer.run(file_cache, rules)
@@ -377,3 +378,31 @@ def test_deduplication_same_line():
     findings = _run_analyzer(code)
     docker_findings = [f for f in findings if f["rule_id"] == "CAP_docker"]
     assert len(docker_findings) == 1
+
+
+@pytest.mark.parametrize("code", [
+    "import stripe\nstripe.PaymentIntent.create(amount=1, currency='usd')\n",
+    "import stripe as st\nst.Refund.create(charge='ch_1')\n",
+    "from stripe import PaymentIntent\nPaymentIntent.confirm('pi_1')\n",
+    "from stripe import StripeClient\nclient = StripeClient(key)\nclient.payment_intents.create(amount=1)\n",
+    "from stripe import StripeClient\nStripeClient(key).refunds.create(charge='ch_1')\n",
+    "import stripe\nclient = stripe.StripeClient(key)\nclient.v1.payouts.create(amount=1)\n",
+    "import stripe\nstripe.Invoice.pay('in_1')\n",
+])
+def test_stripe_calls_that_move_money_are_payments(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_payments"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("high", "Payments")]
+
+
+@pytest.mark.parametrize("code", [
+    "import stripe\n",
+    "import stripe\nstripe.PaymentIntent.retrieve('pi_1')\n",
+    "import stripe\nstripe.Invoice.list()\n",
+    "from stripe import StripeClient\nclient = StripeClient(key)\nclient.invoices.list()\n",
+    "# stripe.PaymentIntent.create(amount=1)\n",
+    "note = 'stripe charges the card'\n",
+    "striped_rows = 3\n",
+    "from app.payments import stripe\nstripe.PaymentIntent.create(amount=1)\n",
+])
+def test_stripe_reads_and_lookalikes_are_not_payments(code):
+    assert all(f["rule_id"] != "CAP_payments" for f in _run_analyzer(code))

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`CAP_payments` reports agents that can move money**
+  ([#599](https://github.com/IkarusAILabs/SafeAI/issues/599)): Stripe calls
+  that charge, capture, refund, transfer, pay out or pay an invoice are
+  reported with high severity, including through a `StripeClient`. Reading
+  payments, importing stripe alone, and the word stripe in comments or
+  strings do not count.
+
 - **Claude Code authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with settings that only allow the `Read` tool on notes.
