@@ -590,3 +590,17 @@ def test_a_lookalike_session_is_not_a_shared_http_client(tmp_path):
             return session.post(url)
     """)
     assert _attributed(report) == {}
+
+
+def test_relative_requests_module_is_not_a_shared_http_client(tmp_path):
+    report = _scan(tmp_path, """
+        from . import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
