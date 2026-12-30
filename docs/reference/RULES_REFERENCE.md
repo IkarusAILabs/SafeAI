@@ -1178,7 +1178,7 @@ def find_orders(customer_id: int) -> list:
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 15 |
-| **Detection** | The tool function's source contains `subprocess`, `os.system`, `popen`, `os.popen`, or `shell=True` |
+| **Detection** | The tool function calls, passes on or assigns a function that starts a program (such as `subprocess.run`, `os.system`, `os.popen`, `os.exec*`, `pty.spawn` or `asyncio.create_subprocess_shell`, also when imported under another name), or passes `shell=True` to any call. Docstrings and comments do not count |
 
 **Evidence example:**
 ```python
