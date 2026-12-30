@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cursor rules authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)): adds a `workflows/cursor_agent` case; corpus grows to 80 cases.
 - **`CAP_messaging` reports agents that can send messages**
   ([#598](https://github.com/IkarusAILabs/SafeAI/issues/598)) through Discord,
   Telegram or Twilio (SMS and WhatsApp), with medium severity. The names in
