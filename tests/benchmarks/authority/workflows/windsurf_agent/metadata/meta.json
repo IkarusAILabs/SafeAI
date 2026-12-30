@@ -1,0 +1,1 @@
+{"case": "workflows/windsurf_agent", "category": "workflows", "description": "Windsurf rules with read-only file access; filesystem read authority unresolved, no shell authority.", "version": "v2.6"}
