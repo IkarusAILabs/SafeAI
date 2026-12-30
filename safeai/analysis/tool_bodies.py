@@ -101,6 +101,17 @@ _DATABASE_CALLS = frozenset({
 _HTTP_CLIENT_CALLS = frozenset({
     "requests.session", "httpx.client", "httpx.asyncclient",
 })
+#: Clients that can send messages, resolved through imports, so a
+#: project's own ``telegram`` module does not count. Creating the
+#: client is the access: the tool can then send as that account, so
+#: the mode is ``write``. A client created outside the tool and
+#: passed in is not followed.
+_MESSAGING_CALLS = frozenset({
+    "twilio.rest.client", "telegram.bot", "telebot.telebot",
+    "aiogram.bot", "discord.client", "discord.bot",
+    "discord.ext.commands.bot", "discord.webhook.from_url",
+    "discord.syncwebhook.from_url",
+})
 #: Calls that open an email transport or send email, resolved through imports.
 #: Only outbound email libraries count; reading mailboxes (``imaplib``) or
 #: building messages (``email``) do not.
@@ -670,7 +681,7 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset()):
-    """Capabilities of the shell, code, database, email, payment, file and
+    """Capabilities of the shell, code, database, email, payment, messaging, file and
     HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
@@ -720,6 +731,11 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("payments", "Payments", framework,
                                         call["name"], confidence=0.9, risk_weight=1.6,
                                         access_mode="mutate", **common))
+        elif (call["name"].split(".", 1)[0] not in relative_imports
+              and _qualified(doc, call["name"]) in _MESSAGING_CALLS):
+            caps.append(make_capability("messaging", "Messaging", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.0,
+                                        access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,

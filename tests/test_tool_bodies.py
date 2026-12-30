@@ -903,3 +903,104 @@ def test_relative_requests_module_is_not_a_shared_http_client(tmp_path):
             return session.post(url)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from twilio.rest import Client", "Client(sid, token)"),
+    ("import twilio.rest", "twilio.rest.Client(sid, token)"),
+    ("from telegram import Bot", "Bot(token)"),
+    ("import telegram", "telegram.Bot(token)"),
+    ("from telebot import TeleBot", "TeleBot(token)"),
+    ("from aiogram import Bot", "Bot(token)"),
+    ("import discord", "discord.Client()"),
+    ("from discord.ext import commands", "commands.Bot(command_prefix='!')"),
+    ("import discord", "discord.SyncWebhook.from_url(url)"),
+])
+def test_messaging_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return {call}
+    """)
+    # Creating the client is write access: the tool can send as that
+    # account. The file-level CAP_messaging finding stays as well.
+    assert _attributed(report) == {"tool:notify": {"messaging": "write"}}
+    assert "CAP_messaging" in {f["rule_id"] for f in report["findings"]}
+
+
+def test_a_lookalike_messaging_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app import telegram
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return telegram.Bot(token)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_relative_messaging_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from . import telegram
+        from langchain.tools import tool
+
+        @tool
+        def act(x: str):
+            return telegram.Bot(x)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_messaging_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return requests.get("https://status.example.test").text
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import telegram
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            requests.get("https://status.example.test")
+            return telegram.Bot(msg)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:notify"
+    )
+    assert any(
+        e["id"] == "ESC_ACCESS_MODE_INCREASED" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
