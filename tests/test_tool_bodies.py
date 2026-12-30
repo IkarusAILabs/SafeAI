@@ -536,6 +536,78 @@ def test_a_lookalike_connect_is_not_database_access(tmp_path):
     assert _attributed(report) == {}
 
 
+def test_a_connection_opened_at_the_top_of_the_file_belongs_to_its_tool(tmp_path):
+    report = _scan(tmp_path, """
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+
+        @tool
+        def greet(name):
+            return f"hello {name}"
+    """)
+    # Only the tool that uses the connection gets the access.
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "opening"), [
+    ("import sqlite3 as db", "db.connect('app.db')"),
+    ("from sqlalchemy import create_engine", "create_engine(url)"),
+    ("import sqlalchemy", "sqlalchemy.create_engine(url)"),
+])
+def test_a_shared_connection_is_resolved_through_imports(tmp_path, imports, opening):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        conn = {opening}
+        alias = conn
+
+        @tool
+        def query(sql):
+            return alias.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize("body", [
+    # A parameter with the same name is not the connection.
+    "def query(conn, sql):\n            return conn.execute(sql).fetchall()",
+    # Neither is a local variable with the same name.
+    "def query(sql):\n            conn = {}\n            return conn.get(sql)",
+])
+def test_a_shadowed_connection_name_is_not_database_access(tmp_path, body):
+    report = _scan(tmp_path, f"""
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        {body}
+    """)
+    assert _attributed(report) == {}
+
+
+def test_a_lookalike_shared_connection_is_not_database_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app.store import connect
+        from langchain.tools import tool
+
+        conn = connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {}
+
+
 @pytest.mark.parametrize(("imports", "call"), [
     ("import smtplib", "smtplib.SMTP('mail.example.com').send_message(msg)"),
     ("import smtplib", "smtplib.SMTP_SSL('mail.example.com').send_message(msg)"),
