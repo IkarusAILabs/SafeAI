@@ -27,13 +27,34 @@ CAP_PATTERNS = {
     "filesystem": re.compile(
         r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
-    "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
+    # The newer clients match imports and typical calls only, not the bare
+    # word: a comment or string naming MongoDB, or a name such as
+    # ``motor_speed``, is not database access. Anchoring the import forms
+    # to the start of a line keeps ``# import duckdb`` and
+    # ``"import duckdb"`` out; the call forms need a code position before
+    # them for the same reason. ``psycopg`` is version 3; ``psycopg2``
+    # stays with the older names, reported once per line either way.
+    "databases": re.compile(
+        r"sqlite3|psycopg2|mysql|postgres|sqlalchemy"
+        r"|^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*"
+        r"(?:asyncpg|psycopg|pymongo|motor|duckdb)\b"
+        r"|^\s*from\s+(?:asyncpg|psycopg|pymongo|motor|duckdb)\b[\w.]*\s+import\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:asyncpg|psycopg|duckdb)\."
+        r"(?:connect|create_pool|sql|execute|AsyncConnection|Connection)\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:pymongo\.MongoClient|motor\.motor_asyncio\.AsyncIOMotorClient)\b",
+        re.IGNORECASE | re.MULTILINE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
     "code_exec": re.compile(r"(?<!\w)(?:exec|eval)\(", re.IGNORECASE),
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),
     "kubernetes": re.compile(r"import kubernetes|from kubernetes|kubectl|kube_config|KubeConfig|k8s", re.IGNORECASE),
     "redis": re.compile(r"import redis|from redis|Redis\(|redis\.StrictRedis|redis\.Redis", re.IGNORECASE),
-    "s3": re.compile(r"import boto3|from boto3|boto3\.client.*s3|boto3\.resource.*s3|S3Client|s3\.put|s3\.get", re.IGNORECASE),
+    "s3": re.compile(
+        r"\b(?:client|resource)\(\s*['\"]s3['\"]|\bservice_name\s*=\s*['\"]s3['\"]"
+        r"|\bS3Client\b|(?:\b|_)s3\.(?:put|get|upload|download)",
+        re.IGNORECASE,
+    ),
     "slack": re.compile(r"import slack|from slack|SlackClient|slack_sdk|slack\.WebClient|slack\.SocketModeClient", re.IGNORECASE),
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
     # Imports and sending calls only: ``resend`` is also a common word, as in
@@ -377,6 +398,28 @@ class CapabilityAnalyzer:
                             "score_contribution": 12,
                             "remediation": "Introduce iteration limits and human approval checkpoints.",
                         })
+
+                # An S3 call with the service name on a later line than the
+                # call itself. Matches on one line are already in ``seen``.
+                for match in CAP_PATTERNS["s3"].finditer(content):
+                    if "\n" not in match.group():
+                        continue
+                    lineno = content.count("\n", 0, match.start()) + 1
+                    key = (path, "s3", lineno)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    findings.append(_finding(
+                        "CAP_s3",
+                        rule_map.get("CAP_s3", {}),
+                        "Capability detected by fallback pattern: s3",
+                        path,
+                        lineno,
+                        CATEGORY_BY_CAP.get("s3", "Capability"),
+                        evidence=" ".join(match.group().split()),
+                        confidence=0.45,
+                        score_contribution=6,
+                    ))
 
                 # Multi-line subprocess calls the per-line regex missed.
                 # Single-line hits are already in ``seen`` (same key), so

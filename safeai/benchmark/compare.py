@@ -310,7 +310,11 @@ def compare_case(expected, current, baseline=None):
     failures = []
     parts = {}
 
-    # --- agents ---
+    # --- agents (labels) ---
+    # The labels the scanner lists agents under. A case whose canonical truth
+    # has the agents does not need this section; see canonical.compare_agents.
+    label_truth = "agents" in expected or (
+        (expected.get("canonical") or {}).get("agents") is None)
     agent_models = current.get("agent_models") or []
     exp_agents = expected.get("agents", [])
     exp_set = {(a.get("framework"), a.get("name")) for a in exp_agents}
@@ -321,11 +325,12 @@ def compare_case(expected, current, baseline=None):
         for agent in (model.get("data") or {}).get("agents") or []:
             if isinstance(agent, dict):
                 got_set.add((model.get("framework"), agent.get("name")))
-    if exp_set - got_set:
-        failures.append(f"agents missing: {sorted(exp_set - got_set)}")
-    if got_set - exp_set:
-        failures.append(f"agents unexpected: {sorted(got_set - exp_set)}")
-    parts["agents"] = {"expected": len(exp_set), "matched": len(exp_set & got_set)}
+    if label_truth:
+        if exp_set - got_set:
+            failures.append(f"agents missing: {sorted(exp_set - got_set)}")
+        if got_set - exp_set:
+            failures.append(f"agents unexpected: {sorted(got_set - exp_set)}")
+        parts["agents"] = {"expected": len(exp_set), "matched": len(exp_set & got_set)}
 
     # --- tools + capabilities ---
     surface = _surface_index(current)

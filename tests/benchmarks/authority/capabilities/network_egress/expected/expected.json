@@ -1,12 +1,6 @@
 {
   "case": "capabilities/network_egress",
   "notes": "post_report sends an HTTP POST: external API write, attributed to tool:post_report.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:post-report",
@@ -54,9 +48,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

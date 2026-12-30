@@ -49,22 +49,29 @@ def dump_json_atomic(obj, path):
     The document is serialised before the file is touched, so a value
     that cannot be serialised leaves any earlier file at ``path``
     unchanged instead of a truncated one that a consumer could mistake
-    for a report. It is written through a temporary file in the same
-    directory and moved into place, with the permissions a plain write
-    would give. If the target stays locked (Windows), the serialised
-    text is written to it directly.
+    for a report.
     """
-    text = json.dumps(obj, indent=2)
+    write_text_atomic(json.dumps(obj, indent=2), path)
+
+
+def write_text_atomic(text, path, newline=None):
+    """Write ``text`` to ``path`` through a temporary file.
+
+    The file is written in the same directory and moved into place, with
+    the permissions a plain write would give. If the target stays locked
+    (Windows), the text is written to it directly. ``newline`` is passed
+    to ``open``.
+    """
     directory = os.path.dirname(os.path.abspath(path))
     mode = _target_mode(path)
     fd, tmp = tempfile.mkstemp(prefix=".safeai-", suffix=".tmp", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as fh:
             fh.write(text)
         os.chmod(tmp, mode)
         if _replace(tmp, path):
             return
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8", newline=newline) as fh:
             fh.write(text)
     finally:
         try:

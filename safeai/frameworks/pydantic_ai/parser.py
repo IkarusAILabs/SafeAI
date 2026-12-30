@@ -5,6 +5,7 @@ agents and models, and relies on :mod:`safeai.analysis.tool_bodies` for
 tool discovery and capability attribution.
 """
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.frameworks import register_parser
@@ -86,6 +87,7 @@ class PydanticAIParser:
                     "name": agent_name,
                     "line": call.get("line"),
                     "evidence": call["name"],
+                    **declared_name(call, resolved),
                 })
                 evidence.append(f"Agent: {agent_name}")
 

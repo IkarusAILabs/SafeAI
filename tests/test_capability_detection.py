@@ -13,6 +13,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -58,9 +59,75 @@ def test_s3_boto3():
     assert any(f["rule_id"] == "CAP_s3" for f in findings)
 
 
+def test_s3_boto3_double_quotes():
+    findings = _run_analyzer('import boto3\ns3 = boto3.client("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
 def test_s3_resource():
     findings = _run_analyzer("from boto3 import resource\ns3 = resource('s3')\n")
     assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_boto3_resource():
+    findings = _run_analyzer('import boto3\ns3 = boto3.resource("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_service_name_kwarg():
+    findings = _run_analyzer('import boto3\ns3 = boto3.client(service_name="s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_service_name_kwarg_after_other_args():
+    findings = _run_analyzer(
+        'import boto3\ns3 = boto3.client(region_name="us-east-1", service_name=\'s3\')\n'
+    )
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_session_client():
+    findings = _run_analyzer('import boto3\ns3 = boto3.Session().client("s3")\n')
+    assert any(f["rule_id"] == "CAP_s3" for f in findings)
+
+
+def test_s3_client_class_and_methods():
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("client = S3Client()\n"))
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("s3.put_object(Bucket='b', Key='k')\n"))
+    assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer("s3.get_object(Bucket='b', Key='k')\n"))
+
+
+def test_s3_client_over_several_lines_is_reported_where_the_call_starts():
+    code = 'import boto3\nclient = boto3.client(\n    "s3",\n    region_name="eu-west-1",\n)\n'
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_s3"]
+    assert [f["line"] for f in findings] == [2]
+
+
+def test_s3_service_name_after_a_nested_call():
+    for code in (
+        'c = boto3.client(config=Config(a=1), service_name="s3")\n',
+        'c = boto3.client(\n    config=Config(a=1),\n    service_name="s3",\n)\n',
+    ):
+        assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer(code)), code
+
+
+def test_s3_attribute_with_a_prefix():
+    for call in ("self._s3.put_object(Bucket='b')", "self.s3.upload_file('a', 'b', 'c')"):
+        assert any(f["rule_id"] == "CAP_s3" for f in _run_analyzer(call + "\n")), call
+
+
+def test_boto3_non_s3_services_are_not_reported_as_s3():
+    for code in (
+        'import boto3\nclient = boto3.client("bedrock-runtime")\n',
+        'import boto3\nddb = boto3.resource("dynamodb")\n',
+        'import boto3\nses = boto3.client("ses")\n',
+        'import boto3\nsm = boto3.client("secretsmanager")\n',
+        "import boto3\n",
+        "from boto3 import client\n",
+        "import boto3\nclient = boto3.client(service)\n",
+    ):
+        findings = _run_analyzer(code)
+        assert all(f["rule_id"] != "CAP_s3" for f in findings), f"unexpected CAP_s3 for: {code!r}"
 
 
 def test_slack_sdk():
@@ -116,6 +183,57 @@ def test_sending_email(line):
 ])
 def test_an_email_lookalike_is_not_reported(line):
     assert all(f["rule_id"] != "CAP_email" for f in _run_analyzer(line + "\n"))
+
+
+@pytest.mark.parametrize("line", [
+    "import asyncpg",
+    "import asyncpg as pg",
+    "from asyncpg import connect",
+    "import psycopg",
+    "import psycopg as pg",
+    "from psycopg import connect",
+    "import pymongo",
+    "import pymongo as mongo",
+    "from pymongo import MongoClient",
+    "import motor",
+    "import motor as mongo",
+    "from motor.motor_asyncio import AsyncIOMotorClient",
+    "import duckdb",
+    "import duckdb as db",
+    "from duckdb import connect",
+    "import os, duckdb",
+    "    import duckdb",
+    "conn = await asyncpg.connect(dsn)",
+    "conn = psycopg.connect(dsn)",
+    "client = pymongo.MongoClient(uri)",
+    "client = motor.motor_asyncio.AsyncIOMotorClient(uri)",
+    "    return duckdb.sql(sql).fetchall()",
+])
+def test_more_database_clients(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_db"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [
+        ("medium", "Databases")]
+
+
+@pytest.mark.parametrize("line", [
+    "# import duckdb",
+    "# MongoDB is a document database",
+    "# duckdb.sql(sql)",
+    "note = 'import duckdb'",
+    "note = 'duckdb.connect()'",
+    "motor_speed = 3000",
+    "import motor_speed",
+    "from app.motor import start",
+    "duckdb_count = 3",
+])
+def test_a_database_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_db" for f in _run_analyzer(line + "\n"))
+
+
+def test_psycopg2_is_still_reported_once_per_line():
+    findings = [f for f in _run_analyzer("import psycopg2  # psycopg2\n")
+                if f["rule_id"] == "CAP_db"]
+    assert len(findings) == 1
 
 
 def test_teams_import():

@@ -9,6 +9,7 @@ resolved call expressions.
 import re
 
 from safeai.analysis import package_managers
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -63,7 +64,7 @@ class CrewAIParser:
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
             if lname.endswith("agent"):
-                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+                agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **declared_name(call, resolved, packages=("crewai",), keys=("name", "role"), unread=("config", "from_repository"))})
             if lname.endswith("task"):
                 tasks.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})

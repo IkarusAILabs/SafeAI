@@ -32,9 +32,9 @@ def _previous_scan_fingerprints(conn, project_id, exclude_scan_id):
 def _agent_id_for_tool(manifest, tool_entry):
     """Attribute a tool to an agent by shared evidence path, or return None.
 
-    Attribution is evidence-based only. When no agent declares a source
-    location matching the tool's evidence the tool is stored unattributed
-    rather than assigned to an arbitrary owner.
+    Attribution is evidence-based only. The tool is stored unattributed when
+    no agent has a source location matching its evidence, and also when
+    several do: a shared file does not say which of them holds the tool.
     """
     paths = set()
     for capability in tool_entry.get("capabilities") or []:
@@ -44,7 +44,7 @@ def _agent_id_for_tool(manifest, tool_entry):
                 paths.add(str(path).replace("\\", "/"))
     if not paths:
         return None
-    candidates = []
+    candidates = set()
     for agent in manifest.get("agents") or []:
         agent_paths = {
             str(loc.get("path")).replace("\\", "/")
@@ -52,8 +52,8 @@ def _agent_id_for_tool(manifest, tool_entry):
             if loc.get("path")
         }
         if agent_paths & paths:
-            candidates.append(agent["agent_id"])
-    return min(candidates) if candidates else None
+            candidates.add(agent["agent_id"])
+    return candidates.pop() if len(candidates) == 1 else None
 
 
 def _persist_tool_surface(conn, manifest, scan_id, stats):

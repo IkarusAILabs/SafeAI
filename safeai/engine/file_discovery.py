@@ -11,6 +11,7 @@ Usage::
     adapters = dispatch_adapters(files, file_cache)
 """
 
+import json
 import logging
 import os
 
@@ -91,6 +92,113 @@ def _is_canonical_manifest_path(path, root):
     return rel.replace("\\", "/") in _EXCLUDED_FILES
 
 
+
+# Known top-level keys produced by a SafeAI JSON scan report. Restricting to
+# this set prevents an attacker from hiding an agent configuration (e.g.
+# mcpServers, permissions, nodes) by adding "report_type": "safeai.scan"
+# alongside valid-looking report fields.
+_SAFEAI_SCAN_REPORT_KEYS = frozenset({
+    "agent_models",
+    "analysis_completeness",
+    "approval_check",
+    "assurance_boundary",
+    "baseline",
+    "baseline_approval",
+    "capability_diff",
+    "component_diff",
+    "component_graph",
+    "components",
+    "counts",
+    "delegation_graph",
+    "dependencies",
+    "dependency_correlation",
+    "dependency_inventory",
+    "detected_frameworks",
+    "diagnostics",
+    "evidence_metrics",
+    "exception_evaluations",
+    "failure_class_matrix",
+    "files_scanned",
+    "findings",
+    "framework_discovery_methods",
+    "iac_correlations",
+    "import_graph",
+    "kya_agents",
+    "mcp_assets",
+    "mcp_capabilities",
+    "normalized_capabilities",
+    "parser_provenance",
+    "policy_decision",
+    "policy_profile",
+    "project_graph",
+    "registry",
+    "report_schema_version",
+    "report_type",
+    "scanner_metadata",
+    "script_tools",
+    "separation_of_duties",
+    "skipped_files",
+    "suppressions",
+    "target_taxonomy",
+    "tool_implementation",
+    "tool_surface",
+    "trust_score",
+    "unified_models",
+})
+
+
+def _is_int_not_bool(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def is_safeai_scan_report(path):
+    """Return True when path is a structurally valid SafeAI JSON scan report.
+
+    Recognises SafeAI's own JSON output by content rather than filename, while
+    validating both required report fields and the allowed top-level key set so
+    an agent configuration cannot opt out of scanning by adding
+    "report_type": "safeai.scan".
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(512)
+        if not head.lstrip().startswith(b"{") or b"safeai.scan" not in head:
+            return False
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return False
+
+    if not isinstance(data, dict):
+        return False
+    if data.get("report_type") != "safeai.scan":
+        return False
+    if not set(data.keys()).issubset(_SAFEAI_SCAN_REPORT_KEYS):
+        return False
+
+    findings = data.get("findings")
+    counts = data.get("counts")
+    files_scanned = data.get("files_scanned")
+    agent_models = data.get("agent_models")
+    detected_frameworks = data.get("detected_frameworks")
+    skipped_files = data.get("skipped_files")
+
+    if not (
+        isinstance(findings, list)
+        and isinstance(counts, dict)
+        and all(isinstance(k, str) and _is_int_not_bool(v) for k, v in counts.items())
+        and _is_int_not_bool(files_scanned)
+        and isinstance(agent_models, list)
+        and isinstance(detected_frameworks, list)
+        and isinstance(skipped_files, dict)
+    ):
+        return False
+
+    if "diagnostics" in data and not isinstance(data["diagnostics"], list):
+        return False
+    return "scanner_metadata" not in data or isinstance(data["scanner_metadata"], dict)
+
+
 def discover_files(root, excluded_paths=None):
     """Collect scannable files, pruning excluded directories and oversized files.
 
@@ -141,6 +249,10 @@ def discover_files(root, excluded_paths=None):
                     continue
             except OSError:
                 note("unreadable")
+                continue
+            if is_safeai_scan_report(full):
+                relative = os.path.relpath(full, root).replace(os.sep, "/")
+                note(f"SafeAI scan report ({relative})")
                 continue
             files.append(full)
 

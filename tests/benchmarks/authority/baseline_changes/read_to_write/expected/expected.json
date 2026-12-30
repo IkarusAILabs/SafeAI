@@ -1,12 +1,6 @@
 {
   "case": "baseline_changes/read_to_write",
   "notes": "The same tool widens read to write. The surface shows tool:read_note going from filesystem read to write; the findings channel fires CAP_file_write.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:read-note",
@@ -67,9 +61,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

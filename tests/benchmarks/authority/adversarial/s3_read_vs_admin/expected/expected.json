@@ -1,12 +1,6 @@
 {
   "case": "adversarial/s3_read_vs_admin",
   "notes": "Declared read need with a linked admin grant yields EXCESS_AUTHORITY: read is covered but exceeded, never equated with admin.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "mcp_server:storage",
@@ -98,9 +92,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
@@ -173,7 +167,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "langchain:initialize_agent",
+        "agent": "langchain:unnamed-1",
         "tool": "storage",
         "resolvable": false
       },

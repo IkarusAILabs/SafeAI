@@ -211,7 +211,7 @@ response = requests.get("https://api.example.com")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy` |
+| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count) |
 
 **Evidence example:**
 ```python
@@ -377,7 +377,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import boto3`, `from boto3`, `boto3\.client(...s3...)`, `boto3\.resource(...s3...)`, `S3Client`, `s3\.put`, `s3\.get` |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. Importing `boto3`, other AWS services and a service name only known at run time are not reported |
 
 **Evidence example:**
 ```python
@@ -1178,7 +1178,7 @@ def find_orders(customer_id: int) -> list:
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 15 |
-| **Detection** | The tool function's source contains `subprocess`, `os.system`, `popen`, `os.popen`, or `shell=True` |
+| **Detection** | The tool function calls, passes on or assigns a function that starts a program (such as `subprocess.run`, `os.system`, `os.popen`, `os.exec*`, `pty.spawn` or `asyncio.create_subprocess_shell`, also when imported under another name), or passes `shell=True` to any call. Docstrings and comments do not count |
 
 **Evidence example:**
 ```python
