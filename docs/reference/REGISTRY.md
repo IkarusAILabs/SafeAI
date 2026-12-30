@@ -208,6 +208,8 @@ open). To back up, close any running scans and copy the file, or use
 
 ## Limitations
 
-Agent identity derives from project, framework, discovered name, primary
-source path, and type. Renaming or moving the primary source file creates
-a new agent identity; aliasing/migration is future work.
+Agent identity derives from project, framework, name in the code, primary
+source path and type. Changing the name or moving the file creates a new agent
+identity. Agent IDs of named agents changed in SafeAI 2.24: the first scan copies
+the owner if an old entry became exactly one agent, and otherwise says which
+agents need one. Old entries stay, and `previous_agent_ids` links to them.

@@ -10,10 +10,14 @@ that label, so it stays. The name the code gives is recorded next to it:
 
 A variable the agent is assigned to is not its name.
 
+The same call gives the agent's own tools, see ``agent_tools``.
+
 A record without ``declared_name_status`` from one of ``FRAMEWORKS`` is not
 known to create an agent: ``build_agent()``, or a line of text. It stays in
 ``agent_models`` but gets no registry entry.
 """
+
+from safeai.analysis.agent_tools import call_tools
 
 #: Frameworks whose parsers say which listed records define an agent.
 FRAMEWORKS = frozenset({
@@ -56,7 +60,7 @@ def possible_agents(agent_models, limit=5):
 
 def declared_name(call, resolved, packages=(), functions=(), methods=(),
                   keys=("name",), positional=False, unread=()):
-    """Name fields for an agent record, or ``{}`` if the call is not known to
+    """Name and tool fields for an agent record, or ``{}`` if the call is not known to
     create an agent of this framework.
 
     An agent is created by a class whose name ends in ``Agent`` or by one of
@@ -72,15 +76,16 @@ def declared_name(call, resolved, packages=(), functions=(), methods=(),
     if not (imported and (last.endswith("Agent") or last in functions)
             or "." in symbol and last in methods):
         return {}
+    tools = call_tools(call, last)
     kwargs = call.get("kwargs") or {}
     given = [kwargs[key] for key in keys if key in kwargs]
     if positional and "name" not in kwargs and call.get("args"):
         given.insert(0, call["args"][0])
     for value in given:
         if value == "<fstring>" or not isinstance(value, str):
-            return {"declared_name": None, "declared_name_status": "unresolved"}
+            return {"declared_name": None, "declared_name_status": "unresolved", **tools}
         if value.strip():
-            return {"declared_name": value.strip(), "declared_name_status": "literal"}
+            return {"declared_name": value.strip(), "declared_name_status": "literal", **tools}
     unknown = call.get("unpacked") or any(key in kwargs for key in unread)
     return {"declared_name": None,
-            "declared_name_status": "unresolved" if unknown else "absent"}
+            "declared_name_status": "unresolved" if unknown else "absent", **tools}

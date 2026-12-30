@@ -876,6 +876,8 @@ class ScanPostProcessor:
                     conn.close()
                 self.registry_status["state"] = "initialized" if created else "updated"
                 self.registry_status["stats"] = stats
+                for note in stats.get("notes") or []:
+                    print(f"Registry note: {note}", file=sys.stderr)
                 if created:
                     print(f"Initialized KYA registry at {registry_path}")
                     print(

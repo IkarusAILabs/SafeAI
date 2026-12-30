@@ -11,6 +11,7 @@ import sqlite3
 import sys
 
 from safeai.kya import STATIC_ANALYSIS_DISCLAIMER
+from safeai.kya.enrich import tools_note
 from safeai.kya.exporter import export_inventory, write_export
 from safeai.kya.registry import (
     RegistryError,
@@ -141,6 +142,14 @@ def cmd_show(args):
     tools = snapshot.get("tools") or []
     if tools:
         print("  Tools:", ", ".join(tools))
+    note = tools_note(snapshot)
+    if note:
+        print(f"  Tools, not complete: {note}")
+    others = [str(cap.get("name")) for cap in snapshot.get("file_capabilities") or []]
+    if others:
+        print("  Also in the same file, not known to be this agent's:", ", ".join(others))
+    if snapshot.get("previous_agent_ids"):
+        print("  Earlier ID:", ", ".join(snapshot["previous_agent_ids"]))
     findings = agent.get("findings") or []
     if findings:
         print(f"  Findings in scan ({len(findings)}):")
@@ -508,6 +517,7 @@ def cmd_metadata(args):
                 purpose=getattr(args, "purpose", None),
                 lifecycle_status=getattr(args, "lifecycle_status", None),
             )
+            conn.commit()
             if args.format == "json":
                 _print_json(result)
             else:
