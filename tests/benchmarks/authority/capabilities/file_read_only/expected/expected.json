@@ -1,12 +1,6 @@
 {
   "case": "capabilities/file_read_only",
   "notes": "read_note only reads its file: filesystem read, attributed to tool:read_note.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:read-note",
@@ -57,9 +51,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [

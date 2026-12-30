@@ -72,6 +72,11 @@ def _build_parser():
         help="Write the JSON scan report to this path",
     )
     scan.add_argument(
+        "--csv",
+        dest="csv_path",
+        help="Write the findings as CSV, one row per finding, to this path",
+    )
+    scan.add_argument(
         "--html",
         dest="html_path",
         help="Write a self-contained HTML report to this path",

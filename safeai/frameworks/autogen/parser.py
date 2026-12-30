@@ -7,6 +7,7 @@ Extracts agents, tools, models, and capabilities from AutoGen configurations.
 import re
 
 from safeai.analysis import package_managers
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import (
     dedupe_capabilities,
     is_file_call,
@@ -144,6 +145,7 @@ class AutoGenParser:
                     "line": call.get("line"),
                     "kwargs": call.get("kwargs", {}),
                     "evidence": call["name"],
+                    **declared_name(call, resolved, positional=True),
                 })
 
             if "register_for_llm" in lname or "register_function" in lname:

@@ -349,8 +349,8 @@ def test_report_roundtrip_and_markdown(tmp_path):
 
 def test_corpus_discovers_cases_with_v2_truth():
     cases = runner.discover_cases(runner.default_corpus())
-    assert len(cases) == 74, [c["id"] for c in cases]
-    assert len({c["id"] for c in cases}) == 74
+    assert len(cases) == 77, [c["id"] for c in cases]
+    assert len({c["id"] for c in cases}) == 77
     for case in cases:
         expected = runner.load_expected(case["dir"])
         assert expected["case"] == case["id"]
@@ -478,7 +478,8 @@ def test_html_preserves_complete_markdown_content_and_all_eight_levels():
     levels = aggregate["metrics"]["canonical"]["attribution_levels"]
     assert len(levels) == 8
     for name in levels:
-        assert any(row[0] == f"Resolvable {name} attribution: " for row in page.rows)
+        label = "agent name" if name == "agent" else name
+        assert any(row[0] == f"Resolvable {label} attribution: " for row in page.rows)
     for cls in aggregate["metrics"]["lane_a_classes"]["classes"]:
         row = next(row for row in page.rows if row[0] == cls["class"] + ": ")
         assert row[1].startswith(cls["status"] + " (precision ")
@@ -705,7 +706,7 @@ def test_runner_cli_unknown_case_and_empty_corpus_exit_2(tmp_path, capsys):
 
 @pytest.mark.parametrize(
     "case_filter, expected_count",
-    [("workflows/langgraph_tools", 1), ("workflows", 12)],
+    [("workflows/langgraph_tools", 1), ("workflows", 15)],
 )
 def test_benchmark_cli_real_case_and_category_still_work(
     tmp_path, capsys, case_filter, expected_count

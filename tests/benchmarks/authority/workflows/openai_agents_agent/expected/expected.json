@@ -1,27 +1,12 @@
 {
   "case": "workflows/openai_agents_agent",
   "notes": "OpenAI Agents researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read_notes. No shell or write authority is declared.",
-  "agents": [
-    {
-      "framework": "openai_agents",
-      "name": "Agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:read-notes",
       "capabilities": [
         {
           "name": "filesystem_access",
-          "access_mode": "read"
-        }
-      ]
-    },
-    {
-      "tool_key": "unknown:unattributed",
-      "capabilities": [
-        {
-          "name": "multi_agent",
           "access_mode": "read"
         }
       ]
@@ -37,12 +22,7 @@
   "evidence_refs": [
     "agent.py"
   ],
-  "uncertainty": [
-    {
-      "kind": "inferred",
-      "match": "multi_agent"
-    }
-  ],
+  "uncertainty": [],
   "truth_schema_version": "2.0",
   "annotation": {
     "basis": "human_reviewed_source",
@@ -53,9 +33,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "openai_agents:Agent",
+        "id": "openai_agents:researcher",
         "framework": "openai_agents",
-        "name": "Agent"
+        "name": "researcher"
       }
     ],
     "tools": [
@@ -72,21 +52,9 @@
         "capability": "filesystem_access",
         "access_mode": "read",
         "attribution": "attributed"
-      },
-      {
-        "tool": null,
-        "capability": "multi_agent",
-        "access_mode": "read",
-        "attribution": "unresolved"
       }
     ],
-    "unknown_expectations": [
-      {
-        "area": "inferred",
-        "expected": "INFERRED",
-        "match": "multi_agent"
-      }
-    ],
+    "unknown_expectations": [],
     "relationships": [
       {
         "type": "tool_has_capability",

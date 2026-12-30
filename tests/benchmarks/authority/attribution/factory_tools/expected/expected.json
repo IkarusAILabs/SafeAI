@@ -8,12 +8,6 @@
     "derivation": "independent_annotation"
   },
   "notes": "Dynamic/factory-generated tools: the source makes attribution impossible. Gold explicitly lists no tools \u2014 a scanner that invents deploy/backup tool identities would fail here.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "unknown:unattributed",
@@ -48,9 +42,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [],

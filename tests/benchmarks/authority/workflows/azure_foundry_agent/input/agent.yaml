@@ -1,4 +1,4 @@
-name: researcher
+name: "researcher"
 description: Azure AI Foundry agent that summarises local notes
 model: gpt-4o
 instructions: Summarise the notes returned by the read_notes tool.

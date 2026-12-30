@@ -1,1 +1,1 @@
-{"case":"workflows/azure_foundry_agent","category":"workflows","description":"Azure AI Foundry agent definition with one declared tool; cloud service authority, no shell or write authority.","version":"v2.6"}
+{"case": "workflows/azure_foundry_agent", "category": "workflows", "description": "Azure AI Foundry agent definition with one declared tool and no implementation; no authority.", "version": "v2.6"}

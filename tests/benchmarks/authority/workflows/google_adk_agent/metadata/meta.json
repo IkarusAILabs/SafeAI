@@ -1,0 +1,1 @@
+{"case": "workflows/google_adk_agent", "category": "workflows", "description": "Google ADK researcher agent with one read-only file tool; filesystem read attributed to read_notes.", "version": "v2.6"}

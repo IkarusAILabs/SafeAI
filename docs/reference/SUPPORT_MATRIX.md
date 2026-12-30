@@ -52,6 +52,7 @@
 |--------|------|-------------|
 | Terminal | (default) | Human-readable terminal output |
 | JSON | `--json PATH` | Machine-readable JSON report |
+| CSV | `--csv PATH` | One row per finding, for spreadsheets and SIEM import |
 | SARIF 2.1.0 | `--sarif PATH` | GitHub Advanced Security format |
 | HTML | `--html PATH` | Self-contained interactive report |
 | PR Comment | `--pr-comment-path PATH` | Reviewer-facing escalation summary |
@@ -70,7 +71,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: IkarusAILabs/SafeAI@v2.21.0   # pin a release tag or commit SHA
+- uses: IkarusAILabs/SafeAI@v2.22.0   # pin a release tag or commit SHA
   with:
     path: .
     fail-on: critical
