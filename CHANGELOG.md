@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **SafeAI no longer scans its own JSON reports as project files**
+  ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
+  with the structure of a SafeAI scan report is skipped whatever its name, and
+  listed in `skipped_files`, so a saved report used as `--baseline` no longer
+  adds findings of its own. An agent configuration that only includes the
+  `"report_type": "safeai.scan"` marker is still scanned.
+
 ## [2.23.0] - 2026-12-30
 
 ### Added
