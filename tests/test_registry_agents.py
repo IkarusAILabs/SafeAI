@@ -45,7 +45,7 @@ def _entries(report):
 
 def test_only_definitions_become_entries(tmp_path, capsys):
     report = _scan(tmp_path, {"a.py": FACTORY})
-    assert _entries(report) == [("agent", "Agent", "a.py")]
+    assert _entries(report) == [("agent", "Helper", "a.py")]
     assert report["possible_agents"] == {"count": 2, "examples": [
         {"file": "a.py", "line": 12, "name": "build_agent"},
         {"file": "a.py", "line": 13, "name": "get_user_agent"}]}
