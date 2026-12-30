@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Commands run on other machines over SSH are reported as shell
+  access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
+  imports of `paramiko`, `fabric` and `asyncssh` are `CAP_shell`, and
+  `exec_command(...)` in a tool body is that tool's shell execution when
+  the file imports one of those packages. An `exec_command` method in a
+  file without such an import is not reported.
 - **OpenClaw authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent configuration and one declared

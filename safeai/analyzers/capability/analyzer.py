@@ -19,9 +19,13 @@ from safeai.analyzers import register_analyzer
 CAP_PATTERNS = {
     # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
     # only sign of a later ``px.run()``. The package name alone does not.
+    # The SSH clients are the same: ``paramiko``, ``fabric`` and
+    # ``asyncssh`` run commands on other machines, and the import is the
+    # only sign of a later ``client.exec_command(...)``.
     "shell": re.compile(
         r"subprocess|os\.system|popen|" + PROCESS_CALLS
-        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b",
+        + r"|\bimport[ \t][^\n#]*\b(?:pexpect|paramiko|fabric|asyncssh)\b"
+        + r"|\bfrom[ \t]+(?:pexpect|paramiko|fabric|asyncssh)\b[\w.]*[ \t]+import\b",
         re.IGNORECASE),
     # Whole names only: not ``urlopen(`` or ``Popen(``. The four longer names open files.
     "filesystem": re.compile(
