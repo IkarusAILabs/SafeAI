@@ -435,6 +435,9 @@ def test_model_eval_is_not_code_execution(tmp_path):
     ("import yaml", "yaml.load(data, yaml.UnsafeLoader)"),
     ("from yaml import FullLoader, load", "load(data, Loader=FullLoader)"),
     ("import yaml as y", "y.unsafe_load(data)"),
+    ("import yaml", "yaml.full_load(data)"),
+    ("import yaml", "yaml.load(data, Loader=yaml.CLoader)"),
+    ("import yaml", "list(yaml.load_all(data, Loader=yaml.UnsafeLoader))"),
 ])
 def test_unsafe_load_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -446,6 +449,24 @@ def test_unsafe_load_belongs_to_the_tool(tmp_path, imports, call):
             return {call}
     """)
     assert _attributed(report) == {"tool:restore": {"code_exec": "execute"}}
+
+
+def test_a_projects_own_loads_is_not_code_execution(tmp_path):
+    report = _scan(tmp_path, """
+        import yaml
+        from app.store import loads, pickle
+        from langchain.tools import tool
+
+        class Loader(yaml.SafeLoader):
+            pass
+
+        @tool
+        def restore(data):
+            loads(data)
+            yaml.load(data, Loader=Loader)
+            return pickle.loads(data)
+    """)
+    assert _attributed(report) == {}
 
 
 def test_safe_loads_are_not_code_execution(tmp_path):

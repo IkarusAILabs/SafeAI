@@ -61,12 +61,15 @@ _CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
 _UNSAFE_LOAD = frozenset({
     "pickle.load", "pickle.loads", "_pickle.load", "_pickle.loads",
     "dill.load", "dill.loads", "cloudpickle.load", "cloudpickle.loads",
-    "yaml.unsafe_load",
+    "yaml.unsafe_load", "yaml.unsafe_load_all", "yaml.full_load", "yaml.full_load_all",
 })
 #: YAML loaders that build arbitrary Python objects. ``FullLoader`` is
 #: included: it still resolves some Python-specific tags, so it is not a
 #: safe loader for untrusted text. ``SafeLoader`` is fine and not listed.
-_UNSAFE_YAML_LOADERS = frozenset({"yaml.loader", "yaml.unsafeloader", "yaml.fullloader"})
+_UNSAFE_YAML_LOADERS = frozenset({
+    "yaml.loader", "yaml.unsafeloader", "yaml.fullloader",
+    "yaml.cloader", "yaml.cunsafeloader", "yaml.cfullloader",
+})
 _PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
 #: SSH clients: ``exec_command(...)`` on one of their clients runs a
@@ -305,19 +308,37 @@ def _in_function(call, lambdas):
     return bool(call.get("function")) or (call["name"], call.get("line")) in lambdas
 
 
-def _is_unsafe_load(doc, name, call):
-    """True for a pickle-style load, or ``yaml.load`` with an unsafe loader."""
+def _qualified(doc, name):
+    """``name`` in lower case with its first part replaced by what it imports.
+
+    ``pickle.loads`` is ``app.store.pickle.loads`` after ``from app.store
+    import pickle``, and ``mysql.connect`` is ``mysql.connector.connect``
+    after ``import mysql.connector as mysql``.
+    """
+    first, sep, rest = name.partition(".")
+    module = doc.imports.get(first)
+    if first in doc.from_imports:
+        name = f"{doc.from_imports[first]}{sep}{rest}"
+    elif module and sep and not name.startswith(f"{module}."):
+        name = f"{module}.{rest}"
+    elif not module:
+        name = resolve_symbol(doc, name) or name
+    return name.lower()
+
+
+def _is_unsafe_load(doc, call):
+    """True for a pickle-style load, or a YAML load with an unsafe loader."""
+    name = _qualified(doc, call["name"])
     if name in _UNSAFE_LOAD:
         return True
-    if name != "yaml.load":
+    if name not in ("yaml.load", "yaml.load_all"):
         return False
     loader = (call.get("kwargs") or {}).get("Loader")
     if loader is None:
         args = call.get("args") or []
         loader = args[1] if len(args) > 1 else None
     if isinstance(loader, tuple) and len(loader) == 2 and loader[0] in ("ref", "call"):
-        resolved = resolve_symbol(doc, loader[1]) or ""
-        return resolved.lower() in _UNSAFE_YAML_LOADERS
+        return _qualified(doc, loader[1]) in _UNSAFE_YAML_LOADERS
     return False
 
 
@@ -340,7 +361,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if name in _CODE_EXEC or _is_unsafe_load(doc, name, call):
+        if name in _CODE_EXEC or _is_unsafe_load(doc, call):
             caps.append(make_capability("code_exec", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))

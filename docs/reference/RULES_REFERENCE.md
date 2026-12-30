@@ -254,7 +254,7 @@ conn = sqlite3.connect("customer_data.db")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `exec(`, `eval(`. In a tool body, import-resolved `pickle`/`dill`/`cloudpickle` `load`/`loads`, `yaml.unsafe_load`, and `yaml.load` with `Loader`, `UnsafeLoader` or `FullLoader` are also code execution of that tool; `json.loads`, `yaml.safe_load`, `SafeLoader` and `pickle.dumps` are not |
+| **Detection** | Regex: `exec(`, `eval(`. In a tool body, import-resolved `pickle`/`dill`/`cloudpickle` `load`/`loads`, `yaml.unsafe_load`, `yaml.full_load`, and `yaml.load` with `Loader`, `UnsafeLoader` or `FullLoader` (also `load_all` and the `C` loaders) are also code execution of that tool; `json.loads`, `yaml.safe_load`, `SafeLoader` and `pickle.dumps` are not |
 
 **Evidence example:**
 ```python

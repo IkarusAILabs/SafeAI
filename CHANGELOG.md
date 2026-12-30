@@ -11,9 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Tools that load pickled or unsafe YAML data are reported as code
   execution** ([#600](https://github.com/IkarusAILabs/SafeAI/issues/600)):
-  `pickle`, `dill` and `cloudpickle` loads and `yaml.load` with an unsafe
-  loader in a tool body belong to that tool. `json.loads`, `yaml.safe_load`
-  and `pickle.dumps` are not reported.
+  `pickle`, `dill` and `cloudpickle` loads, and YAML loads with an unsafe
+  loader, in a tool body belong to that tool. `json.loads`, `yaml.safe_load`
+  and `pickle.dumps` are not reported. Existing baselines can show this as
+  new access once.
+- **Claude Code authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with settings that only allow the `Read` tool on notes.
+- **Windsurf rules authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a `.windsurfrules` file that only allows reading files.
 - **Cursor rules authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a `.cursorrules` file that only allows reading files.
@@ -88,6 +95,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   With an older baseline, `--fail-on-escalation medium` can fail once, because
   a file with several such agents now counts as multi-agent.
 - **A CrewAI agent is listed once** in files without a `Task(...)`.
+- **LlamaIndex agents are listed when they are made with any agent class**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)), such as
+  `FunctionAgent` and `CodeActAgent`, or with `ReActAgent.from_tools(...)`,
+  and they carry `declared_name`. An agent without a name is listed under its
+  class. A class of the same name from another package is no longer listed.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and
