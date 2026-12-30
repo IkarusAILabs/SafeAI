@@ -73,6 +73,14 @@ CAP_PATTERNS = {
         r"|(?:\bfrom|\brequire\()\s*[\"'](?:@sendgrid/mail|resend)[\"']"
         # Gmail API: the call that sends, and the scope that allows only that.
         r"|\.messages\(\)\.send\(|googleapis\.com/auth/gmail\.send\b"),
+    # Discord, Telegram, and Twilio (SMS/WhatsApp) imports and client calls only.
+    "messaging": re.compile(
+        r"^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(?:discord|telegram|telebot|aiogram|twilio)\b"
+        r"|^\s*from\s+(?:discord|telegram|telebot|aiogram|twilio)\b[\w.]*\s+import\b"
+        r"|\b(?:discord\.(?:Client|Bot)|twilio\.rest\.Client|telegram\.Bot|telebot\.TeleBot)\("
+        r"|\bdiscord\.(?:Sync)?Webhook\."
+        r"|(?:\bfrom|\brequire\()\s*[\"'](?:discord\.js|node-telegram-bot-api|telegraf|twilio)[\"']"
+        r"|api\.telegram\.org/bot|discord(?:app)?\.com/api/webhooks/"),
     "jira": re.compile(r"import jira|from jira|JIRA\(|jira\.Client|jira\.JIRA", re.IGNORECASE),
     "browser_playwright": re.compile(r"import playwright|from playwright|Playwright", re.IGNORECASE),
     "browser_selenium": re.compile(r"import selenium|from selenium|webdriver|WebDriver", re.IGNORECASE),
@@ -151,6 +159,7 @@ RULE_BY_CAP = {
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
     "email": "CAP_email",
+    "messaging": "CAP_messaging",
     "jira": "CAP_jira",
     "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
@@ -192,6 +201,7 @@ CATEGORY_BY_CAP = {
     "slack": "Collaboration",
     "ms_teams": "Collaboration",
     "email": "Email",
+    "messaging": "Messaging",
     "jira": "Collaboration",
     "browser_playwright": "Browser",
     "browser_selenium": "Browser",

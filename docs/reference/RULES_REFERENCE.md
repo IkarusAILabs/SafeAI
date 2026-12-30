@@ -468,6 +468,33 @@ smtplib.SMTP("mail.example.com").send_message(message)
 
 ---
 
+### CAP_messaging
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_messaging` |
+| **Name** | Messaging Integration Capability |
+| **Description** | Messaging integration capability detected (Discord, Telegram, or Twilio) |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 8 |
+| **Detection** | Regex: imports of `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, and of the JavaScript packages `discord.js`, `node-telegram-bot-api`, `telegraf` and `twilio`; their clients, such as `telegram.Bot(`; addresses of the Telegram Bot API and of Discord webhooks |
+
+**Evidence example:**
+```python
+from telegram import Bot
+await Bot(token).send_message(chat_id=chat_id, text=text)
+```
+
+**Why it matters:** An agent that can send messages can leak data to any chat or phone number, or write to people in your name.
+
+**Not reported:** The names in comments or text, and a project's own module, as in `from app import telegram`.
+
+**Recommendation:** Limit which chats and numbers the agent can write to, and require approval before a message is sent.
+
+---
+
 ### CAP_jira
 
 | Field | Value |
