@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A tool that uses a database connection opened at the top of its file
+  is listed with database access**
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)): for example
+  `conn = sqlite3.connect(...)` at module level, used by a tool in the
+  same file, gives that tool `databases` write access. A parameter or
+  local variable with the same name does not count, and a connection
+  passed in, set on `self` or imported from another file is still not
+  followed. Existing baselines can show this as new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added
