@@ -24,7 +24,10 @@ cannot tell you is essential to using its results responsibly.
 ## Coverage caveats
 
 - **Only Python source is analysed** — source in other languages, such as
-  TypeScript, and Jupyter notebooks are counted but not analysed. Agent tools
+  TypeScript, is counted but not analysed. Python code cells in Jupyter
+  notebooks are analysed; markdown cells and cell outputs are not read,
+  magic and shell lines are left out, and notebooks in other languages
+  are counted as unread. Agent tools
   in JavaScript and TypeScript are listed for review only. Their calls are
   followed at most three deep, and for most tools nothing is found: that means
   "not determined", not "no access". The list can miss tools. When unread files

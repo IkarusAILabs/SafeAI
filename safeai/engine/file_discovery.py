@@ -37,7 +37,7 @@ _EXCLUDED_FILES = {"safeai-manifest.json"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
 
 # Extensions considered scannable source/config files.
-_SCANNABLE_EXTENSIONS = {".py", ".json", ".yaml", ".yml", ".prompt"}
+_SCANNABLE_EXTENSIONS = {".py", ".ipynb", ".json", ".yaml", ".yml", ".prompt"}
 
 # Files that are scannable by name (not extension).
 _SCANNABLE_NAMES = {

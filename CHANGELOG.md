@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Python code in Jupyter notebooks is read**
+  ([#604](https://github.com/IkarusAILabs/SafeAI/issues/604)): code cells
+  in `.ipynb` files go through the same analysis as `.py` files, so a tool
+  with shell access in a notebook is reported like the same code in a
+  Python file. Markdown cells and cell outputs are not read, magic and
+  shell lines are left out, and a broken or non-Python notebook is listed
+  as skipped with the reason. Existing baselines can show new agents and
+  access from notebooks once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added

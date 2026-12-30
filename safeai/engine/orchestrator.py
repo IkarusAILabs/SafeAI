@@ -35,6 +35,7 @@ from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
 from safeai.engine.file_discovery import is_safeai_scan_report
+from safeai.engine.notebook import NotebookError, notebook_python_source
 from safeai.engine.script_tools import find_script_tools
 from safeai.engine.unread_source import unread_source_type
 from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
@@ -71,7 +72,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 def _is_scannable_file(filename):
     """Return whether a file is source, configuration, or AI instructions."""
     lower = filename.lower()
-    if lower.endswith((".py", ".json", ".yaml", ".yml", ".prompt")):
+    if lower.endswith((".py", ".ipynb", ".json", ".yaml", ".yml", ".prompt")):
         return True
     return lower in {
         "claude.md", "prompt.md", "system_prompt.md", ".cursorrules", ".windsurfrules",
@@ -121,6 +122,33 @@ def _is_canonical_manifest_path(path, root):
     except ValueError:
         return False
     return rel.replace("\\", "/") in _EXCLUDED_FILES
+
+
+def _is_notebook(path):
+    return str(path).lower().endswith(".ipynb")
+
+
+def _virtual_python_path(path):
+    """Path shown to parsers and analyzers that only accept ``.py`` files.
+
+    Notebook code cells are extracted to Python in ``load_sources``; the
+    virtual suffix lets the existing Python checks run unchanged, and
+    results are mapped back to the notebook path before reporting.
+    """
+    return path + ".py" if _is_notebook(path) else path
+
+
+def _restore_notebook_path(value, virtual, real):
+    if isinstance(value, str):
+        return real if value == virtual else value
+    if isinstance(value, list):
+        return [_restore_notebook_path(item, virtual, real) for item in value]
+    if isinstance(value, dict):
+        return {
+            key: _restore_notebook_path(item, virtual, real)
+            for key, item in value.items()
+        }
+    return value
 
 
 def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
@@ -337,10 +365,30 @@ class ScanOrchestrator:
 
     def load_sources(self):
         """Stage 2: read files into cache and build semantic docs + import graph."""
-        for path in self.files:
+        for path in list(self.files):
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     content = f.read()
+                if _is_notebook(path):
+                    content = notebook_python_source(content)
+            except NotebookError as exc:
+                # A broken or non-Python notebook is skipped with its
+                # reason, and never stops the scan. Non-Python notebooks
+                # still count as unread source.
+                reason = str(exc)
+                relative = _relativize(path, self.directory)
+                self.skipped_files[f"notebook skipped ({relative}): {reason}"] = 1
+                if "not Python" in reason:
+                    self.unread_source[".ipynb"] = self.unread_source.get(".ipynb", 0) + 1
+                    self.unread_paths.append(relative)
+                self.diagnostics.append({
+                    "file": path,
+                    "stage": "source_read",
+                    "kind": "notebook_skipped",
+                    "error": reason,
+                })
+                self.files.remove(path)
+                continue
             except Exception as exc:
                 # A file that cannot be read is not analysed. Recorded, not
                 # only logged, so the report can say the scan was partial
@@ -356,8 +404,10 @@ class ScanOrchestrator:
                 continue
 
             self.file_cache[path] = content
-            if path.endswith(".py"):
-                module_name = module_name_from_path(self.directory, path)
+            if path.endswith(".py") or _is_notebook(path):
+                module_name = module_name_from_path(
+                    self.directory, _virtual_python_path(path)
+                ).removesuffix(".ipynb")
                 self.module_by_file[path] = module_name
                 self.semantic_docs[path] = build_semantic_document(
                     path, content, module_name=module_name
@@ -366,7 +416,29 @@ class ScanOrchestrator:
         if self.mcp_ide_scopes:
             self._inject_ide_mcp_configs()
 
-        self.import_graph = build_import_graph(self.directory, self.files, self.semantic_docs)
+        virtual_files = [_virtual_python_path(path) for path in self.files]
+        virtual_docs = {
+            _virtual_python_path(path): doc for path, doc in self.semantic_docs.items()
+        }
+        self.import_graph = build_import_graph(self.directory, virtual_files, virtual_docs)
+        for path in self.files:
+            if not _is_notebook(path):
+                continue
+            virtual = _virtual_python_path(path)
+            self.import_graph.module_to_file = {
+                module: path if target == virtual else target
+                for module, target in self.import_graph.module_to_file.items()
+            }
+            if virtual in self.import_graph.file_to_module:
+                self.import_graph.file_to_module[path] = (
+                    self.import_graph.file_to_module.pop(virtual)
+                )
+            if virtual in self.import_graph.edges:
+                self.import_graph.edges[path] = self.import_graph.edges.pop(virtual)
+            if virtual in self.import_graph.symbol_index:
+                self.import_graph.symbol_index[path] = (
+                    self.import_graph.symbol_index.pop(virtual)
+                )
         self.scan_ctx = {
             "root": self.directory,
             "files": self.files,
@@ -410,19 +482,22 @@ class ScanOrchestrator:
         """Stage 3: run all framework parsers on all files, no mutual exclusion."""
         for path in self.files:
             content = self.file_cache.get(path, "")
+            parser_path = _virtual_python_path(path)
             for parser in self.parsers:
                 # One parser failing on one file must not abort the scan; it
                 # is reported as a diagnostic, like a component extractor.
                 try:
-                    parsed = (parser.parse(path, content, scan_ctx=self.scan_ctx)
-                              if parser.detect(path, content, scan_ctx=self.scan_ctx)
+                    parsed = (parser.parse(parser_path, content, scan_ctx=self.scan_ctx)
+                              if parser.detect(parser_path, content, scan_ctx=self.scan_ctx)
                               else None)
-                    if (parsed and parsed.get("framework") and path.endswith(".py")
+                    if (parsed and parsed.get("framework")
+                            and (path.endswith(".py") or _is_notebook(path))
                             and getattr(parser, "attributes_tool_bodies", False)):
-                        attach_tool_bodies(parsed, path, content, parsed["framework"],
+                        attach_tool_bodies(parsed, parser_path, content, parsed["framework"],
                                            as_names=getattr(parser, "tool_entries_are_names", False))
                     if parsed:
                         attach_own_tools(parsed, content)
+                        parsed = _restore_notebook_path(parsed, parser_path, path)
                 except Exception as exc:
                     self.diagnostics.append({
                         "file": path,
@@ -460,9 +535,24 @@ class ScanOrchestrator:
         """Stage 4: component-level extraction, aggregation, normalization."""
         self.diagnostics = [d for d in self.diagnostics
                             if d.get("stage") in ("source_read", "framework_parsing")]
+        virtual_cache = {
+            _virtual_python_path(path): content
+            for path, content in self.file_cache.items()
+        }
+        virtual_docs = {
+            _virtual_python_path(path): doc for path, doc in self.semantic_docs.items()
+        }
         self.components = extract_components(
-            self.files, self.file_cache, self.semantic_docs, diagnostics=self.diagnostics
+            [_virtual_python_path(path) for path in self.files],
+            virtual_cache,
+            virtual_docs,
+            diagnostics=self.diagnostics,
         )
+        for path in self.files:
+            if _is_notebook(path):
+                virtual = _virtual_python_path(path)
+                self.components = _restore_notebook_path(self.components, virtual, path)
+                self.diagnostics = _restore_notebook_path(self.diagnostics, virtual, path)
         logger.info("Extracted %d AI components", len(self.components))
 
         self.unified_models = aggregate_parser_models(self.parser_results_by_file)
@@ -485,13 +575,18 @@ class ScanOrchestrator:
         """
         from safeai.analyzers import discover_analyzers
 
+        virtual_cache = {
+            _virtual_python_path(path): content
+            for path, content in self.file_cache.items()
+        }
+
         builtin_core = [
             a
             for a in discover_analyzers(phase="core", include_external=False)
             if not getattr(a, "_safeai_external", False)
         ]
         for analyzer in builtin_core:
-            self.findings.extend(analyzer.run(self.file_cache, self.rules, self.agent_models))
+            self.findings.extend(analyzer.run(virtual_cache, self.rules, self.agent_models))
 
         # --- Phase 1.5: component-level analyzers (built-ins + isolated plugins) ---
         builtin_component = [
@@ -502,7 +597,7 @@ class ScanOrchestrator:
         for analyzer in builtin_component:
             self.findings.extend(
                 analyzer.run(
-                    self.file_cache, self.rules, self.agent_models, components=self.components
+                    virtual_cache, self.rules, self.agent_models, components=self.components
                 )
             )
         external = [
@@ -514,7 +609,7 @@ class ScanOrchestrator:
             try:
                 self.findings.extend(
                     analyzer.run(
-                        self.file_cache,
+                        virtual_cache,
                         self.rules,
                         self.agent_models,
                         components=self.components,
@@ -533,6 +628,11 @@ class ScanOrchestrator:
                     "analyzer": getattr(analyzer, "name", type(analyzer).__name__),
                     "error": f"{type(exc).__name__}: {exc}",
                 })
+        for path in self.files:
+            if _is_notebook(path):
+                self.findings = _restore_notebook_path(
+                    self.findings, _virtual_python_path(path), path
+                )
         self.findings.sort(key=lambda f: (
             str(f.get("file") or ""),
             int(f.get("line") or 0),
@@ -787,7 +887,7 @@ class ScanOrchestrator:
         self.report["analysis_completeness"] = build_analysis_completeness(
             self.report,
             unread_source=self.unread_source,
-            python_files_read=sum(1 for path in self.file_cache if path.lower().endswith(".py")),
+            python_files_read=sum(1 for path in self.file_cache if path.lower().endswith((".py", ".ipynb"))),
             unrecognised_tools=find_unrecognised_tool_calls(
                 self.directory, self.semantic_docs, self.report.get("tool_surface")),
             script_tools=script_tools,
