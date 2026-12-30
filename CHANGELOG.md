@@ -7,17 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- **The authority benchmark scores agents by the name in the code.** The
-  expected results named agents by the function that creates them, such as
-  `Agent`, which is what the scanner reported, so the score could not show a
-  wrong name or count. It is now two scores: agents found, and named agents
-  that get their name. The expected results of 42 cases are corrected. On the
-  64 published cases SafeAI finds 40 of 40 agents and names 11 of 11; on all 76
-  it finds 47 of 50 and names 18 of 20. For cases with canonical agents, the
-  older `agents` section in `expected.json` is no longer needed.
-
 ### Added
 
 - **Commands run on other machines over SSH are reported as shell
@@ -26,17 +15,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `exec_command(...)` in a tool body is that tool's shell execution when
   the file imports one of those packages. An `exec_command` method in a
   file without such an import is not reported.
+- **`CAP_db` detects more database clients**
+  ([#596](https://github.com/IkarusAILabs/SafeAI/issues/596)): imports and
+  typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor`
+  and `duckdb` are reported as database access. Comments, strings and
+  names such as `motor_speed` are not.
+
+### Fixed
+
+- **SafeAI no longer scans its own JSON reports as project files**
+  ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
+  with the structure of a SafeAI scan report is skipped whatever its name, and
+  listed in `skipped_files`, so a saved report used as `--baseline` no longer
+  adds findings of its own. An agent configuration that only includes the
+  `"report_type": "safeai.scan"` marker is still scanned.
+
+## [2.23.0] - 2026-12-30
+
+### Added
+
 - **OpenClaw authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent configuration and one declared
-  read-file tool. Corpus grows to 79 cases.
+  read-file tool.
 - **Dify authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
-  workflows case with a Dify workflow that has one HTTP request step. Corpus grows to 78 cases.
+  workflows case with a Dify workflow that has one HTTP request step.
 - **Azure AI Foundry authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared tool that has
-  no implementation, so no authority is expected. Corpus grows to 77 cases.
+  no implementation, so no authority is expected.
 - **`safeai scan --csv PATH`** writes findings as a flat CSV report
   (`rule_id,severity,file,line,message,risk_category,remediation`) for
   spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
@@ -44,14 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Google ADK authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
-  Corpus grows to 76 cases.
 - **CrewAI authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
 - **Amazon Bedrock authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared action
-  group. Corpus grows to 74 cases.
+  group. With these six, the corpus has 79 cases.
 - **Agents in the JSON report carry the name the code gives them.** For
   AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and
   Pydantic AI, each agent in `agent_models` now has `declared_name`, for
@@ -59,6 +66,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `declared_name_status` says whether the name is `literal`, `unresolved`
   (only known at run time) or `absent`. The existing names, agent IDs,
   registry entries, baselines and findings do not change.
+
+### Changed
+
+- **The authority benchmark scores agents by the name in the code.** The
+  expected results named agents by the function that creates them, such as
+  `Agent`, which is what the scanner reported, so the score could not show a
+  wrong name or count. It is now two scores: agents found, and named agents
+  that get their name. The expected results of 42 cases are corrected. On the
+  64 published cases SafeAI finds 40 of 40 agents and names 11 of 11; on all 79
+  it finds 47 of 52 and names 18 of 21. For cases with canonical agents, the
+  older `agents` section in `expected.json` is no longer needed.
 
 ### Fixed
 

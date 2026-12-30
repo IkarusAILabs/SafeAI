@@ -19,19 +19,38 @@ from safeai.analyzers import register_analyzer
 CAP_PATTERNS = {
     # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
     # only sign of a later ``px.run()``. The package name alone does not.
-    # The SSH clients are the same: ``paramiko``, ``fabric`` and
-    # ``asyncssh`` run commands on other machines, and the import is the
-    # only sign of a later ``client.exec_command(...)``.
+    # The same goes for the SSH clients ``paramiko``, ``fabric`` and
+    # ``asyncssh``, which run commands on other machines. ``fabric`` is also a
+    # common word, so ``from app import fabric`` does not count.
     "shell": re.compile(
         r"subprocess|os\.system|popen|" + PROCESS_CALLS
-        + r"|\bimport[ \t][^\n#]*\b(?:pexpect|paramiko|fabric|asyncssh)\b"
-        + r"|\bfrom[ \t]+(?:pexpect|paramiko|fabric|asyncssh)\b[\w.]*[ \t]+import\b",
-        re.IGNORECASE),
+        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b"
+        + r"|^[ \t]*import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*"
+        + r"(?:paramiko|fabric|asyncssh)\b"
+        + r"|^[ \t]*from[ \t]+(?:paramiko|fabric|asyncssh)\b[\w.]*[ \t]+import\b",
+        re.IGNORECASE | re.MULTILINE),
     # Whole names only: not ``urlopen(`` or ``Popen(``. The four longer names open files.
     "filesystem": re.compile(
         r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
-    "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
+    # The newer clients match imports and typical calls only, not the bare
+    # word: a comment or string naming MongoDB, or a name such as
+    # ``motor_speed``, is not database access. Anchoring the import forms
+    # to the start of a line keeps ``# import duckdb`` and
+    # ``"import duckdb"`` out; the call forms need a code position before
+    # them for the same reason. ``psycopg`` is version 3; ``psycopg2``
+    # stays with the older names, reported once per line either way.
+    "databases": re.compile(
+        r"sqlite3|psycopg2|mysql|postgres|sqlalchemy"
+        r"|^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*"
+        r"(?:asyncpg|psycopg|pymongo|motor|duckdb)\b"
+        r"|^\s*from\s+(?:asyncpg|psycopg|pymongo|motor|duckdb)\b[\w.]*\s+import\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:asyncpg|psycopg|duckdb)\."
+        r"(?:connect|create_pool|sql|execute|AsyncConnection|Connection)\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:pymongo\.MongoClient|motor\.motor_asyncio\.AsyncIOMotorClient)\b",
+        re.IGNORECASE | re.MULTILINE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
     "code_exec": re.compile(r"(?<!\w)(?:exec|eval)\(", re.IGNORECASE),
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),

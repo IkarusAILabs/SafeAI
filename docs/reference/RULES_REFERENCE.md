@@ -211,7 +211,7 @@ response = requests.get("https://api.example.com")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy` |
+| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count) |
 
 **Evidence example:**
 ```python
