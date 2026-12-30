@@ -57,6 +57,10 @@ _SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
 _CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
 _PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
+#: SSH clients: ``exec_command(...)`` on one of their clients runs a
+#: command on another machine. The method name alone proves nothing, so
+#: it counts only in a file that imports one of these packages.
+_SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -296,6 +300,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
     other function or lambda carries none, so it is unattributed.
     """
     caps = []
+    ssh_imported = any(
+        module == package or module.startswith(f"{package}.")
+        for module in (*doc.imports.values(), *doc.from_imports.values())
+        for package in _SSH_PACKAGES)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -315,6 +323,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             pm = package_managers.call_capability(call, framework, tool_identity=identity)
             if pm:
                 caps.append(pm)
+        elif ssh_imported and _last(name) == "exec_command":
+            caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,

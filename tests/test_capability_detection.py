@@ -14,6 +14,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_shell", "severity": "high", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -234,6 +235,35 @@ def test_psycopg2_is_still_reported_once_per_line():
     findings = [f for f in _run_analyzer("import psycopg2  # psycopg2\n")
                 if f["rule_id"] == "CAP_db"]
     assert len(findings) == 1
+
+
+@pytest.mark.parametrize("code", [
+    "import paramiko\nclient = paramiko.SSHClient()\nclient.exec_command(cmd)\n",
+    "import paramiko as ssh\nclient = ssh.SSHClient()\n",
+    "import os, paramiko\nclient = paramiko.SSHClient()\n",
+    "from paramiko import SSHClient\nclient = SSHClient()\n",
+    "import fabric\nconn = fabric.Connection(host)\nconn.run(cmd)\n",
+    "from fabric import Connection\nconn = Connection(host)\nconn.run(cmd)\n",
+    "import asyncssh\nconn = await asyncssh.connect(host)\n",
+    "from asyncssh import connect\nconn = await connect(host)\n",
+])
+def test_ssh_clients_are_shell_access(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_shell"]
+    assert findings
+    assert findings[0]["affected_capability"] == "Shell"
+
+
+@pytest.mark.parametrize("line", [
+    "# import paramiko",
+    "note = 'paramiko runs commands over SSH'",
+    "fabricate = True",
+    "import fabricate",
+    "from app.fabric import weave",
+    "from app import fabric",
+    "import app.fabric",
+])
+def test_an_ssh_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_shell" for f in _run_analyzer(line + "\n"))
 
 
 def test_teams_import():

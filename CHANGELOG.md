@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Commands run on other machines over SSH are reported as shell
+  access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
+  imports of `paramiko`, `fabric` and `asyncssh` are `CAP_shell`, and
+  `exec_command(...)` in a tool body is that tool's shell execution when
+  the file imports one of those packages. An `exec_command` method in a
+  file without such an import is not reported.
 - **`CAP_db` detects more database clients**
   ([#596](https://github.com/IkarusAILabs/SafeAI/issues/596)): imports and
   typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor`
