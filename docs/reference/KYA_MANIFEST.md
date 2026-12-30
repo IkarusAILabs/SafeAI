@@ -138,7 +138,8 @@ and up to five examples, because one of them can be an agent that SafeAI does
 not know. A file that uses a framework but defines no agent or workflow has one
 record of type `unknown`.
 
-For the same frameworks, each name in the code is one record with its own tools.
+For the same frameworks and LlamaIndex, each name in the code is one record with
+its own tools.
 Definitions with the same name in one file share a record, and so do agents
 without a name. A name that is only known at run time counts as no name.
 `tools_status: known` is about the file that defines the agent: tools that

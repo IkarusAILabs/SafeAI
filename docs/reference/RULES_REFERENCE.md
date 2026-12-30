@@ -211,7 +211,7 @@ response = requests.get("https://api.example.com")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count) |
+| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count). A connection opened in a tool body (`sqlite3.connect`, `psycopg2.connect`, `sqlalchemy.create_engine` and the like, resolved through imports) is also reported as that tool's `databases` write access |
 
 **Evidence example:**
 ```python
@@ -274,12 +274,12 @@ stripe.PaymentIntent.create(amount=amount, currency="usd")
 |-------|-------|
 | **Rule ID** | `CAP_code_exec` |
 | **Name** | Code Execution Capability |
-| **Description** | Code execution (`exec`/`eval`) capability detected |
+| **Description** | Code execution capability detected: `exec`/`eval`, or loading pickled or unsafe YAML data in a tool |
 | **Severity** | High |
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `exec(`, `eval(` |
+| **Detection** | Regex: `exec(`, `eval(`. In a tool body, import-resolved `pickle`/`dill`/`cloudpickle` `load`/`loads`, `yaml.unsafe_load`, `yaml.full_load`, and `yaml.load` with `Loader`, `UnsafeLoader` or `FullLoader` (also `load_all` and the `C` loaders) are also code execution of that tool; `json.loads`, `yaml.safe_load`, `SafeLoader` and `pickle.dumps` are not |
 
 **Evidence example:**
 ```python
@@ -288,7 +288,7 @@ result = eval(user_formula)
 
 **Why it matters:** Arbitrary code execution gives agents full runtime control.
 
-**Recommendation:** Never execute untrusted code. Use safe evaluation libraries for formula evaluation.
+**Recommendation:** Never execute untrusted code. Use safe evaluation libraries for formula evaluation, and load data with `yaml.safe_load` or a data-only format instead of pickle.
 
 ---
 

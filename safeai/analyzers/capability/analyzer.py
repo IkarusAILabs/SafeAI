@@ -199,17 +199,23 @@ def _stripe_payment_calls(content):
                     client_classes.add(alias.asname or alias.name)
     if not modules and not resources and not client_classes:
         return []
-    # Names bound to a client: ``client = StripeClient(key)`` or
-    # ``client = stripe.StripeClient(key)``.
+    # Names bound to a client: ``client = StripeClient(key)``,
+    # ``client = stripe.StripeClient(key)`` or ``self.client = ...``.
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
+        if (not isinstance(node, (ast.Assign, ast.AnnAssign))
+                or not isinstance(node.value, ast.Call)):
             continue
         func = node.value.func
         is_client = (isinstance(func, ast.Name) and func.id in client_classes) or (
             isinstance(func, ast.Attribute) and func.attr == "StripeClient"
             and isinstance(func.value, ast.Name) and func.value.id in modules)
         if is_client:
-            clients.update(t.id for t in node.targets if isinstance(t, ast.Name))
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    clients.add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    clients.add(f"{target.value.id}.{target.attr}")
 
     def chain(node):
         parts = []
@@ -234,12 +240,12 @@ def _stripe_payment_calls(content):
         parts = chain(node.func)
         if not parts or len(parts) < 2:
             continue
-        method, hit = parts[-1], False
+        method, hit = parts[-1].removesuffix("_async"), False
         if parts[0] in modules and len(parts) == 3:
             hit = method in STRIPE_MONEY_CALLS.get(parts[1], ())
         elif parts[0] in resources and len(parts) == 2:
             hit = method in STRIPE_MONEY_CALLS[resources[parts[0]]]
-        elif parts[0] in clients or parts[0] == "<client>":
+        elif parts[0] in clients or ".".join(parts[:2]) in clients or parts[0] == "<client>":
             service = parts[-2]
             hit = method in STRIPE_CLIENT_SERVICES.get(service, ())
         if hit:

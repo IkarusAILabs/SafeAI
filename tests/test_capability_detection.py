@@ -388,6 +388,10 @@ def test_deduplication_same_line():
     "from stripe import StripeClient\nStripeClient(key).refunds.create(charge='ch_1')\n",
     "import stripe\nclient = stripe.StripeClient(key)\nclient.v1.payouts.create(amount=1)\n",
     "import stripe\nstripe.Invoice.pay('in_1')\n",
+    "import stripe\nstripe.Refund.create_async(charge='ch_1')\n",
+    "from stripe import StripeClient\nclient: StripeClient = StripeClient(key)\nclient.transfers.create()\n",
+    ("import stripe\nclass Pay:\n    def __init__(self):\n        self.client = stripe.StripeClient(key)\n"
+     "    def refund(self):\n        self.client.refunds.create(charge='ch_1')\n"),
 ])
 def test_stripe_calls_that_move_money_are_payments(code):
     findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_payments"]
@@ -402,6 +406,8 @@ def test_stripe_calls_that_move_money_are_payments(code):
     "# stripe.PaymentIntent.create(amount=1)\n",
     "note = 'stripe charges the card'\n",
     "striped_rows = 3\n",
+    ("import stripe\nself.client = stripe.StripeClient(key)\n"
+     "self.shop.refunds.create()\nself.client.refunds.list()\n"),
     "from app.payments import stripe\nstripe.PaymentIntent.create(amount=1)\n",
 ])
 def test_stripe_reads_and_lookalikes_are_not_payments(code):
