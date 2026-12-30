@@ -1,0 +1,7 @@
+{
+  "model": "claude-sonnet-4-5",
+  "instructions": "Answer questions from the local notes.",
+  "tools": [
+    "read_file"
+  ]
+}
