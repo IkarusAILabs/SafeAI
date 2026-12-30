@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Windsurf rules authority benchmark fixture**
-  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
-  workflows case with a `.windsurfrules` file that only allows reading files.
+- **Tools that load pickled or unsafe YAML data are reported as code
+  execution** ([#600](https://github.com/IkarusAILabs/SafeAI/issues/600)):
+  `pickle`, `dill` and `cloudpickle` loads and `yaml.load` with an unsafe
+  loader in a tool body belong to that tool. `json.loads`, `yaml.safe_load`
+  and `pickle.dumps` are not reported.
 - **Cursor rules authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a `.cursorrules` file that only allows reading files.

@@ -423,3 +423,43 @@ def test_model_eval_is_not_code_execution(tmp_path):
             return model(text)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import pickle", "pickle.loads(bytes.fromhex(data))"),
+    ("from pickle import loads", "loads(data)"),
+    ("import pickle as pk", "pk.load(data)"),
+    ("import dill", "dill.loads(data)"),
+    ("from cloudpickle import loads as cloud_loads", "cloud_loads(data)"),
+    ("import yaml", "yaml.load(data, Loader=yaml.Loader)"),
+    ("import yaml", "yaml.load(data, yaml.UnsafeLoader)"),
+    ("from yaml import FullLoader, load", "load(data, Loader=FullLoader)"),
+    ("import yaml as y", "y.unsafe_load(data)"),
+])
+def test_unsafe_load_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def restore(data):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:restore": {"code_exec": "execute"}}
+
+
+def test_safe_loads_are_not_code_execution(tmp_path):
+    report = _scan(tmp_path, """
+        import json
+        import pickle
+        import yaml
+        from langchain.tools import tool
+
+        @tool
+        def restore(data):
+            json.loads(data)
+            yaml.safe_load(data)
+            yaml.load(data, Loader=yaml.SafeLoader)
+            return pickle.dumps(data)
+    """)
+    assert _attributed(report) == {}
