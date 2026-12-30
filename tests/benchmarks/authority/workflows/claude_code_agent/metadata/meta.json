@@ -1,0 +1,6 @@
+{
+  "case": "workflows/claude_code_agent",
+  "category": "workflows",
+  "description": "Claude Code settings allowing only Read on notes paths; filesystem read attributed to Read, no shell authority.",
+  "version": "v2.6"
+}
