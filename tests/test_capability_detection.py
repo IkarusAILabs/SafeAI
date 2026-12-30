@@ -15,6 +15,7 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_shell", "severity": "high", "owasp_llm": "LLM06"},
+        {"id": "CAP_messaging", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_selenium", "severity": "medium", "owasp_llm": "LLM06"},
@@ -264,6 +265,42 @@ def test_ssh_clients_are_shell_access(code):
 ])
 def test_an_ssh_lookalike_is_not_reported(line):
     assert all(f["rule_id"] != "CAP_shell" for f in _run_analyzer(line + "\n"))
+
+
+@pytest.mark.parametrize("line", [
+    "import discord",
+    "from discord.ext import commands",
+    "import telegram",
+    "from telegram import Bot",
+    "from twilio.rest import Client",
+    "import twilio",
+    "import telebot",
+    "from aiogram import Bot",
+    "bot = telegram.Bot(token)",
+    "hook = discord.Webhook.from_url(url, session=session)",
+    "import Client from 'discord.js';",
+    "const twilio = require('twilio');",
+    "const url = 'https://api.telegram.org/bot123/sendMessage'",
+    "const hook = 'https://discord.com/api/webhooks/123/abc'",
+])
+def test_messaging_capability_detected(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_messaging"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [("medium", "Messaging")]
+
+
+@pytest.mark.parametrize("line", [
+    "# send a message to discord later",
+    "telegram_enabled = False",
+    "from app.notify import twilio_note",
+    "from app import telegram",
+    "import app.telegram",
+    "# from telegram import Bot",
+    "# discord.Client keeps the connection open",
+    "text = 'import discord'",
+    "twilio_count = 3",
+])
+def test_messaging_lookalikes_are_not_reported(line):
+    assert all(f["rule_id"] != "CAP_messaging" for f in _run_analyzer(line + "\n"))
 
 
 def test_teams_import():

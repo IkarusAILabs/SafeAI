@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`CAP_messaging` reports agents that can send messages**
+  ([#598](https://github.com/IkarusAILabs/SafeAI/issues/598)) through Discord,
+  Telegram or Twilio (SMS and WhatsApp), with medium severity. The names in
+  comments or text do not count.
 - **Commands run on other machines over SSH are reported as shell
   access** ([#597](https://github.com/IkarusAILabs/SafeAI/issues/597)):
   imports of `paramiko`, `fabric` and `asyncssh` are `CAP_shell`, and
