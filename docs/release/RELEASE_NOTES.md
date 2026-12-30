@@ -3,6 +3,97 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.24.0 (2026-12-30)
+
+**Each named agent gets its own entry with its own tools, and SafeAI finds more
+of what tools can do:** payments, messages, databases, SSH and unsafe loading
+of data.
+
+### Upgrading: agent IDs change
+
+Before, all agents created by the same class in one file were one entry, called
+for example `Agent`, with all tools of the file. Now each agent that has a name
+in the code is an entry of its own. This covers AutoGen, CrewAI, LangChain,
+Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI.
+
+- **If you use the registry:** the first scan copies owner, environment and
+  purpose when an old entry became exactly one agent. When it became several,
+  the scan names the agents that need an owner.
+- **If you set owners with `safeai registry metadata set`:** the command
+  reported success but did not save them. Please set them again.
+- **If `.safeai/config.yml` refers to an agent:** `agent: Agent` no longer
+  matches a named agent. The scan warns and gives the new names.
+- **If you link Kubernetes workloads by their start file:** a file that defines
+  several agents loses the link. Add the `ai.safeai.dev/agent` annotation.
+
+Agents without a name keep their ID. Old entries stay in the registry, and new
+ones give the old ID in `previous_agent_ids`. Baselines do not depend on agent
+IDs.
+
+### Upgrading: gates that can fail on unchanged code
+
+These gates can fail once with an older baseline, if your code has one of the
+following. Review the result, then write a new baseline.
+
+| In your code | `--fail-on high --fail-on-new` | `--fail-on medium --fail-on-new` | `--fail-on-escalation high` |
+|---|---|---|---|
+| A Stripe call that moves money | fails | fails | |
+| A tool that runs commands over SSH | fails | fails | fails |
+| A tool that loads pickled or unsafe YAML data | fails | fails | fails |
+| Tools of an agent built with Microsoft's `agent_framework` that run commands | fails | fails | fails |
+| A tool that opens a database connection | | fails | fails |
+| `asyncpg`, `psycopg` 3, `pymongo`, `motor` or `duckdb` anywhere | | fails | |
+| Discord, Telegram or Twilio | | fails | |
+
+In a file with tools, a database connection opened in another function counts
+too, as access that belongs to no known tool.
+
+We tested the rows with small files and a 2.23.0 baseline. We also compared
+both versions on the 168 example, fixture and benchmark folders in this
+repository: the findings and the results of these gates and of
+`--fail-on critical` are the same. Those folders contain little of the above,
+so this does not show how often it matters. This time we did not compare the
+versions on public projects.
+
+### What's new
+
+- **`CAP_payments`** (high) reports Stripe calls that charge, refund, transfer
+  or pay out. Reading payments is not reported.
+- **`CAP_messaging`** (medium) reports Discord, Telegram and Twilio.
+- **Tools show more of their access:** database connections, commands over SSH,
+  and loading data with `pickle`, `dill`, `cloudpickle` or an unsafe YAML
+  loader.
+- **`CAP_db`** also finds `asyncpg`, `psycopg` 3, `pymongo`, `motor` and
+  `duckdb`.
+- **An agent entry says whether its tool list is complete:** `tools_status` is
+  `known`, `partial` or `unknown`. The manifest contract is now `1.4.1`;
+  earlier readers ignore the new fields.
+- **Possible agents are counted, not listed.** A call such as `build_agent()`
+  no longer gets a registry entry.
+- Four more benchmark cases: Claude Code, Copilot, Cursor and Windsurf.
+
+### Fixed
+
+- Agents built with Microsoft's `agent_framework` package are found. SafeAI
+  looked for the wrong package name.
+- LlamaIndex agents made with `FunctionAgent`, `CodeActAgent` and other agent
+  classes are listed.
+- `Agent[Context](...)` is read as an agent.
+- SafeAI skips its own JSON reports, so a saved report used as a baseline no
+  longer adds findings.
+
+### Known limits
+
+- A connection opened outside the tool is not linked to the tool
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)).
+- Payments, messages, email and cloud storage are reported for the file, not
+  for the tool, so `--fail-on-escalation` does not notice them
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)).
+- Most imports inside a function are not read, so an agent built there can be
+  missed ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)).
+- `CAP_payments` covers Stripe only. Subscriptions and checkout pages are not
+  reported.
+
 ## v2.23.0 (2026-12-30)
 
 **Fewer false findings, a CSV report, and agents with the name the code gives
