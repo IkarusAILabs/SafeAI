@@ -8,6 +8,7 @@ import scan ID and table-native identities are preserved.
 
 import json
 
+from safeai.kya.enrich import AGENT_DETAIL_FIELDS
 from safeai.kya.exporter import EXPORT_SCHEMA_VERSION
 from safeai.kya.registry import RegistryError
 from safeai.kya.util import sha256_text, utc_now_iso
@@ -384,6 +385,7 @@ def _import_agent(conn, project_id, scan_id, agent, *, now, force):
         "confidence": agent.get("confidence"),
         "first_seen": agent.get("first_seen"),
         "last_seen": agent.get("last_seen"),
+        **{field: agent[field] for field in AGENT_DETAIL_FIELDS if field in agent},
     }
     conn.execute(
         "INSERT OR IGNORE INTO agent_snapshots(agent_id, scan_id, snapshot_json, "

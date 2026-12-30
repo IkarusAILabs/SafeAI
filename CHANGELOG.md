@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Claude Code authority benchmark fixture** ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)): adds a `workflows/claude_code_agent` case; corpus grows to 82 cases.
+- **Claude Code authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with settings that only allow the `Read` tool on notes.
+- **Windsurf rules authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a `.windsurfrules` file that only allows reading files.
 - **Cursor rules authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a `.cursorrules` file that only allows reading files.
@@ -34,6 +39,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Agent IDs change for agents that have a name in the code.** The registry,
+  the manifest and the reports now list each named agent of AutoGen, CrewAI,
+  LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI by its
+  own name (`name=`, or CrewAI `role=`). Before, all agents created by the same
+  class in one file were one entry called, for example, `Agent`. Agents without
+  a name keep their entry and ID. What to do after the upgrade:
+  - The first scan copies owner, environment and purpose to the new entry when
+    the old one became exactly one agent. When it became several, nothing is
+    copied and the scan names the agents that need an owner.
+  - In `.safeai/config.yml`, `agent: Agent` no longer matches a named agent.
+    The scan warns and gives the new names. An old `agent_id` still works if it
+    became exactly one agent.
+  - A Kubernetes workload linked only by its start file loses the link if that
+    file defines several agents. Name the agent with the
+    `ai.safeai.dev/agent` annotation.
+  - Old entries and their history stay in the registry. New entries give the
+    old ID in `previous_agent_ids`.
+  Baselines do not depend on agent IDs.
+- **An agent entry lists only its own tools.** Before, each agent had all tools
+  and capabilities of its file. `tools_status` says whether the list is
+  complete (`known`, `partial` or `unknown`); if it is not, `file_tools` has the
+  other tools of the file. The attestation and the agent routes export give the
+  same note as unknown. A tool has an owner in the registry only if exactly one
+  agent lists it. Finding counts per agent still cover the whole file. The
+  manifest contract is now `1.4.1`; earlier readers ignore the new fields.
 - **Only agents that the code defines get a registry entry.** For AutoGen,
   CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic
   AI, calls such as `build_agent()` or `get_user_agent()` and lines of text
@@ -46,6 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`safeai registry metadata set` saves the owner.** The command reported
+  success but did not store the change, so owner, environment, purpose and
+  lifecycle set with it were lost. Please set them again.
 - **Agents built with Microsoft's `agent_framework` package are found.**
   SafeAI looked for `microsoft.agent` and `azure.ai.agents` only, so a project
   that imports the Microsoft Agent Framework by its real name showed no
