@@ -94,6 +94,13 @@ _DATABASE_CALLS = frozenset({
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
 })
+#: Calls that open a shared HTTP client, resolved through imports, so a
+#: project's own ``Session`` does not count. The client itself is not the
+#: access: the method a tool calls on it gives the mode, as it does for
+#: ``requests.post(...)``. A client passed in from outside is not followed.
+_HTTP_CLIENT_CALLS = frozenset({
+    "requests.session", "httpx.client", "httpx.asyncclient",
+})
 #: Calls that open an email transport or send email, resolved through imports.
 #: Only outbound email libraries count; reading mailboxes (``imaplib``) or
 #: building messages (``email``) do not.
@@ -387,14 +394,16 @@ def _is_unsafe_load(doc, call):
     return False
 
 
-def _module_database_connections(tree, doc):
-    """``{name: opening call}`` for connections opened at the top of the file.
+def _module_openings(tree, doc, opening_calls, relative_imports=frozenset()):
+    """``{name: opening call}`` for connections or clients opened at the top of the file.
+
+    ``opening_calls`` holds the qualified names of the calls that count.
 
     The last top-level binding of a name wins, so a name rebound to
-    something else, imported or redefined is no longer a connection.
-    A plain alias of a connection (``db = conn``) is one too.
+    something else, imported or redefined no longer counts. A plain alias
+    (``db = conn``) does.
     """
-    connections = {}
+    opened = {}
     for node in tree.body:
         targets, value = [], None
         if isinstance(node, ast.Assign):
@@ -404,24 +413,26 @@ def _module_database_connections(tree, doc):
             targets, value = [node.target.id], node.value
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for alias in node.names:
-                connections.pop(alias.asname or alias.name.split(".", 1)[0], None)
+                opened.pop(alias.asname or alias.name.split(".", 1)[0], None)
             continue
         elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
-            connections.pop(node.name, None)
+            opened.pop(node.name, None)
             continue
         else:
             continue
         opening = None
-        if isinstance(value, ast.Call) and _qualified(doc, _call_name(value)) in _DATABASE_CALLS:
+        if (isinstance(value, ast.Call)
+                and _call_name(value).split(".", 1)[0] not in relative_imports
+                and _qualified(doc, _call_name(value)) in opening_calls):
             opening = _call_name(value)
         elif isinstance(value, ast.Name):
-            opening = connections.get(value.id)
+            opening = opened.get(value.id)
         for name in targets:
             if opening:
-                connections[name] = opening
+                opened[name] = opening
             else:
-                connections.pop(name, None)
-    return connections
+                opened.pop(name, None)
+    return opened
 
 
 def _parameter_names(args):
@@ -493,7 +504,7 @@ def _shared_connection_capabilities(content, doc, units, framework, path):
         tree = ast.parse(content)
     except (SyntaxError, ValueError):
         return []
-    connections = _module_database_connections(tree, doc)
+    connections = _module_openings(tree, doc, _DATABASE_CALLS)
     if not connections:
         return []
     nodes = {}
@@ -590,6 +601,71 @@ def _is_payment_call(doc, call_name, stripe_clients=frozenset(), relative_import
         raw_method = raw_parts[-1].removesuffix("_async")
         return raw_method in STRIPE_CLIENT_SERVICES.get(raw_parts[-2], ())
     return False
+
+
+def _shared_http_capabilities(content, doc, units, framework, path,
+                              relative_imports=frozenset()):
+    """External API access for tools using a client opened at file top level."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    clients = _module_openings(tree, doc, _HTTP_CLIENT_CALLS, relative_imports)
+    if not clients:
+        return []
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [node]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = methods
+            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
+    caps = []
+    for unit, tool in units.items():
+        seen = set()
+        for node in nodes.get(unit, []):
+            bound = _parameter_names(node.args) | _bound_names(node)
+            _visit_shared_http(node, node, bound, clients, seen, caps,
+                               tool, framework, path)
+    return caps
+
+
+def _visit_shared_http(child, owner, scope, clients, seen, caps,
+                       tool, framework, path):
+    """Walk one tool body, recording calls on a shared HTTP client."""
+    if isinstance(child, _FUNCTION_NODES) and child is not owner:
+        inner = scope | _parameter_names(child.args) | _bound_names(child)
+        for statement in child.body:
+            _visit_shared_http(statement, owner, inner, clients, seen, caps,
+                               tool, framework, path)
+        return
+    if isinstance(child, ast.Lambda):
+        _visit_shared_http(child.body, owner, scope | _parameter_names(child.args),
+                           clients, seen, caps, tool, framework, path)
+        return
+    if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
+        base = child.func.value
+        method = child.func.attr.lower()
+        if (isinstance(base, ast.Name) and base.id in clients
+                and base.id not in scope):
+            mode = _HTTP_MODES.get(method)
+            if method == "request" and child.args:
+                verb = _literal_str(child.args[0])
+                mode = _HTTP_MODES.get(verb.lower()) if verb else None
+            key = (base.id, method, mode)
+            if mode and key not in seen:
+                seen.add(key)
+                caps.append(make_capability(
+                    "external_apis", "External APIs", framework,
+                    f"{base.id}.{method}", confidence=0.85,
+                    access_mode=mode,
+                    tool_identity=make_tool_identity(
+                        "tool", tool, framework, source_path=path),
+                    line=child.lineno))
+    for grandchild in ast.iter_child_nodes(child):
+        _visit_shared_http(grandchild, owner, scope, clients, seen, caps,
+                           tool, framework, path)
 
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
@@ -690,7 +766,9 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
                                  stripe_clients, relative_imports)
-        + _shared_connection_capabilities(content, doc, units, framework, path))
+        + _shared_connection_capabilities(content, doc, units, framework, path)
+        + _shared_http_capabilities(content, doc, units, framework, path,
+                                    relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}

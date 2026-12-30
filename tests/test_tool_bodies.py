@@ -833,3 +833,73 @@ def test_tool_gaining_payments_fails_escalation_gate(tmp_path):
         "--baseline", str(baseline),
         "--fail-on-escalation", "medium",
     ]) == 1
+
+
+@pytest.mark.parametrize(("imports", "opening", "call", "mode"), [
+    ("import requests", "requests.Session()", "session.get(url)", "read"),
+    ("import requests", "requests.Session()", "session.post(url)", "write"),
+    ("from requests import Session", "Session()", "session.delete(url)", "mutate"),
+    ("import httpx", "httpx.Client()", "session.put(url)", "write"),
+    ("import httpx", "httpx.AsyncClient()", "session.patch(url)", "write"),
+    ("from httpx import Client", "Client()", "session.request('POST', url)", "write"),
+])
+def test_shared_http_client_belongs_to_the_tool(tmp_path, imports, opening, call, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        session = {opening}
+
+        @tool
+        def fetch(url):
+            return {call}
+
+        @tool
+        def greet(name):
+            return name
+    """)
+    # Only the tool that uses the shared client gets the access, with
+    # the mode its method implies.
+    assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+def test_shared_http_client_shadowed_by_a_parameter(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(session, url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_a_lookalike_session_is_not_a_shared_http_client(tmp_path):
+    report = _scan(tmp_path, """
+        from app import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_relative_requests_module_is_not_a_shared_http_client(tmp_path):
+    report = _scan(tmp_path, """
+        from . import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}

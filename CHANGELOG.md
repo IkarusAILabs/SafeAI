@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
+  baselines can show this as new access once.
 - **List LangGraph agents including unnamed agents**
   ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
   `create_react_agent` and `create_agent` calls imported from `langgraph`
