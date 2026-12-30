@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Cloud storage in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates an S3 client or resource with `boto3` is listed with `cloud`
+  write access. Other AWS services, a service name known only at run
+  time, and a project's own `boto3` module do not count. Existing
+  baselines can show this as new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added

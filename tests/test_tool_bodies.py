@@ -534,3 +534,37 @@ def test_a_lookalike_connect_is_not_database_access(tmp_path):
             return client.connect(sql)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import boto3", "boto3.client('s3')"),
+    ("import boto3 as aws", "aws.resource('s3')"),
+    ("from boto3 import client", "client(service_name='s3')"),
+])
+def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def store(key, body):
+            return {call}.put_object(Bucket='reports', Key=key, Body=body)
+    """)
+    assert _attributed(report) == {"tool:store": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import boto3", "boto3.client('dynamodb')"),
+    ("import boto3", "boto3.client(service)"),
+    ("from app import boto3", "boto3.client('s3')"),
+])
+def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def store(service):
+            return {call}
+    """)
+    assert _attributed(report) == {}

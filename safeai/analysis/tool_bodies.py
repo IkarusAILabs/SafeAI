@@ -81,6 +81,11 @@ _SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
 #: connection is the access: the tool can then run any query on it,
 #: including writes, so the mode is ``write``, not ``read``. A connection
 #: opened outside the tool and passed in is not followed.
+#: Creating an S3 client or resource in a tool is cloud storage access.
+#: The service name must be the literal "s3", as in the CAP_s3 rule, so
+#: other AWS services and a name known only at run time do not count.
+#: Resolved through imports, so a project's own boto3 module does not.
+_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
 _DATABASE_CALLS = frozenset({
     "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
     "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
@@ -355,6 +360,15 @@ def _is_unsafe_load(doc, call):
     return False
 
 
+def _is_cloud_storage(doc, call):
+    if _qualified(doc, call["name"]) not in _CLOUD_STORAGE_CALLS:
+        return False
+    args = call.get("args") or []
+    service = (call.get("kwargs") or {}).get(
+        "service_name", args[0] if args else None)
+    return service == "s3"
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
     """Capabilities of the shell, code, database, file and HTTP calls in bodies.
 
@@ -389,6 +403,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
+        elif _is_cloud_storage(doc, call):
+            caps.append(make_capability("cloud", "Cloud", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
         elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,

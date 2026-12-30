@@ -402,7 +402,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. Importing `boto3`, other AWS services and a service name only known at run time are not reported |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. Importing `boto3`, other AWS services and a service name only known at run time are not reported. Creating the client or resource in a tool body, resolved through imports, is also reported as that tool's `cloud` write access |
 
 **Evidence example:**
 ```python
