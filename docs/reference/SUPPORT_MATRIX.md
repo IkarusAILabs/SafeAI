@@ -71,7 +71,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: IkarusAILabs/SafeAI@v2.22.0   # pin a release tag or commit SHA
+- uses: IkarusAILabs/SafeAI@v2.23.0   # pin a release tag or commit SHA
   with:
     path: .
     fail-on: critical
@@ -117,7 +117,7 @@
 
 | Category | Rules | Description |
 |----------|-------|-------------|
-| `CAP_*` | 23 | Capability detection |
+| `CAP_*` | 24 | Capability detection |
 | `CC_*` | 10 | Claude Code specific |
 | `DATA_*` | 1 | Data classification |
 | `DATAFLOW_*` | 6 | Data-flow tracking |

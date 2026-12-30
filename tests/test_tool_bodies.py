@@ -253,6 +253,37 @@ def test_a_lookalike_is_not_a_shell_call(tmp_path, call):
     assert "shell_execution" not in _surface(_scan(tmp_path, source)).get("tool:act", {})
 
 
+@pytest.mark.parametrize("imports", [
+    "import paramiko", "import paramiko as ssh", "from paramiko import SSHClient",
+    "import fabric", "from fabric import Connection",
+    "import asyncssh", "from asyncssh import connect",
+])
+def test_exec_command_over_ssh_is_the_tools_shell_access(tmp_path, imports):
+    source = f"{imports}\n" + _helper_project(
+        "langchain", "pass", "client.exec_command(q)")
+    assert _surface(_scan(tmp_path, source))["tool:act"] == {"shell_execution": "execute"}
+
+
+def test_paramiko_run_remote_tool_has_shell_access(tmp_path):
+    report = _scan(tmp_path, """
+        import paramiko
+        from langchain.tools import tool
+
+        @tool
+        def run_remote(cmd):
+            \"\"\"Run a command on the server.\"\"\"
+            client = paramiko.SSHClient()
+            client.connect("prod.example.com")
+            return client.exec_command(cmd)
+    """)
+    assert _attributed(report) == {"tool:run-remote": {"shell_execution": "execute"}}
+
+
+def test_exec_command_without_an_ssh_import_is_not_shell_access(tmp_path):
+    source = _helper_project("langchain", "pass", "client.exec_command(q)")
+    assert "shell_execution" not in _surface(_scan(tmp_path, source)).get("tool:act", {})
+
+
 def test_authority_in_a_lambda_tool_is_unattributed(tmp_path):
     surface = _surface(_scan(tmp_path, """
         import subprocess

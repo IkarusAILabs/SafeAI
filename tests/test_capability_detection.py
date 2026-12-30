@@ -13,6 +13,8 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_shell", "severity": "high", "owasp_llm": "LLM06"},
         {"id": "CAP_messaging", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_jira", "severity": "low", "owasp_llm": "LLM06"},
         {"id": "CAP_browser_playwright", "severity": "medium", "owasp_llm": "LLM06"},
@@ -186,6 +188,86 @@ def test_an_email_lookalike_is_not_reported(line):
 
 
 @pytest.mark.parametrize("line", [
+    "import asyncpg",
+    "import asyncpg as pg",
+    "from asyncpg import connect",
+    "import psycopg",
+    "import psycopg as pg",
+    "from psycopg import connect",
+    "import pymongo",
+    "import pymongo as mongo",
+    "from pymongo import MongoClient",
+    "import motor",
+    "import motor as mongo",
+    "from motor.motor_asyncio import AsyncIOMotorClient",
+    "import duckdb",
+    "import duckdb as db",
+    "from duckdb import connect",
+    "import os, duckdb",
+    "    import duckdb",
+    "conn = await asyncpg.connect(dsn)",
+    "conn = psycopg.connect(dsn)",
+    "client = pymongo.MongoClient(uri)",
+    "client = motor.motor_asyncio.AsyncIOMotorClient(uri)",
+    "    return duckdb.sql(sql).fetchall()",
+])
+def test_more_database_clients(line):
+    findings = [f for f in _run_analyzer(line + "\n") if f["rule_id"] == "CAP_db"]
+    assert [(f["severity"], f["affected_capability"]) for f in findings] == [
+        ("medium", "Databases")]
+
+
+@pytest.mark.parametrize("line", [
+    "# import duckdb",
+    "# MongoDB is a document database",
+    "# duckdb.sql(sql)",
+    "note = 'import duckdb'",
+    "note = 'duckdb.connect()'",
+    "motor_speed = 3000",
+    "import motor_speed",
+    "from app.motor import start",
+    "duckdb_count = 3",
+])
+def test_a_database_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_db" for f in _run_analyzer(line + "\n"))
+
+
+def test_psycopg2_is_still_reported_once_per_line():
+    findings = [f for f in _run_analyzer("import psycopg2  # psycopg2\n")
+                if f["rule_id"] == "CAP_db"]
+    assert len(findings) == 1
+
+
+@pytest.mark.parametrize("code", [
+    "import paramiko\nclient = paramiko.SSHClient()\nclient.exec_command(cmd)\n",
+    "import paramiko as ssh\nclient = ssh.SSHClient()\n",
+    "import os, paramiko\nclient = paramiko.SSHClient()\n",
+    "from paramiko import SSHClient\nclient = SSHClient()\n",
+    "import fabric\nconn = fabric.Connection(host)\nconn.run(cmd)\n",
+    "from fabric import Connection\nconn = Connection(host)\nconn.run(cmd)\n",
+    "import asyncssh\nconn = await asyncssh.connect(host)\n",
+    "from asyncssh import connect\nconn = await connect(host)\n",
+])
+def test_ssh_clients_are_shell_access(code):
+    findings = [f for f in _run_analyzer(code) if f["rule_id"] == "CAP_shell"]
+    assert findings
+    assert findings[0]["affected_capability"] == "Shell"
+
+
+@pytest.mark.parametrize("line", [
+    "# import paramiko",
+    "note = 'paramiko runs commands over SSH'",
+    "fabricate = True",
+    "import fabricate",
+    "from app.fabric import weave",
+    "from app import fabric",
+    "import app.fabric",
+])
+def test_an_ssh_lookalike_is_not_reported(line):
+    assert all(f["rule_id"] != "CAP_shell" for f in _run_analyzer(line + "\n"))
+
+
+@pytest.mark.parametrize("line", [
     "import discord",
     "from discord.ext import commands",
     "import telegram",
@@ -194,6 +276,8 @@ def test_an_email_lookalike_is_not_reported(line):
     "import twilio",
     "import telebot",
     "from aiogram import Bot",
+    "bot = telegram.Bot(token)",
+    "hook = discord.Webhook.from_url(url, session=session)",
     "import Client from 'discord.js';",
     "const twilio = require('twilio');",
     "const url = 'https://api.telegram.org/bot123/sendMessage'",
@@ -208,6 +292,11 @@ def test_messaging_capability_detected(line):
     "# send a message to discord later",
     "telegram_enabled = False",
     "from app.notify import twilio_note",
+    "from app import telegram",
+    "import app.telegram",
+    "# from telegram import Bot",
+    "# discord.Client keeps the connection open",
+    "text = 'import discord'",
     "twilio_count = 3",
 ])
 def test_messaging_lookalikes_are_not_reported(line):

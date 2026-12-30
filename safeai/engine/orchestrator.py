@@ -33,6 +33,7 @@ from safeai.analysis.project_graph import build_project_graph
 from safeai.analysis.semantic import build_semantic_document
 from safeai.analysis.tool_bodies import attach_tool_bodies
 from safeai.analysis.tool_surface import build_tool_surface
+from safeai.engine.file_discovery import is_safeai_scan_report
 from safeai.engine.script_tools import find_script_tools
 from safeai.engine.unread_source import unread_source_type
 from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
@@ -185,6 +186,10 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
                     continue
             except OSError:
                 note("unreadable")
+                continue
+            if is_safeai_scan_report(full):
+                relative = os.path.relpath(full, root).replace(os.sep, "/")
+                note(f"SafeAI scan report ({relative})")
                 continue
             files.append(full)
     return sorted(files)
