@@ -27,7 +27,24 @@ CAP_PATTERNS = {
     "filesystem": re.compile(
         r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
     "external_apis": re.compile(r"requests|httpx|urllib", re.IGNORECASE),
-    "databases": re.compile(r"sqlite3|psycopg2|mysql|postgres|sqlalchemy", re.IGNORECASE),
+    # The newer clients match imports and typical calls only, not the bare
+    # word: a comment or string naming MongoDB, or a name such as
+    # ``motor_speed``, is not database access. Anchoring the import forms
+    # to the start of a line keeps ``# import duckdb`` and
+    # ``"import duckdb"`` out; the call forms need a code position before
+    # them for the same reason. ``psycopg`` is version 3; ``psycopg2``
+    # stays with the older names, reported once per line either way.
+    "databases": re.compile(
+        r"sqlite3|psycopg2|mysql|postgres|sqlalchemy"
+        r"|^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*"
+        r"(?:asyncpg|psycopg|pymongo|motor|duckdb)\b"
+        r"|^\s*from\s+(?:asyncpg|psycopg|pymongo|motor|duckdb)\b[\w.]*\s+import\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:asyncpg|psycopg|duckdb)\."
+        r"(?:connect|create_pool|sql|execute|AsyncConnection|Connection)\b"
+        r"|(?:^\s*|=\s*|return\s+|await\s+|\(\s*|,\s*)"
+        r"(?:pymongo\.MongoClient|motor\.motor_asyncio\.AsyncIOMotorClient)\b",
+        re.IGNORECASE | re.MULTILINE),
     # Not inside a longer name: ``noexec(`` and ``literal_eval(`` run no code.
     "code_exec": re.compile(r"(?<!\w)(?:exec|eval)\(", re.IGNORECASE),
     "docker": re.compile(r"import docker|from docker|DockerClient|docker\.run|containers\.run", re.IGNORECASE),
