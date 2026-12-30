@@ -62,6 +62,7 @@ def test_how_an_agent_is_built_is_not_a_finding(name):
     ("filesystem_access", "CAP_filesystem"), ("shell_execution", "CAP_shell"),
     ("external_apis", "CAP_http"), ("databases", "CAP_db"), ("browser", "CAP_browser"),
     ("package_manager", "CAP_package_manager"), ("email", "CAP_email"),
+    ("messaging", "CAP_messaging"),
     ("cloud_service", OTHER_RULE),
 ])
 def test_real_access_keeps_a_finding(name, rule):

@@ -107,6 +107,7 @@ _CATEGORY_MAP = [
     ("CAP_slack", "Tool and capability risk"),
     ("CAP_ms_teams", "Tool and capability risk"),
     ("CAP_email", "Tool and capability risk"),
+    ("CAP_messaging", "Tool and capability risk"),
     ("CAP_jira", "Tool and capability risk"),
     ("CAP_http", "Network and external access"),
     ("CAP_filesystem", "Tool and capability risk"),

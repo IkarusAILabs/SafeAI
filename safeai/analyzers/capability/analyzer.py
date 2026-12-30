@@ -19,10 +19,16 @@ from safeai.analyzers import register_analyzer
 CAP_PATTERNS = {
     # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
     # only sign of a later ``px.run()``. The package name alone does not.
+    # The same goes for the SSH clients ``paramiko``, ``fabric`` and
+    # ``asyncssh``, which run commands on other machines. ``fabric`` is also a
+    # common word, so ``from app import fabric`` does not count.
     "shell": re.compile(
         r"subprocess|os\.system|popen|" + PROCESS_CALLS
-        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b",
-        re.IGNORECASE),
+        + r"|\bimport[ \t][^\n#]*\bpexpect\b|\bfrom[ \t]+pexpect\b[\w.]*[ \t]+import\b"
+        + r"|^[ \t]*import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*"
+        + r"(?:paramiko|fabric|asyncssh)\b"
+        + r"|^[ \t]*from[ \t]+(?:paramiko|fabric|asyncssh)\b[\w.]*[ \t]+import\b",
+        re.IGNORECASE | re.MULTILINE),
     # Whole names only: not ``urlopen(`` or ``Popen(``. The four longer names open files.
     "filesystem": re.compile(
         r"(?<!\w)(?:(?:fd|f|safe_|smart_)?open\(|os\.remove|os\.write|pathlib)", re.IGNORECASE),
@@ -67,6 +73,14 @@ CAP_PATTERNS = {
         r"|(?:\bfrom|\brequire\()\s*[\"'](?:@sendgrid/mail|resend)[\"']"
         # Gmail API: the call that sends, and the scope that allows only that.
         r"|\.messages\(\)\.send\(|googleapis\.com/auth/gmail\.send\b"),
+    # Discord, Telegram, and Twilio (SMS/WhatsApp) imports and client calls only.
+    "messaging": re.compile(
+        r"^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(?:discord|telegram|telebot|aiogram|twilio)\b"
+        r"|^\s*from\s+(?:discord|telegram|telebot|aiogram|twilio)\b[\w.]*\s+import\b"
+        r"|\b(?:discord\.(?:Client|Bot)|twilio\.rest\.Client|telegram\.Bot|telebot\.TeleBot)\("
+        r"|\bdiscord\.(?:Sync)?Webhook\."
+        r"|(?:\bfrom|\brequire\()\s*[\"'](?:discord\.js|node-telegram-bot-api|telegraf|twilio)[\"']"
+        r"|api\.telegram\.org/bot|discord(?:app)?\.com/api/webhooks/"),
     "jira": re.compile(r"import jira|from jira|JIRA\(|jira\.Client|jira\.JIRA", re.IGNORECASE),
     "browser_playwright": re.compile(r"import playwright|from playwright|Playwright", re.IGNORECASE),
     "browser_selenium": re.compile(r"import selenium|from selenium|webdriver|WebDriver", re.IGNORECASE),
@@ -145,6 +159,7 @@ RULE_BY_CAP = {
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
     "email": "CAP_email",
+    "messaging": "CAP_messaging",
     "jira": "CAP_jira",
     "browser": "CAP_browser",
     "browser_playwright": "CAP_browser_playwright",
@@ -186,6 +201,7 @@ CATEGORY_BY_CAP = {
     "slack": "Collaboration",
     "ms_teams": "Collaboration",
     "email": "Email",
+    "messaging": "Messaging",
     "jira": "Collaboration",
     "browser_playwright": "Browser",
     "browser_selenium": "Browser",

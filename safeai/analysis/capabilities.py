@@ -31,6 +31,7 @@ CAPABILITY_CATEGORIES = {
     "github": "GitHub",
     "slack": "Slack",
     "email": "Email",
+    "messaging": "Messaging",
     "databases": "Databases",
     "cloud": "Cloud",
     "external_apis": "External APIs",

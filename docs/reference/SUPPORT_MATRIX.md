@@ -117,7 +117,7 @@
 
 | Category | Rules | Description |
 |----------|-------|-------------|
-| `CAP_*` | 23 | Capability detection |
+| `CAP_*` | 24 | Capability detection |
 | `CC_*` | 10 | Claude Code specific |
 | `DATA_*` | 1 | Data classification |
 | `DATAFLOW_*` | 6 | Data-flow tracking |

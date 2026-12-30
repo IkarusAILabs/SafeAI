@@ -483,3 +483,24 @@ review; treat AST-level findings as high-signal.
 - Impose iteration limits
 - Implement timeout and circuit breaker patterns
 - Require human approval for long-running loops
+
+---
+
+### 19. Messaging Integration
+
+- **Category:** Messaging
+- **Default Severity:** Medium
+- **OWASP LLM:** LLM06
+
+**Detection:**
+- Regex (`CAP_messaging`): `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, the matching JavaScript packages, the Telegram Bot API and Discord webhooks
+
+**Evidence examples:**
+- `await Bot(token).send_message(chat_id=1, text=text)`
+- `Client(sid, token).messages.create(to=number, body=text)`
+
+**Risk:** An agent can leak data to any chat or phone number, or message people in your name.
+
+**Mitigation:**
+- Limit messages to known chats and numbers
+- Require human approval before a message is sent
