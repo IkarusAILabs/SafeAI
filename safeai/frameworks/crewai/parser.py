@@ -84,8 +84,9 @@ class CrewAIParser:
                     capabilities.append(package_manager)
 
         if not agents or not tasks:
+            no_agent_calls = not agents
             for line in content.splitlines():
-                if "Agent(" in line:
+                if no_agent_calls and "Agent(" in line:
                     agents.append({"name": line.strip(), "evidence": line.strip()})
                 if "Task(" in line:
                     item = {"name": line.strip(), "evidence": line.strip()}
