@@ -48,19 +48,29 @@ machine-readable one.
 ## Failing only on new findings
 
 If the repository already has findings, failing on all of them blocks
-every merge request. Compare against a baseline instead, so only new
-or regressed findings at or above the chosen severity fail the job:
+every merge request. Compare against a baseline manifest instead, so
+only new or regressed findings at or above the chosen severity fail
+the job.
+
+Create the manifest once, from a scan of the default branch:
 
 ```bash
-safeai scan . --no-registry --all-findings \
-  --baseline safeai-baseline.json --fail-on high --fail-on-new \
-  --html safeai-report.html --json safeai-report.json
+safeai scan . --no-registry --all-findings --manifest safeai-manifest.json
 ```
 
-Create `safeai-baseline.json` from a scan of the default branch,
-review it, and commit it. Update it in a separate merge request when
-the accepted findings change, so the baseline diff is visible in
-review.
+Review `safeai-manifest.json` and commit it. Use that file name: if
+the committed baseline is named `safeai-baseline.json`, a later scan
+picks that file up and scans it itself, and the job fails on its own
+baseline.
+
+Then run the merge request job against the committed manifest:
+
+```bash
+safeai scan . --no-registry --all-findings --baseline safeai-manifest.json --fail-on high --fail-on-new --html safeai-report.html --json safeai-report.json
+```
+
+Update `safeai-manifest.json` in a separate merge request when the
+accepted findings change, so the manifest diff is visible in review.
 
 ## Notes
 
