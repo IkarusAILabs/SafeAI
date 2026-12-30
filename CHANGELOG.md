@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Database access in a tool body is reported as that tool's access**
+  ([#601](https://github.com/IkarusAILabs/SafeAI/issues/601)): a tool that
+  opens a connection, for example with `sqlite3`, `psycopg2` or SQLAlchemy, is
+  listed with `databases` write access, since it can run any query on the
+  connection. Existing baselines can show this as new access once, and one
+  more `CAP_db` finding of medium severity per file.
 - **Tools that load pickled or unsafe YAML data are reported as code
   execution** ([#600](https://github.com/IkarusAILabs/SafeAI/issues/600)):
   `pickle`, `dill` and `cloudpickle` loads, and YAML loads with an unsafe
