@@ -581,8 +581,8 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
 - **v2.23.0:** findings as CSV; the name an agent has in the code; fewer
-  false findings for S3, Dify, Azure AI Foundry and single OpenAI agents; no
-  guessed tool owners in the registry.
+  false findings for S3, shell use, Dify, Azure AI Foundry and single OpenAI
+  agents; no guessed tool owners in the registry.
 - **v2.22.0:** well-known API key formats are found whatever the variable is
   called; tools written as classes are checked; fewer false file-access
   findings; an adapter for Strands Agents; code that can send email.

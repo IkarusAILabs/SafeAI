@@ -15,6 +15,10 @@ them.** Agent IDs do not change in this release.
   counts as a new finding of medium severity, so `--fail-on medium
   --fail-on-new` can fail once. `--strict-suppressions` exits 1 if you
   suppressed the finding on the import line; delete that entry.
+- **More shell calls in tools are found:** `subprocess` and `os` functions
+  imported under another name, and functions passed on without being called.
+  `--fail-on high --fail-on-new` can fail once. A tool that only mentions
+  `subprocess` in a comment or docstring is no longer reported.
 - **Tools in OpenClaw files have their own access.** With an older baseline,
   `--fail-on-escalation medium` can fail once, because these tools count as
   new.
@@ -28,7 +32,8 @@ them, and with a 2.22.0 baseline neither `--fail-on high --fail-on-new` nor
 findings, 13 are gone and 10 are new. All 23 are S3 findings, and each new
 one is on a line that creates or uses an S3 client. These folders contain no
 OpenClaw, Dify or Azure AI Foundry projects; we checked those formats only
-with one small file each.
+with one small file each. The change to shell calls has no effect in the 44
+folders, so this does not show how often it matters.
 
 ### What's new
 

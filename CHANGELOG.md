@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Azure AI Foundry authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with an agent definition and one declared tool that has
+  no implementation, so no authority is expected.
 - **`safeai scan --csv PATH`** writes findings as a flat CSV report
   (`rule_id,severity,file,line,message,risk_category,remediation`) for
   spreadsheet and SIEM-ingest workflows. Secrets are masked, and cells that
@@ -24,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Amazon Bedrock authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with an agent definition and one declared action
-  group. With these three, the corpus has 76 cases.
+  group. With these four, the corpus has 77 cases.
 - **Agents in the JSON report carry the name the code gives them.** For
   AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and
   Pydantic AI, each agent in `agent_models` now has `declared_name`, for
@@ -40,8 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Agent`, which is what the scanner reported, so the score could not show a
   wrong name or count. It is now two scores: agents found, and named agents
   that get their name. The expected results of 42 cases are corrected. On the
-  64 published cases SafeAI finds 40 of 40 agents and names 11 of 11; on all 76
-  it finds 47 of 50 and names 18 of 20. For cases with canonical agents, the
+  64 published cases SafeAI finds 40 of 40 agents and names 11 of 11; on all 77
+  it finds 47 of 51 and names 18 of 21. For cases with canonical agents, the
   older `agents` section in `expected.json` is no longer needed.
 
 ### Fixed

@@ -951,7 +951,7 @@ research foundation.
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
 - **v2.23.0** — `safeai scan --csv`; `declared_name` for agents in the JSON
-  report; `CAP_s3` only with S3 evidence; no findings from Dify and Azure AI
+  report; `CAP_s3` only with S3 evidence; `TOOL_SHELL_ACCESS` from calls; no findings from Dify and Azure AI
   Foundry descriptions; OpenClaw access per tool; one OpenAI agent is not
   multi-agent; no guessed tool owners in the registry; the benchmark scores
   agents by the name in the code.
