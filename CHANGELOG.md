@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Outbound email calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): import-resolved
+  `smtplib.SMTP`/`SMTP_SSL`/`LMTP`, `aiosmtplib.SMTP`/`send`,
+  `sendgrid.SendGridAPIClient`, and `resend.Emails.send`/`Batch.send` calls in
+  a tool body are listed as that tool's `email` write access and trigger
+  `ESC_NEW_EXTERNAL_DESTINATION` (high). Existing baselines can show this as
+  new access once.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added

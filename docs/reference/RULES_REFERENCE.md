@@ -477,7 +477,7 @@ card.text("Agent update: access granted")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. Framework parsers: an email node of an n8n workflow |
+| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. An outbound email call in a tool body (`smtplib.SMTP`, `smtplib.SMTP_SSL`, `smtplib.LMTP`, `aiosmtplib.SMTP`/`send`, `sendgrid.SendGridAPIClient`, `resend.Emails.send`/`Batch.send`, resolved through imports) is also reported as that tool's `email` write access. Framework parsers: an email node of an n8n workflow |
 
 **Evidence example:**
 ```python

@@ -89,6 +89,16 @@ _DATABASE_CALLS = frozenset({
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
 })
+#: Calls that open an email transport or send email, resolved through imports.
+#: Only outbound email libraries count; reading mailboxes (``imaplib``) or
+#: building messages (``email``) do not.
+_EMAIL_PACKAGES = ("smtplib", "aiosmtplib", "sendgrid", "resend")
+_EMAIL_CALLS = frozenset({
+    "smtplib.smtp", "smtplib.smtp_ssl", "smtplib.lmtp",
+    "aiosmtplib.smtp", "aiosmtplib.send",
+    "sendgrid.sendgridapiclient", "sendgrid.sendgrid.sendgridapiclient",
+    "resend.emails.send", "resend.batch.send",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -310,11 +320,40 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _lambda_calls(content):
-    """``(name, line)`` of the calls inside lambdas; the document gives them no owner."""
-    return {(_call_name(call), call.lineno)
-            for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Lambda)
-            for call in ast.walk(node.body) if isinstance(call, ast.Call)}
+def _body_ast_context(content):
+    """Collect lambda calls and relative-import names in a single AST walk."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+    return lambdas, relative_imports
+
+
+def _email_imported(doc, relative_imports=frozenset()):
+    """True when the file imports an outbound email package (not relatively)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and _matches_prefix(module, _EMAIL_PACKAGES):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and _matches_prefix(target, _EMAIL_PACKAGES):
+            return True
+    return False
+
+
+def _is_email_call(doc, call_name, relative_imports=frozenset()):
+    """True for import-resolved outbound email calls."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    return _qualified(doc, call_name) in _EMAIL_CALLS
 
 
 def _in_function(call, lambdas):
@@ -355,8 +394,9 @@ def _is_unsafe_load(doc, call):
     return False
 
 
-def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, code, database, file and HTTP calls in bodies.
+def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
+                      relative_imports=frozenset()):
+    """Capabilities of the shell, code, database, email, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -366,6 +406,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         module == package or module.startswith(f"{package}.")
         for module in (*doc.imports.values(), *doc.from_imports.values())
         for package in _SSH_PACKAGES)
+    email_imported = _email_imported(doc, relative_imports)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -391,6 +432,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
                                         access_mode="execute", **common))
         elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
             caps.append(make_capability("databases", "Databases", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
+        elif email_imported and _is_email_call(doc, call["name"], relative_imports):
+            caps.append(make_capability("email", "Email", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
                                         access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
@@ -431,13 +476,14 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas = _lambda_calls(content)
+    lambdas, relative_imports = _body_ast_context(content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas))
+        kept + body_capabilities(doc, units, framework, path, lambdas,
+                                 relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}
