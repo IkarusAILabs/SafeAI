@@ -129,6 +129,7 @@ _SAFEAI_SCAN_REPORT_KEYS = frozenset({
     "normalized_capabilities",
     "parser_provenance",
     "policy_decision",
+    "possible_agents",
     "policy_profile",
     "project_graph",
     "registry",

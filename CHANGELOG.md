@@ -21,8 +21,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `duckdb` are reported as database access. Comments, strings and
   names such as `motor_speed` are not.
 
+### Changed
+
+- **Only agents that the code defines get a registry entry.** For AutoGen,
+  CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents SDK and Pydantic
+  AI, calls such as `build_agent()` or `get_user_agent()` and lines of text
+  with `Agent(` had an entry too. They are now counted as "possible agents, not
+  confirmed" in the scan output, the HTML report and the JSON report
+  (`possible_agents`). A class of your own that SafeAI does not know as an
+  agent can lose its entry this way; its file keeps an entry of type
+  `unknown` if nothing else is found there. IDs of the other entries do not
+  change, and entries from earlier scans stay in the registry.
+
 ### Fixed
 
+- **`Agent[Context](...)` is read as an agent.** Agents written with a type in
+  brackets were not listed, and their tools were reported as not declared.
+  With an older baseline, `--fail-on-escalation medium` can fail once, because
+  a file with several such agents now counts as multi-agent.
+- **A CrewAI agent is listed once** in files without a `Task(...)`.
 - **SafeAI no longer scans its own JSON reports as project files**
   ([#595](https://github.com/IkarusAILabs/SafeAI/issues/595)). A JSON file
   with the structure of a SafeAI scan report is skipped whatever its name, and

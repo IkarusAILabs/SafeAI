@@ -419,6 +419,16 @@ def _kya_section(report):
             "</tr>"
         )
 
+    possible = report.get("possible_agents") or {}
+    possible_html = ""
+    if possible.get("count"):
+        examples = ", ".join(
+            f"<code>{escape(str(e.get('name')))}</code> ({escape(str(e.get('file')))}:{escape(str(e.get('line')))})"
+            for e in possible.get("examples") or [])
+        possible_html = (f"<p class='muted'>Possible agents, not confirmed: {escape(str(possible['count']))}. "
+                         f"These calls are named like an agent, but SafeAI does not know that they "
+                         f"create one: {examples}</p>")
+
     registry_html = ""
     if registry:
         registry_html = (
@@ -448,7 +458,8 @@ def _kya_section(report):
     <table>
       <thead><tr><th>Agent</th><th>Agent ID</th><th>Framework</th><th>Type</th><th>Capabilities (static evidence)</th><th>Source</th><th>Confidence</th></tr></thead>
       <tbody>{''.join(rows) or "<tr><td colspan='7' class='muted center'>No agents/workflows detected in source/configuration.</td></tr>"}</tbody>
-    </table>"""
+    </table>
+    {possible_html}"""
 
 
 def _tool_surface_section(report):
