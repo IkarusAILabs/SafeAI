@@ -13,6 +13,7 @@ from safeai.cmd.cli import main
 OUTPUT_OPTIONS = [
     ("--json", "out.json"),
     ("--csv", "out.csv"),
+    ("--markdown", "out.md"),
     ("--sarif", "out.sarif"),
     ("--html", "out.html"),
     ("--manifest", "manifest.json"),

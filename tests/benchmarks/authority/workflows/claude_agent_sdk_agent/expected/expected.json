@@ -1,0 +1,68 @@
+{
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "derivation": "independent_annotation",
+    "rationale": "Hand-reviewed from the case input: ClaudeAgentOptions allows only the built-in Read tool, which reads files. No other tool, shell, network or write authority is declared, so filesystem read on Read is the only capability truth."
+  },
+  "canonical": {
+    "agents": [
+      {
+        "id": "claude_agent_sdk:unnamed-1",
+        "framework": "claude_agent_sdk",
+        "name": null
+      }
+    ],
+    "capabilities": [
+      {
+        "access_mode": "read",
+        "attribution": "attributed",
+        "capability": "filesystem",
+        "tool": "Read"
+      }
+    ],
+    "relationships": [
+      {
+        "access_mode": "read",
+        "capability": "filesystem",
+        "resolvable": true,
+        "tool": "Read",
+        "type": "tool_has_capability"
+      }
+    ],
+    "tools": [
+      {
+        "attributable": true,
+        "id": "Read",
+        "kind": "tool",
+        "name": "Read"
+      }
+    ],
+    "unknown_expectations": []
+  },
+  "case": "workflows/claude_agent_sdk_agent",
+  "evidence_refs": [
+    "agent.py"
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "notes": "Claude Agent SDK options allowing only the built-in Read tool: filesystem read attributed to Read. No shell, network or write authority is declared.",
+  "tools": [
+    {
+      "capabilities": [
+        {
+          "access_mode": "read",
+          "name": "filesystem"
+        }
+      ],
+      "tool_key": "tool:read"
+    }
+  ],
+  "truth_schema_version": "2.0",
+  "uncertainty": []
+}

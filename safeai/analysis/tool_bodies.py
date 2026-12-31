@@ -759,7 +759,9 @@ def _cloud_access_modes(content):
                     and n.id == names.get(id(node))]
             only_reads = id(node) in read or uses and all(
                 id(n) in read for n in uses)
-            modes[node.lineno] = "read" if only_reads else "write"
+            # Of several clients on one line, or views of one, ``write`` wins.
+            if modes.get(node.lineno) != "write":
+                modes[node.lineno] = "read" if only_reads else "write"
     return modes
 
 

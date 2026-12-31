@@ -19,6 +19,7 @@ to interpret the results.
 | HTML | Human investigation and review | Developer, reviewer, auditor | `--html` |
 | JSON | Automation and custom tooling | CI pipelines, integrations | `--json` |
 | CSV | Spreadsheets and SIEM import | Security teams, auditors | `--csv` |
+| Markdown | Saving with a release or pasting into an issue | Developer, reviewer | `--markdown` |
 | SARIF | GitHub Code Scanning and compatible platforms | Security teams | `--sarif` |
 | PR comment | Reviewer workflow on pull requests | Code reviewers | `--pr-comment` |
 | KYA manifest | Agent inventory and governance | Platform teams, auditors | `--manifest` |
