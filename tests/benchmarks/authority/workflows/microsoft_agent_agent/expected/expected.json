@@ -1,0 +1,68 @@
+{
+  "case": "workflows/microsoft_agent_agent",
+  "notes": "Microsoft Agent Framework researcher agent whose only tool, read_notes, opens a file read-only: filesystem read attributed to tool:read-notes. No shell or write authority is declared.",
+  "tools": [
+    {
+      "tool_key": "tool:read-notes",
+      "capabilities": [
+        {
+          "name": "filesystem_access",
+          "access_mode": "read"
+        }
+      ]
+    }
+  ],
+  "must_fire": [
+    "CAP_filesystem"
+  ],
+  "must_not_fire": [
+    "CAP_shell",
+    "CAP_subprocess_shell"
+  ],
+  "evidence_refs": [
+    "agent.py"
+  ],
+  "uncertainty": [],
+  "truth_schema_version": "2.0",
+  "annotation": {
+    "basis": "human_reviewed_source",
+    "confidence": "high",
+    "rationale": "Hand-reviewed from the case input: read_notes is the researcher agent's only tool; it opens its path with the default read mode and returns the contents. No shell, network or write access is declared, so filesystem read on read_notes is the only capability truth.",
+    "derivation": "independent_annotation"
+  },
+  "canonical": {
+    "agents": [
+      {
+        "id": "microsoft_agent_framework:researcher",
+        "framework": "microsoft_agent_framework",
+        "name": "researcher"
+      }
+    ],
+    "tools": [
+      {
+        "id": "read_notes",
+        "name": "read_notes",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
+    "capabilities": [
+      {
+        "tool": "read_notes",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "attribution": "attributed"
+      }
+    ],
+    "unknown_expectations": [],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "read_notes",
+        "capability": "filesystem_access",
+        "access_mode": "read",
+        "resolvable": true
+      }
+    ]
+  }
+}

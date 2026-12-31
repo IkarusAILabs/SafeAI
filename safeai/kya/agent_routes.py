@@ -32,6 +32,7 @@ import re
 import subprocess
 
 from safeai.analysis.package_managers import is_dependency_manifest
+from safeai.kya.enrich import tools_note
 
 ROUTES_DOCUMENT = "safeai.agent-dependency-routes"
 VERSION = "0.1"
@@ -97,6 +98,10 @@ def agent_routes(manifest):
             continue
         index = len(agents)
         routes = set()
+        note = tools_note(record)
+        if note:
+            unknowns.append(_unknown(f"agents[{index}].routes",
+                                     f"routes can be missing: {note}"))
         for entry in surface:
             tool = entry.get("tool") or {}
             if not _tool_belongs(record, tool):

@@ -32,9 +32,10 @@ def _previous_scan_fingerprints(conn, project_id, exclude_scan_id):
 def _agent_id_for_tool(manifest, tool_entry):
     """Attribute a tool to an agent by shared evidence path, or return None.
 
-    Attribution is evidence-based only. When no agent declares a source
-    location matching the tool's evidence the tool is stored unattributed
-    rather than assigned to an arbitrary owner.
+    Attribution is evidence-based only. The tool is stored unattributed when
+    no agent has a source location matching its evidence, and also when
+    several do: a shared file does not say which of them holds the tool.
+    Where definitions are recorded, only a definition that lists it counts.
     """
     paths = set()
     for capability in tool_entry.get("capabilities") or []:
@@ -42,9 +43,15 @@ def _agent_id_for_tool(manifest, tool_entry):
             path = item.get("path")
             if path:
                 paths.add(str(path).replace("\\", "/"))
+    # An agent whose definition lists the tool holds it, wherever the tool is.
+    name = (tool_entry.get("tool") or {}).get("name")
+    holders = {agent["agent_id"] for agent in manifest.get("agents") or []
+               if name and "tools_status" in agent and name in (agent.get("tools") or [])}
+    if holders:
+        return holders.pop() if len(holders) == 1 else None
     if not paths:
         return None
-    candidates = []
+    candidates = set()
     for agent in manifest.get("agents") or []:
         agent_paths = {
             str(loc.get("path")).replace("\\", "/")
@@ -52,8 +59,10 @@ def _agent_id_for_tool(manifest, tool_entry):
             if loc.get("path")
         }
         if agent_paths & paths:
-            candidates.append(agent["agent_id"])
-    return min(candidates) if candidates else None
+            if "tools_status" in agent:
+                return None
+            candidates.add(agent["agent_id"])
+    return candidates.pop() if len(candidates) == 1 else None
 
 
 def _persist_tool_surface(conn, manifest, scan_id, stats):
@@ -122,6 +131,54 @@ def get_tool_snapshots(conn, scan_id):
     return surface
 
 
+def _carry_over_metadata(conn, manifest, project_id, scan_id, new_ids, stats):
+    """Copy an owner stored under an agent's earlier ID, once and only if it is clear.
+
+    Agent IDs used to be built from the constructor, so one entry could stand
+    for several agents. Its metadata goes to an agent only when that is the
+    only one the entry became. Otherwise nothing is copied and a note says
+    which agents need an owner. The earlier entry must be in the previous
+    scan of the project, so an agent added later does not inherit an owner.
+    """
+    row = conn.execute(
+        "SELECT scan_id FROM scans WHERE project_id = ? AND scan_id != ? "
+        "ORDER BY completed_at DESC, rowid DESC LIMIT 1", (project_id, scan_id)).fetchone()
+    if row is None:
+        return
+    agents = manifest.get("agents") or []
+    present = {agent["agent_id"] for agent in agents}
+    successors = {}
+    for agent in agents:
+        for previous in agent.get("previous_agent_ids") or []:
+            successors.setdefault(previous, []).append(agent)
+    for previous in sorted(successors):
+        named = successors[previous]
+        if not any(agent["agent_id"] in new_ids for agent in named):
+            continue
+        old = conn.execute(
+            "SELECT m.owner, m.environment, m.purpose, m.lifecycle_status, a.name "
+            "FROM agent_metadata m JOIN agents a ON a.agent_id = m.agent_id "
+            "JOIN agent_snapshots s ON s.agent_id = m.agent_id AND s.scan_id = ? "
+            "WHERE m.agent_id = ?", (row["scan_id"], previous)).fetchone()
+        if old is None:
+            continue
+        ids = ", ".join(f"{agent.get('name')} ({agent['agent_id']})" for agent in named)
+        if len(named) == 1 and previous not in present:
+            conn.execute(
+                "INSERT OR IGNORE INTO agent_metadata(agent_id, owner, environment, purpose, "
+                "lifecycle_status, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (named[0]["agent_id"], old["owner"], old["environment"], old["purpose"],
+                 old["lifecycle_status"], utc_now_iso()))
+            stats["notes"].append(f"owner and metadata of {old['name']} ({previous}) "
+                                  f"copied to {ids}")
+        else:
+            rest = ("; the entry itself now stands only for unnamed agents"
+                    if previous in present else "")
+            stats["notes"].append(f"{old['name']} ({previous}) is now listed as {ids}{rest}. Its "
+                                  "owner and metadata were not copied: set them with "
+                                  "'safeai registry metadata set'")
+
+
 def persist_scan(conn, manifest):
     """Persist a scan snapshot (project, scan, agents, findings, policy).
 
@@ -152,6 +209,7 @@ def persist_scan(conn, manifest):
         "updated_agents": 0,
         "new_findings": 0,
         "regressed_findings": 0,
+        "notes": [],
         "agent_count": len(manifest.get("agents") or []),
     }
 
@@ -234,6 +292,7 @@ def persist_scan(conn, manifest):
                 ),
             )
 
+            new_ids = set()
             for agent in manifest.get("agents") or []:
                 agent_id = agent["agent_id"]
                 primary_path = (agent.get("source_locations") or [{}])[0].get("path")
@@ -282,6 +341,7 @@ def persist_scan(conn, manifest):
                         ),
                     )
                     stats["new_agents"] += 1
+                    new_ids.add(agent_id)
 
                 conn.execute(
                     "INSERT OR REPLACE INTO agent_snapshots("
@@ -296,6 +356,8 @@ def persist_scan(conn, manifest):
                         agent.get("confidence"),
                     ),
                 )
+
+            _carry_over_metadata(conn, manifest, project_id, scan_id, new_ids, stats)
 
             for finding in manifest.get("findings") or []:
                 fp = finding.get("fingerprint")

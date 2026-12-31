@@ -4,16 +4,18 @@ SafeAI can be used as a review gate for changes to an agent's declared capabilit
 
 ## Recommended pipeline
 
-Run a baseline scan on the default branch once and commit the result as `safeai-manifest.json`:
+Scan the default branch once, review the result, and commit it as `safeai-manifest.json`:
 
 ```bash
-safeai scan . --no-registry --all-findings --manifest safeai-manifest.json
+safeai scan . --no-registry --manifest safeai-manifest.json --sarif ""
 ```
 
-Compare pull requests and merge requests against the committed manifest:
+This command exits with code 1 if there are critical findings, but it still writes the manifest.
+
+Then compare each pull request or merge request with the committed manifest:
 
 ```bash
-safeai scan . --no-registry --all-findings --baseline safeai-manifest.json --fail-on high --fail-on-new --html safeai-report.html --json safeai-report.json
+safeai scan . --no-registry --baseline safeai-manifest.json --fail-on high --fail-on-new --html safeai-report.html --json safeai-report.json --sarif ""
 ```
 
 A pull request should fail only when it introduces a new or regressed finding according to the repository's chosen policy. This keeps existing technical debt visible without making every unrelated change impossible to merge.

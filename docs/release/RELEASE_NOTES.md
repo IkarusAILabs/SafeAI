@@ -3,6 +3,320 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.25.0 (2026-12-31)
+
+**SafeAI reads Jupyter notebooks, supports the Claude Agent SDK, and shows which
+tool can pay, send messages or use S3.**
+
+### Upgrading: gates that can fail on unchanged code
+
+These gates can fail once with an older baseline, if your code has one of the
+following. Review the result, then write a new baseline.
+
+| In your code | `--fail-on high --fail-on-new` | `--fail-on medium --fail-on-new` | `--fail-on-escalation high` |
+|---|---|---|---|
+| A tool in a notebook that runs commands | fails | fails | fails |
+| A Claude Agent SDK agent with `Bash` | fails | fails | fails |
+| A tool that runs commands with a function imported inside it (`from subprocess import run`) | fails | fails | fails |
+| A tool that moves money with Stripe | fails | fails | fails |
+| A tool that sends email, or uses Discord, Telegram or Twilio | | fails | fails |
+| A tool that uses a database connection opened at the top of its file | | fails | fails |
+| A tool that uses a `requests` or `httpx` client opened at the top of its file | | fails | fails |
+| A tool that can write to S3 | | fails | fails |
+| A tool that only reads from S3 | | fails | |
+
+Two more things to know if you have notebooks:
+
+- **`--fail-on critical` and `--fail-on high` can fail without a baseline too**,
+  because the code in notebooks was not read before.
+- **`--strict-analysis` exits 2** when a code cell is not Python, such as a
+  `%%bash` cell, or when a notebook file is broken. Notebooks in other languages
+  are counted like other source files that SafeAI does not read.
+
+We tested each row with a small file and a 2.24.0 baseline. We also compared
+both versions on 126 example, fixture and benchmark folders in this repository.
+Ten differ: nine have a tool that uses S3, and one has a Haystack agent with a
+new entry. `--fail-on critical` gives the same result on all of them. These
+folders contain no notebooks and little of the above, so this does not show how
+often it matters. We did not compare the versions on public projects.
+
+### Upgrading: new registry entries
+
+Some agents were in the registry only as an unknown entry, for example
+`haystack-unknown` or `langgraph-unknown`. They now have an entry of their own:
+
+- LangGraph agents made with `create_react_agent` or `create_agent`
+- Haystack agents without a name
+- agents whose package is imported inside a function
+
+**Owner, environment and purpose are not copied from the unknown entry.** If you
+set them there, please set them again on the new one. The old entry stays in the
+registry.
+
+### What's new
+
+- **Jupyter notebooks:** the Python code cells are analysed like `.py` files, and
+  findings point to the line in the `.ipynb` file. Text cells and outputs are not
+  read. Skipped cells are listed with their number.
+- **Claude Agent SDK:** SafeAI reads the allowed tools, the permission mode, your
+  own `@tool` functions and the subagents. Each subagent is listed by its name
+  with its own tools.
+- **Tools show more of their access:** payments, email, messages, S3, and
+  database connections and HTTP clients that are opened at the top of the file.
+  So `--fail-on-escalation` now notices when a tool gets this access.
+- **LangGraph and Haystack agents** are listed with the name the code gives them.
+- **Imports inside functions, classes, `try` and `if`** are read.
+- **`safeai scan --markdown PATH`** writes all findings as a Markdown table.
+- **SARIF shows the path of untrusted input**, step by step, from where it enters
+  to the dangerous call.
+- Two more benchmark cases: Claude Agent SDK and Microsoft Agent Framework.
+
+### Known limits
+
+- Connections and clients are followed only within one file. One that is passed
+  in as an argument, set on `self` or imported from another file is not linked to
+  the tool.
+- `session.request(method="POST", ...)` on a shared HTTP client is not linked to
+  the tool. `session.post(...)` is.
+- An S3 client made with `boto3.Session().client("s3")` is not linked to the
+  tool. `boto3.client("s3")` is.
+- Payments cover Stripe only.
+
+## v2.24.0 (2026-12-30)
+
+**Each named agent gets its own entry with its own tools, and SafeAI finds more
+of what tools can do:** payments, messages, databases, SSH and unsafe loading
+of data.
+
+### Upgrading: agent IDs change
+
+Before, all agents created by the same class in one file were one entry, called
+for example `Agent`, with all tools of the file. Now each agent that has a name
+in the code is an entry of its own. This covers AutoGen, CrewAI, LangChain,
+Microsoft Agent Framework, OpenAI Agents SDK and Pydantic AI.
+
+- **If you use the registry:** the first scan copies owner, environment and
+  purpose when an old entry became exactly one agent. When it became several,
+  the scan names the agents that need an owner.
+- **If you set owners with `safeai registry metadata set`:** the command
+  reported success but did not save them. Please set them again.
+- **If `.safeai/config.yml` refers to an agent:** `agent: Agent` no longer
+  matches a named agent. The scan warns and gives the new names.
+- **If you link Kubernetes workloads by their start file:** a file that defines
+  several agents loses the link. Add the `ai.safeai.dev/agent` annotation.
+
+Agents without a name keep their ID. Old entries stay in the registry, and new
+ones give the old ID in `previous_agent_ids`. Baselines do not depend on agent
+IDs.
+
+### Upgrading: gates that can fail on unchanged code
+
+These gates can fail once with an older baseline, if your code has one of the
+following. Review the result, then write a new baseline.
+
+| In your code | `--fail-on high --fail-on-new` | `--fail-on medium --fail-on-new` | `--fail-on-escalation high` |
+|---|---|---|---|
+| A Stripe call that moves money | fails | fails | |
+| A tool that runs commands over SSH | fails | fails | fails |
+| A tool that loads pickled or unsafe YAML data | fails | fails | fails |
+| Tools of an agent built with Microsoft's `agent_framework` that run commands | fails | fails | fails |
+| A tool that opens a database connection | | fails | fails |
+| `asyncpg`, `psycopg` 3, `pymongo`, `motor` or `duckdb` anywhere | | fails | |
+| Discord, Telegram or Twilio | | fails | |
+
+In a file with tools, a database connection opened in another function counts
+too, as access that belongs to no known tool.
+
+We tested the rows with small files and a 2.23.0 baseline. We also compared
+both versions on the 168 example, fixture and benchmark folders in this
+repository: the findings and the results of these gates and of
+`--fail-on critical` are the same. Those folders contain little of the above,
+so this does not show how often it matters. This time we did not compare the
+versions on public projects.
+
+### What's new
+
+- **`CAP_payments`** (high) reports Stripe calls that charge, refund, transfer
+  or pay out. Reading payments is not reported.
+- **`CAP_messaging`** (medium) reports Discord, Telegram and Twilio.
+- **Tools show more of their access:** database connections, commands over SSH,
+  and loading data with `pickle`, `dill`, `cloudpickle` or an unsafe YAML
+  loader.
+- **`CAP_db`** also finds `asyncpg`, `psycopg` 3, `pymongo`, `motor` and
+  `duckdb`.
+- **An agent entry says whether its tool list is complete:** `tools_status` is
+  `known`, `partial` or `unknown`. The manifest contract is now `1.4.1`;
+  earlier readers ignore the new fields.
+- **Possible agents are counted, not listed.** A call such as `build_agent()`
+  no longer gets a registry entry.
+- Four more benchmark cases: Claude Code, Copilot, Cursor and Windsurf.
+
+### Fixed
+
+- Agents built with Microsoft's `agent_framework` package are found. SafeAI
+  looked for the wrong package name.
+- LlamaIndex agents made with `FunctionAgent`, `CodeActAgent` and other agent
+  classes are listed.
+- `Agent[Context](...)` is read as an agent.
+- SafeAI skips its own JSON reports, so a saved report used as a baseline no
+  longer adds findings.
+
+### Known limits
+
+- A connection opened outside the tool is not linked to the tool
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)).
+- Payments, messages, email and cloud storage are reported for the file, not
+  for the tool, so `--fail-on-escalation` does not notice them
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)).
+- Most imports inside a function are not read, so an agent built there can be
+  missed ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)).
+- `CAP_payments` covers Stripe only. Subscriptions and checkout pages are not
+  reported.
+
+## v2.23.0 (2026-12-30)
+
+**Fewer false findings, a CSV report, and agents with the name the code gives
+them.** Agent IDs do not change in this release.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **S3 findings move to the S3 call.** Before, the line `import boto3` was
+  reported. Now it is the line that creates an S3 client or uses it. This
+  counts as a new finding of medium severity, so `--fail-on medium
+  --fail-on-new` can fail once. `--strict-suppressions` exits 1 if you
+  suppressed the finding on the import line; delete that entry.
+- **More shell calls in tools are found:** `subprocess` and `os` functions
+  imported under another name, and functions passed on without being called.
+  `--fail-on high --fail-on-new` can fail once. A tool that only mentions
+  `subprocess` in a comment or docstring is no longer reported.
+- **Tools in OpenClaw files have their own access.** With an older baseline,
+  `--fail-on-escalation medium` can fail once, because these tools count as
+  new.
+
+Review the first result, then write a new baseline.
+
+We compared 2.22.0 and 2.23.0 on 44 folders, mostly examples from public
+projects (1,473 files). `--fail-on critical` gives the same result on all of
+them, and with a 2.22.0 baseline neither `--fail-on high --fail-on-new` nor
+`--fail-on-escalation high` fails because of the upgrade. Of about 5,900
+findings, 13 are gone and 10 are new. All 23 are S3 findings, and each new
+one is on a line that creates or uses an S3 client. These folders contain no
+OpenClaw, Dify or Azure AI Foundry projects; we checked those formats only
+with one small file each. The change to shell calls has no effect in the 44
+folders, so this does not show how often it matters.
+
+### What's new
+
+- **`safeai scan --csv PATH`** writes one row per finding, for spreadsheets
+  and log systems. Secrets are masked.
+- **Agents carry their name in the JSON report.** `declared_name` is
+  `Researcher` where `name` is `Agent`. `declared_name_status` says whether
+  the name is written in the code, known only at run time, or missing. This
+  covers AutoGen, CrewAI, LangChain, Microsoft Agent Framework, OpenAI Agents
+  SDK and Pydantic AI.
+- **The benchmark now has two scores for agents:** found, and named
+  correctly. The old score compared scanner labels with the same labels, so
+  its 34 of 34 did not show whether names were right. On the 64 published
+  cases SafeAI finds 40 of 40 agents and names 11 of 11 correctly. The cases
+  are small files written for the benchmark, so this does not show accuracy
+  on real projects.
+
+### Fixed
+
+- `import boto3` alone is no longer reported as S3 access, nor are clients
+  for other AWS services.
+- Words in the descriptions and prompts of Dify and Azure AI Foundry files are
+  no longer reported as access.
+- One OpenAI Agents SDK agent is no longer reported as multi-agent.
+- The registry no longer guesses which agent a tool belongs to. If several
+  agents or workflows share a file with the tool, `safeai registry export`
+  now shows no owner. Rows from earlier scans can still hold a guess.
+
+### Known limits
+
+- The registry still shows several agents of one file as a single entry when
+  they are created the same way, with all their tools. A fix is planned for a
+  later release. It will change agent IDs.
+- An AWS service name that is known only at run time, as in
+  `boto3.client(service)`, is not reported as S3.
+- SafeAI's rules read Python source only. Tools in JavaScript and TypeScript
+  are listed for review.
+
+## v2.22.0 (2026-12-29)
+
+**More hardcoded API keys are found, and tools written as classes are
+checked.** Some gates can fail on unchanged code, so read *Upgrading* first.
+
+### Upgrading: gates that can fail on unchanged code
+
+- **Known API keys are found whatever the variable is called.** Keys from
+  Anthropic, OpenAI, GitHub, GitLab, Google, Hugging Face, Slack and Stripe
+  are reported by their format, in code and in instruction files. If a real
+  key is reported, replace it: it is in your repository.
+- **Some known keys are now critical instead of high:** those from
+  Anthropic, OpenAI, GitHub, GitLab and Stripe, including Stripe test keys.
+  `--fail-on critical`, the default, can fail for a key that was already in
+  your report.
+- **Tools written as classes, and functions wrapped by `Tool(func=...)`, are
+  checked** for shell access, risky parameters and missing validation.
+  `--fail-on high --fail-on-new` can fail once.
+- **Tools and capabilities found for the first time:** Strands Agents tools,
+  Semantic Kernel methods, `eval` and `exec` in a tool, commands started
+  with `os.spawn*`, `os.exec*` or `pexpect`, and code that can send email.
+  `--fail-on-escalation` and `--fail-on-authority-change` can report them.
+- **Some undeclared tools count as new once,** because their name was wrong
+  before: `tool:('ref', 'lookup')` is now `tool:lookup`. These findings are
+  low severity.
+- **`--strict-suppressions` exits 1** for a suppression whose finding is
+  gone. Many `CAP_filesystem` findings are. Delete those entries.
+
+Review the first result, then write a new baseline.
+
+We compared 2.21.0 and 2.22.0 on 36 folders from public projects, including
+our own examples (1,966 files). `--fail-on critical` gives the same result on
+all of them. Of 11,794 findings, 587 are gone, 487 of them `CAP_filesystem`,
+and 62 are new, 21 of them only because of a corrected tool name. Three of
+the 36 folders get a new finding of high severity. None contains a key in one
+of the new formats, so this does not show how often those are reported.
+
+### What's new
+
+- **A Strands Agents adapter.** SafeAI now has 24 adapters.
+- **`CAP_email`** (medium) reports code that can send email through
+  `smtplib`, SendGrid, Resend or the Gmail API.
+- **More examples to scan:** AutoGen, CrewAI, Google ADK, LangGraph, Semantic
+  Kernel, n8n, prompts and MCP clients. The rule reference has example code
+  for more rules.
+
+### Fixed
+
+- Slack app-level tokens (`xapp-`) and Stripe test keys are masked in every
+  report. Reports from 2.21.0 and earlier can contain them, for example in
+  the arguments of an MCP server. If you use such a key in code, replace it
+  and delete the stored reports.
+- `urlopen(`, `Popen(` and unused `pathlib` imports are no longer reported
+  as file access.
+- Tools registered on a Python agent or server are no longer reported as
+  undeclared.
+- MCP tools with names such as `get_address` or `get_settings` are no longer
+  treated as writing or changing data.
+
+### Known limits
+
+- A key is recognised by its format only. SafeAI does not check whether it
+  is valid, so an example key that looks real is reported too.
+- A password that is itself a known key, such as `password = "ghp_..."`, is
+  reported twice.
+- Any use of `boto3` is still reported as S3 access
+  ([#522](https://github.com/IkarusAILabs/SafeAI/issues/522)).
+- SafeAI's rules read Python source only. Tools in JavaScript and TypeScript
+  are listed for review.
+
+Thanks to anjalisrgi, drdixit, firefly293, manuacharya, npgamesbazar-sudo and
+sarthakshetty94, who contributed to this release.
+
+Full detail in [CHANGELOG.md](../../CHANGELOG.md).
+
 ## v2.21.0 (2026-12-28)
 
 **Secrets are masked in every report, and three more frameworks are

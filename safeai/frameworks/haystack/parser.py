@@ -6,6 +6,7 @@ tools, and model references.
 """
 
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.frameworks import register_parser
@@ -53,6 +54,10 @@ class HaystackParser:
 
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
+            if resolved == call["name"] and "." in call["name"]:
+                first, rest = call["name"].split(".", 1)
+                if first in doc.from_imports:
+                    resolved = f"{doc.from_imports[first]}.{rest}"
             base = resolved.rsplit(".", 1)[-1] if "." in resolved else resolved
 
             if base == "Pipeline":
@@ -60,10 +65,14 @@ class HaystackParser:
                 result["workflows"].append(str(pipe_name or "pipeline"))
                 result["detection_evidence"].append(f"Pipeline: {pipe_name or 'unnamed'}")
 
-            if base == "Agent":
-                agent_name = call.get("kwargs", {}).get("name") or (call.get("args") or [None])[0]
-                if agent_name:
-                    result["agents"].append(str(agent_name))
+            if base == "Agent" and resolved.startswith("haystack."):
+                info = declared_name(call, resolved, packages=("haystack",))
+                result["agents"].append({
+                    "name": info.get("declared_name") or base,
+                    "line": call.get("line"),
+                    "evidence": call["name"],
+                    **info,
+                })
 
             if base in ("Tool", "ComponentTool", "PipelineTool"):
                 tool_name = call.get("kwargs", {}).get("name") or (call.get("args") or [None])[0]

@@ -344,6 +344,26 @@ def _tool_refs_from_code_calls(semantic_docs=None, agent_models=None, root=None)
     return refs
 
 
+def _tool_refs_from_openclaw(agent_models):
+    """Extract the tools that OpenClaw configuration files grant."""
+    refs = {}
+    for model in agent_models or []:
+        if not isinstance(model, dict) or model.get("framework") != "openclaw":
+            continue
+        path = _norm_path(model.get("file"))
+        for name in (model.get("data") or {}).get("tools") or []:
+            key = _slug_key(name)
+            refs.setdefault(key, {
+                "tool_key": key,
+                "kind": "tool",
+                "name": name,
+                "source": "openclaw_config",
+                "path": path,
+                "line": None,
+            })
+    return refs
+
+
 def map_tool_implementations(report, semantic_docs=None, root=None):
     """Map declared tools to implementations and surface orphan states.
 
@@ -373,6 +393,8 @@ def map_tool_implementations(report, semantic_docs=None, root=None):
     call_refs = _tool_refs_from_code_calls(
         semantic_docs=semantic_docs, agent_models=agent_models, root=root
     )
+
+    openclaw_refs = _tool_refs_from_openclaw(agent_models)
 
     # Implementation refs = tools found in code (surface + component defs).
     # Prefer the canonical slugified surface entry when a component's raw
@@ -405,10 +427,10 @@ def map_tool_implementations(report, semantic_docs=None, root=None):
                     target_key = slug_matches[0]
             declared_refs.setdefault(target_key, ref)
 
-    # Code-level registrations (bound decorators + call arguments): only
-    # match existing implementations so imported/external tools or plain
-    # helpers passed via ``tools=[...]`` never trigger TOOL_ORPHAN_DECLARED.
-    for src_refs in (bound_refs, call_refs):
+    # OpenClaw grants and code-level registrations (bound decorators + call
+    # arguments): only match existing implementations so built-in, imported or
+    # external tools and plain helpers never trigger TOOL_ORPHAN_DECLARED.
+    for src_refs in (openclaw_refs, bound_refs, call_refs):
         for key, ref in src_refs.items():
             if (
                 key in implementation_refs
@@ -484,6 +506,11 @@ def map_tool_implementations(report, semantic_docs=None, root=None):
                 "message": (
                     f"Tool '{key}' is implemented but not declared in any agent, "
                     "server, skill, workflow, or MCP configuration"
+                ),
+                # The wording up to 2.21.0, which baselines and suppressions hold.
+                "identity_evidence": (
+                    f"Tool '{key}' is implemented but not declared in any skill, "
+                    "workflow, or MCP configuration"
                 ),
                 "confidence": 0.6,
                 "source": "tool_implementation_mapping",

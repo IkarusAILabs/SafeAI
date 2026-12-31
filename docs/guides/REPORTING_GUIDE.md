@@ -18,6 +18,8 @@ to interpret the results.
 | Terminal | Fast local feedback | Developer | *(stdout, always)* |
 | HTML | Human investigation and review | Developer, reviewer, auditor | `--html` |
 | JSON | Automation and custom tooling | CI pipelines, integrations | `--json` |
+| CSV | Spreadsheets and SIEM import | Security teams, auditors | `--csv` |
+| Markdown | Saving with a release or pasting into an issue | Developer, reviewer | `--markdown` |
 | SARIF | GitHub Code Scanning and compatible platforms | Security teams | `--sarif` |
 | PR comment | Reviewer workflow on pull requests | Code reviewers | `--pr-comment` |
 | KYA manifest | Agent inventory and governance | Platform teams, auditors | `--manifest` |
@@ -167,6 +169,34 @@ JSON scan reports include a top-level `report_schema_version` field.
 
 The current version is `1.0.0`. Additive schema changes increment the
 minor version. Removing or renaming fields increments the major version.
+
+---
+
+## CSV Report
+
+**Best for:** sorting and filtering findings in a spreadsheet, or importing
+them into a SIEM.
+
+```bash
+safeai scan . --csv report.csv
+```
+
+The first row holds the column names. Each finding is one row:
+
+| Column | Content |
+|--------|---------|
+| `rule_id` | The rule that fired, such as `CAP_shell` |
+| `severity` | `critical`, `high`, `medium`, `low` or `info` |
+| `file` | The file, relative to the scanned directory |
+| `line` | The line number |
+| `message` | What was found |
+| `risk_category` | The kind of risk |
+| `remediation` | What to do about it |
+
+A column is empty when the finding has no value for it. Secrets are masked, as
+in the JSON report. File names and messages come from the scanned code, so text
+that a spreadsheet could run as a formula starts with `'`. The report has no
+evidence, scores or baseline comparison; use JSON for those.
 
 ---
 

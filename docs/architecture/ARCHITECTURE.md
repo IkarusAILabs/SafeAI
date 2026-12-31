@@ -287,7 +287,7 @@ prepare: collect_files (.py/.json/.yaml/.yml + dependency manifests)
 load_sources: semantic documents (AST) + import graph
     │
     ▼
-parse_frameworks: all 24 parsers on all files (no mutual exclusion)
+parse_frameworks: all 26 parsers on all files (no mutual exclusion)
     │
     ▼
 extract_components: component extraction + parser aggregation + capabilities

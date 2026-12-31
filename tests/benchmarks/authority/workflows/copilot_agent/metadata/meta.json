@@ -1,0 +1,1 @@
+{"case": "workflows/copilot_agent", "category": "workflows", "description": "Copilot instructions with read-only file access; filesystem read authority unresolved, no shell authority.", "version": "v2.6"}

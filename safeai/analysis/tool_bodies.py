@@ -10,7 +10,8 @@ detected (the forms are framework-neutral, so a parser only opts in):
 
 - a decorator whose last name is one of :data:`TOOL_DECORATORS`
   (``@tool``, ``@tool("name")``, ``@function_tool``, ``@kernel_function``,
-  ``@ai_function``, AutoGen's ``register_for_llm``);
+  ``@ai_function``, AutoGen's ``register_for_llm``), on a module-level
+  function or on a class method (Semantic Kernel plugins);
 - a tool constructor (:data:`TOOL_CONSTRUCTORS`) given the function as
   ``func=``, ``fn=``, ``function=``, ``coroutine=`` or its first positional
   argument; ``ToolNode([f, g])``;
@@ -20,8 +21,9 @@ detected (the forms are framework-neutral, so a parser only opts in):
 The tool is named by a literal ``name=`` (or a decorator's first string
 argument) when there is one, otherwise by the function or class name.
 
-Only direct calls in the tool's own body are the tool's. A helper the
-tool calls is not followed, so whose authority it is stays unknown: the
+Only direct calls in the tool's own body are the tool's, plus a database
+connection opened at the top of the same file that the tool uses. A helper
+the tool calls is not followed, so whose authority it is stays unknown: the
 same kinds of call in any other function, method or lambda of the file
 are reported as unattributed, with their line. They are never dropped,
 because a silent drop would read as "no change" in a comparison. Calls
@@ -35,6 +37,8 @@ import re
 from safeai.analysis import package_managers
 from safeai.analysis.capabilities import (
     PROCESS_CALLS,
+    STRIPE_CLIENT_SERVICES,
+    STRIPE_MONEY_CALLS,
     dedupe_capabilities,
     is_file_call,
     make_capability,
@@ -44,6 +48,9 @@ from safeai.analysis.tool_identity import make_tool_identity
 
 TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function", "ai_function",
                              "register_for_llm", "register_for_execution", "call_tool"})
+#: Decorators that count only when they are imported from this package, under
+#: any local name. A project's own ``beta_tool`` does not register a tool.
+_QUALIFIED_TOOL_DECORATORS = {"beta_tool": "anthropic", "beta_async_tool": "anthropic"}
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
                                "from_defaults", "ToolNode", "add_tool", "tool",
                                "add_function"})
@@ -53,8 +60,92 @@ _FUNCTION_KWARGS = ("func", "fn", "function", "coroutine")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 _SHELL = ("subprocess", "os.system", "os.popen", "popen", "pty.spawn")
+_CODE_EXEC = frozenset({"eval", "exec", "builtins.eval", "builtins.exec"})
+#: Loading pickled data runs code hidden in the data, so these calls are
+#: code execution of the tool that makes them. Names are resolved through
+#: the file's imports, so ``json.loads`` and a local ``loads`` do not count.
+_UNSAFE_LOAD = frozenset({
+    "pickle.load", "pickle.loads", "_pickle.load", "_pickle.loads",
+    "dill.load", "dill.loads", "cloudpickle.load", "cloudpickle.loads",
+    "yaml.unsafe_load", "yaml.unsafe_load_all", "yaml.full_load", "yaml.full_load_all",
+})
+#: YAML loaders that build arbitrary Python objects. ``FullLoader`` is
+#: included: it still resolves some Python-specific tags, so it is not a
+#: safe loader for untrusted text. ``SafeLoader`` is fine and not listed.
+_UNSAFE_YAML_LOADERS = frozenset({
+    "yaml.loader", "yaml.unsafeloader", "yaml.fullloader",
+    "yaml.cloader", "yaml.cunsafeloader", "yaml.cfullloader",
+})
 _PROCESS_CALL_RE = re.compile(PROCESS_CALLS)
 _HTTP = ("requests.", "httpx.", "urllib.request.urlopen", "urlopen", "aiohttp.")
+#: SSH clients: ``exec_command(...)`` on one of their clients runs a
+#: command on another machine. The method name alone proves nothing, so
+#: it counts only in a file that imports one of these packages.
+_SSH_PACKAGES = ("paramiko", "fabric", "asyncssh")
+#: Calls that open a database connection, resolved through imports, so a
+#: lookalike ``connect`` on another object does not count. Opening the
+#: connection is the access: the tool can then run any query on it,
+#: including writes, so the mode is ``write``, not ``read``. A connection
+#: opened at the top of the same file belongs to a tool that uses it. One
+#: passed in as an argument, set on ``self`` or imported from another file
+#: is not followed.
+_DATABASE_CALLS = frozenset({
+    "sqlite3.connect", "psycopg2.connect", "psycopg.connect",
+    "sqlalchemy.create_engine", "asyncpg.connect", "asyncpg.create_pool",
+    "duckdb.connect", "pymongo.mongoclient",
+    "motor.motor_asyncio.asynciomotorclient", "mysql.connector.connect",
+    "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
+    "sqlalchemy.ext.asyncio.create_async_engine",
+})
+#: Creating an S3 client or resource in a tool is cloud storage access.
+#: The service name must be the literal "s3", as in the CAP_s3 rule, so
+#: other AWS services and a name known only at run time do not count.
+#: Resolved through imports, so a project's own boto3 module does not.
+#: The mode is ``read`` only when every use of the client is a direct
+#: call of a read method; anything else is ``write``, so a client that
+#: is returned, passed on or used through a resource counts as write.
+_CLOUD_STORAGE_CALLS = frozenset({
+    "boto3.client", "boto3.resource",
+    "boto3.session.client", "boto3.session.resource",
+    "boto3.session.session.client", "boto3.session.session.resource",
+})
+_BOTO3_SESSION_CALLS = frozenset({"boto3.session", "boto3.session.session"})
+_CLOUD_STORAGE_CLIENT_CALLS = frozenset({
+    "google.cloud.storage.client",
+    "azure.storage.blob.blobserviceclient",
+    "azure.storage.blob.blobserviceclient.from_connection_string",
+})
+_S3_READ_METHODS = frozenset({
+    "download_file", "download_fileobj", "select_object_content",
+})
+#: Calls that open a shared HTTP client, resolved through imports, so a
+#: project's own ``Session`` does not count. The client itself is not the
+#: access: the method a tool calls on it gives the mode, as it does for
+#: ``requests.post(...)``. A client passed in from outside is not followed.
+_HTTP_CLIENT_CALLS = frozenset({
+    "requests.session", "httpx.client", "httpx.asyncclient",
+})
+#: Clients that can send messages, resolved through imports, so a
+#: project's own ``telegram`` module does not count. Creating the
+#: client is the access: the tool can then send as that account, so
+#: the mode is ``write``. A client created outside the tool and
+#: passed in is not followed.
+_MESSAGING_CALLS = frozenset({
+    "twilio.rest.client", "telegram.bot", "telebot.telebot",
+    "aiogram.bot", "discord.client", "discord.bot",
+    "discord.ext.commands.bot", "discord.webhook.from_url",
+    "discord.syncwebhook.from_url",
+})
+#: Calls that open an email transport or send email, resolved through imports.
+#: Only outbound email libraries count; reading mailboxes (``imaplib``) or
+#: building messages (``email``) do not.
+_EMAIL_PACKAGES = ("smtplib", "aiosmtplib", "sendgrid", "resend")
+_EMAIL_CALLS = frozenset({
+    "smtplib.smtp", "smtplib.smtp_ssl", "smtplib.lmtp",
+    "aiosmtplib.smtp", "aiosmtplib.send",
+    "sendgrid.sendgridapiclient", "sendgrid.sendgrid.sendgridapiclient",
+    "resend.emails.send", "resend.batch.send",
+})
 
 
 _MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
@@ -62,6 +153,11 @@ _WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "s
                "shutil.move", ".rename")
 _HTTP_MODES = {"get": "read", "head": "read", "options": "read", "post": "write", "put": "write",
                "patch": "write", "delete": "mutate"}
+_STRIPE_CALLS = frozenset(
+    f"stripe.{resource.lower()}.{method}"
+    for resource, methods in STRIPE_MONEY_CALLS.items()
+    for method in methods
+)
 
 
 def _file_mode(name, call):
@@ -78,11 +174,117 @@ def _file_mode(name, call):
     return "read"
 
 
-def _http_mode(name):
+def _http_mode(name, call=None):
     """The access mode an HTTP call's method implies, or ``None`` when it names none."""
     if name.endswith("urlopen"):
         return "read"
-    return _HTTP_MODES.get(_last(name))
+    last = _last(name)
+    if last == "request" and call is not None:
+        args = call.get("args") or []
+        verb = (call.get("kwargs") or {}).get("method", args[0] if args else None)
+        return _HTTP_MODES.get(verb.lower()) if isinstance(verb, str) else None
+    return _HTTP_MODES.get(last)
+
+
+def _request_verb_mode(call_node):
+    """Access mode implied by a ``.request(method, ...)`` AST call node."""
+    verb_node = _kwarg(call_node, "method")
+    if verb_node is None and call_node.args:
+        verb_node = call_node.args[0]
+    verb = _literal_str(verb_node) if verb_node is not None else None
+    return _HTTP_MODES.get(verb.lower()) if verb else None
+
+
+def _urlopen_mode(call_node, doc, relative_imports=frozenset()):
+    """Access mode for ``urlopen(...)``, reading ``Request(..., method=...)`` when literal."""
+    target = _kwarg(call_node, "url")
+    if target is None and call_node.args:
+        target = call_node.args[0]
+    if not isinstance(target, ast.Call):
+        return "read"
+    raw = _call_name(target)
+    if raw.split(".", 1)[0] in relative_imports:
+        return "read"
+    qualified = _qualified(doc, raw)
+    if qualified != "urllib.request.request":
+        return "read"
+    method_node = _kwarg(target, "method")
+    if method_node is None and len(target.args) >= 6:
+        method_node = target.args[5]
+    if method_node is not None:
+        verb = _literal_str(method_node)
+        return _HTTP_MODES.get(verb.lower()) if verb else None
+    data_node = _kwarg(target, "data")
+    if data_node is None and len(target.args) >= 2:
+        data_node = target.args[1]
+    if data_node is not None and not (
+        isinstance(data_node, ast.Constant) and data_node.value is None
+    ):
+        return "write"
+    return "read"
+
+
+def _local_http_modes(content, doc, relative_imports=frozenset()):
+    """``{(line, name): mode}`` for ``urlopen(Request(...))`` and local HTTP clients.
+
+    The name is part of the key: another HTTP call on the same line, such as
+    ``requests.post(url, data=urlopen(other).read())``, keeps its own mode.
+    """
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+    rank = {"read": 1, "write": 2, "mutate": 3}
+
+    def _pick(existing, candidate):
+        if candidate is None:
+            return existing
+        if existing is None or rank.get(candidate, 0) > rank.get(existing, 0):
+            return candidate
+        return existing
+
+    def _is_http_client_call(node):
+        if not isinstance(node, ast.Call):
+            return False
+        raw = _call_name(node)
+        if not raw or raw.split(".", 1)[0] in relative_imports:
+            return False
+        return _qualified(doc, raw) in _HTTP_CLIENT_CALLS
+
+    modes = {}
+    for function in ast.walk(tree):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        nodes = list(ast.walk(function))
+        client_vars = {}
+        for node in nodes:
+            if (isinstance(node, ast.Assign) and _is_http_client_call(node.value)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)):
+                client_vars[node.targets[0].id] = (node.value.lineno, _call_name(node.value))
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if (isinstance(item.optional_vars, ast.Name)
+                            and _is_http_client_call(item.context_expr)):
+                        client_vars[item.optional_vars.id] = (
+                            item.context_expr.lineno, _call_name(item.context_expr))
+        for node in nodes:
+            if not isinstance(node, ast.Call):
+                continue
+            raw = _call_name(node)
+            if raw and _last(raw).lower() == "urlopen":
+                mode = _urlopen_mode(node, doc, relative_imports)
+                modes[node.lineno, raw] = _pick(modes.get((node.lineno, raw)), mode)
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                var = node.func.value.id
+                if var in client_vars:
+                    attr = node.func.attr.lower()
+                    mode = (_request_verb_mode(node) if attr == "request"
+                            else _HTTP_MODES.get(attr))
+                    if mode:
+                        key = client_vars[var]
+                        modes[key] = _pick(modes.get(key), mode)
+    return modes
 
 
 def _last(name):
@@ -211,22 +413,46 @@ def tool_units(content):
         return {}
     functions = {n.name for n in tree.body if isinstance(n, _FUNCTION_NODES)}
     units = _class_tool_units(tree)
+    imports, from_imports = _module_imports(tree)[:2]
+
+    def is_tool_decorator(raw):
+        if _last(raw) in TOOL_DECORATORS:
+            return True
+        first, sep, rest = raw.partition(".")
+        qualified = f"{from_imports.get(first) or imports.get(first) or first}{sep}{rest}"
+        package = _QUALIFIED_TOOL_DECORATORS.get(_last(qualified))
+        return package is not None and qualified.startswith(f"{package}.")
 
     def add(unit, name=None):
         if unit in functions:
             units.setdefault(unit, name or unit)
 
-    for node in tree.body:
-        if not isinstance(node, _FUNCTION_NODES):
-            continue
+    def decorated_name(node):
         for dec in node.decorator_list:
-            if _last(_call_name(dec)) not in TOOL_DECORATORS:
+            if not is_tool_decorator(_call_name(dec)):
                 continue
-            name = None
             if isinstance(dec, ast.Call):
-                name = _literal_str(_kwarg(dec, "name")) or (
-                    _literal_str(dec.args[0]) if dec.args else None)
-            add(node.name, name)
+                return _literal_str(_kwarg(dec, "name")) or (
+                    _literal_str(dec.args[0]) if dec.args else None) or node.name
+            return node.name
+        return None
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            name = decorated_name(node)
+            if name is not None:
+                add(node.name, name)
+        elif isinstance(node, ast.ClassDef) and node.name not in units:
+            # Semantic Kernel plugins register decorated methods, not the
+            # class. Each method is its own unit, keyed as the semantic
+            # document names its calls ("Class.method"), so an undecorated
+            # method of the same class stays unattributed.
+            for method in node.body:
+                if not isinstance(method, _FUNCTION_NODES):
+                    continue
+                name = decorated_name(method)
+                if name is not None:
+                    units.setdefault(f"{node.name}.{method.name}", name)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -261,24 +487,494 @@ def owning_tool(call, units):
     return units.get(cls) if "." in owner else None
 
 
-def _lambda_calls(content):
-    """``(name, line)`` of the calls inside lambdas; the document gives them no owner."""
-    return {(_call_name(call), call.lineno)
-            for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Lambda)
-            for call in ast.walk(node.body) if isinstance(call, ast.Call)}
+def _email_imported(doc, relative_imports=frozenset()):
+    """True when the file imports an outbound email package (not relatively)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and _matches_prefix(module, _EMAIL_PACKAGES):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and _matches_prefix(target, _EMAIL_PACKAGES):
+            return True
+    return False
+
+
+def _is_email_call(doc, call_name, relative_imports=frozenset()):
+    """True for import-resolved outbound email calls."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    return _qualified(doc, call_name) in _EMAIL_CALLS
 
 
 def _in_function(call, lambdas):
     return bool(call.get("function")) or (call["name"], call.get("line")) in lambdas
 
 
-def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
-    """Capabilities of the shell, file and HTTP calls in function bodies.
+def _qualified(doc, name):
+    """``name`` in lower case with its first part replaced by what it imports.
+
+    ``pickle.loads`` is ``app.store.pickle.loads`` after ``from app.store
+    import pickle``, and ``mysql.connect`` is ``mysql.connector.connect``
+    after ``import mysql.connector as mysql``.
+    """
+    first, sep, rest = name.partition(".")
+    module = doc.imports.get(first)
+    if first in doc.from_imports:
+        name = f"{doc.from_imports[first]}{sep}{rest}"
+    elif module and sep and not name.startswith(f"{module}."):
+        name = f"{module}.{rest}"
+    elif not module:
+        name = resolve_symbol(doc, name) or name
+    return name.lower()
+
+
+def _is_unsafe_load(doc, call):
+    """True for a pickle-style load, or a YAML load with an unsafe loader."""
+    name = _qualified(doc, call["name"])
+    if name in _UNSAFE_LOAD:
+        return True
+    if name not in ("yaml.load", "yaml.load_all"):
+        return False
+    loader = (call.get("kwargs") or {}).get("Loader")
+    if loader is None:
+        args = call.get("args") or []
+        loader = args[1] if len(args) > 1 else None
+    if isinstance(loader, tuple) and len(loader) == 2 and loader[0] in ("ref", "call"):
+        return _qualified(doc, loader[1]) in _UNSAFE_YAML_LOADERS
+    return False
+
+
+def _module_openings(tree, doc, opening_calls, relative_imports=frozenset()):
+    """``{name: opening call}`` for connections or clients opened at the top of the file.
+
+    ``opening_calls`` holds the qualified names of the calls that count.
+
+    The last top-level binding of a name wins, so a name rebound to
+    something else, imported or redefined no longer counts. A plain alias
+    (``db = conn``) does.
+    """
+    opened = {}
+    for node in tree.body:
+        targets, value = [], None
+        if isinstance(node, ast.Assign):
+            targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            value = node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            targets, value = [node.target.id], node.value
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                opened.pop(alias.asname or alias.name.split(".", 1)[0], None)
+            continue
+        elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            opened.pop(node.name, None)
+            continue
+        else:
+            continue
+        opening = None
+        if (isinstance(value, ast.Call)
+                and _call_name(value).split(".", 1)[0] not in relative_imports
+                and _qualified(doc, _call_name(value)) in opening_calls):
+            opening = _call_name(value)
+        elif isinstance(value, ast.Name):
+            opening = opened.get(value.id)
+        for name in targets:
+            if opening:
+                opened[name] = opening
+            else:
+                opened.pop(name, None)
+    return opened
+
+
+def _parameter_names(args):
+    names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    if args.vararg:
+        names.add(args.vararg.arg)
+    if args.kwarg:
+        names.add(args.kwarg.arg)
+    return names
+
+
+def _bound_names(node):
+    """Names bound in one function body, not counting nested scopes."""
+    bound, declared_global = set(), set()
+
+    def visit(child):
+        if isinstance(child, (*_FUNCTION_NODES, ast.ClassDef)):
+            bound.add(child.name)
+            return
+        if isinstance(child, ast.Lambda):
+            return
+        if isinstance(child, ast.Global):
+            declared_global.update(child.names)
+            return
+        if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
+            bound.add(child.id)
+        elif isinstance(child, (ast.Import, ast.ImportFrom)):
+            bound.update(a.asname or a.name.split(".", 1)[0] for a in child.names)
+        elif isinstance(child, ast.ExceptHandler) and child.name:
+            bound.add(child.name)
+        for grandchild in ast.iter_child_nodes(child):
+            visit(grandchild)
+
+    for statement in node.body:
+        visit(statement)
+    return bound - declared_global
+
+
+def _free_uses(node, bound):
+    """``{name: first line}`` loaded in a tool body but not bound there."""
+    uses = {}
+
+    def visit(child, scope):
+        if isinstance(child, _FUNCTION_NODES):
+            inner = scope | _parameter_names(child.args) | _bound_names(child)
+            for statement in child.body:
+                visit(statement, inner)
+            return
+        if isinstance(child, ast.Lambda):
+            visit(child.body, scope | _parameter_names(child.args))
+            return
+        if isinstance(child, ast.ClassDef):
+            for statement in child.body:
+                visit(statement, scope)
+            return
+        if (isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load)
+                and child.id not in scope):
+            uses.setdefault(child.id, child.lineno)
+        for grandchild in ast.iter_child_nodes(child):
+            visit(grandchild, scope)
+
+    visit(node, bound)
+    return uses
+
+
+def _shared_connection_capabilities(content, doc, units, framework, path):
+    """Database access for tools using a connection opened at file top level."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    connections = _module_openings(tree, doc, _DATABASE_CALLS)
+    if not connections:
+        return []
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [node]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = methods
+            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
+    caps = []
+    for unit, tool in units.items():
+        uses = {}
+        for node in nodes.get(unit, []):
+            bound = _parameter_names(node.args) | _bound_names(node)
+            for name, line in _free_uses(node, bound).items():
+                uses.setdefault(name, line)
+        for name in sorted(connections.keys() & uses.keys()):
+            caps.append(make_capability(
+                "databases", "Databases", framework, connections[name],
+                confidence=0.9, risk_weight=1.2, access_mode="write",
+                tool_identity=make_tool_identity("tool", tool, framework,
+                                                 source_path=path),
+                line=uses[name]))
+    return caps
+
+
+def _stripe_imported(doc, relative_imports=frozenset()):
+    """True when the file imports third-party ``stripe`` (not via relative import)."""
+    for local, module in doc.imports.items():
+        if local not in relative_imports and (module == "stripe" or module.startswith("stripe.")):
+            return True
+    for local, target in doc.from_imports.items():
+        if local not in relative_imports and target.startswith("stripe."):
+            return True
+    return False
+
+
+def _body_ast_context(doc, content):
+    """Collect lambda calls, relative imports, and ``StripeClient`` bindings in one pass."""
+    tree = ast.parse(content)
+    lambdas = set()
+    relative_imports = set()
+    client_assigns = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            for call in ast.walk(node.body):
+                if isinstance(call, ast.Call):
+                    lambdas.add((_call_name(call), call.lineno))
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:
+            for alias in node.names:
+                if alias.name != "*":
+                    relative_imports.add(alias.asname or alias.name)
+        elif (isinstance(node, (ast.Assign, ast.AnnAssign))
+                and isinstance(node.value, ast.Call)):
+            client_assigns.append(node)
+    stripe_clients = set()
+    if _stripe_imported(doc, relative_imports):
+        for node in client_assigns:
+            called = _call_name(node.value)
+            if not called or called.split(".", 1)[0] in relative_imports:
+                continue
+            if _qualified(doc, called) != "stripe.stripeclient":
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    stripe_clients.add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    stripe_clients.add(f"{target.value.id}.{target.attr}")
+    return lambdas, stripe_clients, relative_imports
+
+
+def _is_payment_call(doc, call_name, stripe_clients=frozenset(), relative_imports=frozenset()):
+    """True for import-resolved Stripe calls that move money."""
+    first = call_name.split(".", 1)[0]
+    if first in relative_imports:
+        return False
+    qualified = _qualified(doc, call_name)
+    base, dot, method = qualified.rpartition(".")
+    if not dot:
+        return False
+    method = method.removesuffix("_async")
+    if f"{base}.{method}" in _STRIPE_CALLS:
+        return True
+    parts = qualified.split(".")
+    if (len(parts) >= 4 and parts[0] == "stripe" and parts[1] == "stripeclient"
+            and method in STRIPE_CLIENT_SERVICES.get(parts[-2], ())):
+        return True
+    raw_parts = call_name.split(".")
+    if len(raw_parts) >= 3 and (
+        raw_parts[0] in stripe_clients or ".".join(raw_parts[:2]) in stripe_clients
+    ):
+        raw_method = raw_parts[-1].removesuffix("_async")
+        return raw_method in STRIPE_CLIENT_SERVICES.get(raw_parts[-2], ())
+    return False
+
+
+def _shared_http_capabilities(content, doc, units, framework, path,
+                              relative_imports=frozenset()):
+    """External API access for tools using a client opened at file top level."""
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return []
+    clients = _module_openings(tree, doc, _HTTP_CLIENT_CALLS, relative_imports)
+    if not clients:
+        return []
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [node]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = methods
+            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
+    caps = []
+    for unit, tool in units.items():
+        seen = set()
+        for node in nodes.get(unit, []):
+            bound = _parameter_names(node.args) | _bound_names(node)
+            _visit_shared_http(node, node, bound, clients, seen, caps,
+                               tool, framework, path)
+    return caps
+
+
+def _visit_shared_http(child, owner, scope, clients, seen, caps,
+                       tool, framework, path):
+    """Walk one tool body, recording calls on a shared HTTP client."""
+    if isinstance(child, _FUNCTION_NODES) and child is not owner:
+        inner = scope | _parameter_names(child.args) | _bound_names(child)
+        for statement in child.body:
+            _visit_shared_http(statement, owner, inner, clients, seen, caps,
+                               tool, framework, path)
+        return
+    if isinstance(child, ast.Lambda):
+        _visit_shared_http(child.body, owner, scope | _parameter_names(child.args),
+                           clients, seen, caps, tool, framework, path)
+        return
+    if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
+        base = child.func.value
+        method = child.func.attr.lower()
+        if (isinstance(base, ast.Name) and base.id in clients
+                and base.id not in scope):
+            mode = (_request_verb_mode(child) if method == "request"
+                    else _HTTP_MODES.get(method))
+            key = (base.id, method, mode)
+            if mode and key not in seen:
+                seen.add(key)
+                caps.append(make_capability(
+                    "external_apis", "External APIs", framework,
+                    f"{base.id}.{method}", confidence=0.85,
+                    access_mode=mode,
+                    tool_identity=make_tool_identity(
+                        "tool", tool, framework, source_path=path),
+                    line=child.lineno))
+    for grandchild in ast.iter_child_nodes(child):
+        _visit_shared_http(grandchild, owner, scope, clients, seen, caps,
+                           tool, framework, path)
+
+
+def _is_boto3_session_call(doc, node, relative_imports=frozenset()):
+    if not isinstance(node, ast.Call):
+        return False
+    called = _call_name(node)
+    if not called or called.split(".", 1)[0] in relative_imports:
+        return False
+    return _qualified(doc, called) in _BOTO3_SESSION_CALLS
+
+
+def _boto3_session_bindings(content, doc, relative_imports=frozenset()):
+    """``{unit_key: set[var_name]}`` of variables bound to ``boto3.Session()``.
+
+    Tracks module-level bindings under ``None`` and per-function bindings
+    under the function name (or ``Class.method``), dropping any module-level
+    name shadowed by a parameter or rebound to a non-session value.
+    """
+    tree = ast.parse(content)
+    module_sessions = _module_openings(tree, doc, _BOTO3_SESSION_CALLS, relative_imports)
+    bindings = {None: set(module_sessions)}
+
+    def collect(func_node, key):
+        params = _parameter_names(func_node.args)
+        local_sessions = set(module_sessions) - params
+        local_non_sessions = set()
+        for child in ast.walk(func_node):
+            if child is func_node:
+                continue
+            if isinstance(child, (ast.Assign, ast.AnnAssign)):
+                targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                is_session = _is_boto3_session_call(doc, child.value, relative_imports)
+                for target in targets:
+                    if not isinstance(target, ast.Name):
+                        continue
+                    if is_session or (
+                        isinstance(child.value, ast.Name)
+                        and child.value.id in local_sessions
+                        and child.value.id not in local_non_sessions
+                    ):
+                        local_sessions.add(target.id)
+                    else:
+                        local_non_sessions.add(target.id)
+                        local_sessions.discard(target.id)
+        bindings[key] = local_sessions
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            collect(node, node.name)
+        elif isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if isinstance(method, _FUNCTION_NODES):
+                    collect(method, f"{node.name}.{method.name}")
+    return bindings
+
+
+def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+    name = call["name"]
+    if name.split(".", 1)[0] in relative_imports:
+        return False
+    qualified = _qualified(doc, name)
+    if qualified in _CLOUD_STORAGE_CLIENT_CALLS:
+        return True
+    is_s3_factory = qualified in _CLOUD_STORAGE_CALLS
+    if not is_s3_factory and boto3_sessions:
+        base, dot, attr = name.rpartition(".")
+        func_key = call.get("function")
+        func_sessions = (
+            boto3_sessions[func_key]
+            if func_key in boto3_sessions
+            else boto3_sessions.get(None, ())
+        )
+        is_s3_factory = bool(dot and attr in ("client", "resource") and base in func_sessions)
+    if not is_s3_factory:
+        return False
+    args = call.get("args") or []
+    service = (call.get("kwargs") or {}).get(
+        "service_name", args[0] if args else None)
+    return service == "s3"
+
+
+def _is_s3_creation(node):
+    """True for a ``.client("s3")`` / ``.resource("s3")`` call in the AST.
+
+    Import resolution is checked separately; this only finds the call so
+    the uses of its result can set the access mode.
+    """
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    if name not in ("client", "resource"):
+        return False
+    service = None
+    if node.args and isinstance(node.args[0], ast.Constant):
+        service = node.args[0].value
+    for keyword in node.keywords:
+        if keyword.arg == "service_name" and isinstance(keyword.value, ast.Constant):
+            service = keyword.value.value
+    return service == "s3"
+
+
+def _s3_read_method(method):
+    return (method in _S3_READ_METHODS
+            or method.startswith(("get_", "list_", "head_")))
+
+
+def _cloud_access_modes(content):
+    """``{line: mode}`` for S3 client creations, from how the client is used.
+
+    ``read`` only when every use of the client is a direct call of a
+    read method, and ``write`` for everything else: returning the
+    client, passing it on, taking a method off it, going through
+    ``meta.client`` or a resource, or calling anything else. That is
+    the safe direction for a security report.
+    """
+    modes = {}
+    for function in ast.walk(ast.parse(content)):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        nodes = list(ast.walk(function))
+        # The clients and names on which a read method is called directly.
+        read = {id(n.func.value) for n in nodes
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and _s3_read_method(n.func.attr)}
+        names = {}
+        for node in nodes:
+            if (isinstance(node, ast.Assign) and _is_s3_creation(node.value)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)):
+                names[id(node.value)] = node.targets[0].id
+        for node in nodes:
+            if not _is_s3_creation(node):
+                continue
+            uses = [n for n in nodes if isinstance(n, ast.Name)
+                    and isinstance(n.ctx, ast.Load)
+                    and n.id == names.get(id(node))]
+            only_reads = id(node) in read or uses and all(
+                id(n) in read for n in uses)
+            # Of several clients on one line, or views of one, ``write`` wins.
+            if modes.get(node.lineno) != "write":
+                modes[node.lineno] = "read" if only_reads else "write"
+    return modes
+
+
+def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
+                      stripe_clients=frozenset(), relative_imports=frozenset(),
+                      cloud_modes=None, http_modes=None, boto3_sessions=None):
+    """Capabilities of the shell, code, database, cloud, email, payment, messaging,
+    file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
     """
     caps = []
+    ssh_imported = any(
+        module == package or module.startswith(f"{package}.")
+        for module in (*doc.imports.values(), *doc.from_imports.values())
+        for package in _SSH_PACKAGES)
+    email_imported = _email_imported(doc, relative_imports)
+    stripe_imported = _stripe_imported(doc, relative_imports)
     for call in doc.calls:
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
@@ -287,35 +983,74 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset()):
         identity = (make_tool_identity("tool", tool, framework, source_path=path)
                     if tool is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
-        if any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
+        if name in _CODE_EXEC or _is_unsafe_load(doc, call):
+            caps.append(make_capability("code_exec", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
+        elif any(s in name for s in _SHELL) or _PROCESS_CALL_RE.search(name):
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
             pm = package_managers.call_capability(call, framework, tool_identity=identity)
             if pm:
                 caps.append(pm)
+        elif ssh_imported and _last(name) == "exec_command":
+            caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
+                                        confidence=0.9, risk_weight=1.6,
+                                        access_mode="execute", **common))
+        elif _is_cloud_storage(doc, call, relative_imports, boto3_sessions):
+            caps.append(make_capability(
+                "cloud", "Cloud", framework, call["name"], confidence=0.9,
+                risk_weight=1.2,
+                access_mode=(cloud_modes or {}).get(call.get("line"), "write"),
+                **common))
+        elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
+            caps.append(make_capability("databases", "Databases", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
+        elif email_imported and _is_email_call(doc, call["name"], relative_imports):
+            caps.append(make_capability("email", "Email", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.2,
+                                        access_mode="write", **common))
+        elif stripe_imported and _is_payment_call(
+            doc, call["name"], stripe_clients, relative_imports
+        ):
+            caps.append(make_capability("payments", "Payments", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.6,
+                                        access_mode="mutate", **common))
+        elif (call["name"].split(".", 1)[0] not in relative_imports
+              and _qualified(doc, call["name"]) in _MESSAGING_CALLS):
+            caps.append(make_capability("messaging", "Messaging", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.0,
+                                        access_mode="write", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
                                         access_mode=_file_mode(name, call), **common))
         elif any(s in name for s in _HTTP):
+            key = (call.get("line"), call["name"])
+            mode = http_modes[key] if key in (http_modes or {}) else _http_mode(name, call)
             caps.append(make_capability("external_apis", "External APIs", framework,
                                         call["name"], confidence=0.85,
-                                        access_mode=_http_mode(name), **common))
+                                        access_mode=mode, **common))
     return caps
 
 
 def tool_records(units, doc):
     """Tool entries for a parser's ``tools`` list, one per registered unit."""
-    return [{"name": name, "line": (doc.functions.get(unit) or doc.classes.get(unit) or {}).get("line"),
+    return [{"name": name,
+             "line": (doc.functions.get(unit) or doc.classes.get(unit)
+                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line"),
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
 #: Capabilities this module reports for function bodies; a parser's own
 #: unattributed copy of one is dropped when every call behind it is in a
 #: function body (it is now reported, with its line, from here).
-BODY_CAPABILITIES = frozenset({"shell_execution", "filesystem_access", "package_manager",
-                               "external_apis"})
+#: ``databases`` is not listed: parsers report access that is not found here,
+#: such as LlamaIndex's ``SQLDatabase``, and it must not be dropped.
+BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_access",
+                               "package_manager", "external_apis"})
 
 
 def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):
@@ -328,13 +1063,21 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     if not units:
         return parsed
     doc = build_semantic_document(path, content)
-    lambdas = _lambda_calls(content)
+    lambdas, stripe_clients, relative_imports = _body_ast_context(doc, content)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
+    boto3_sessions = _boto3_session_bindings(content, doc, relative_imports)
     parsed["capabilities"] = dedupe_capabilities(
-        kept + body_capabilities(doc, units, framework, path, lambdas))
+        kept + body_capabilities(doc, units, framework, path, lambdas,
+                                 stripe_clients, relative_imports,
+                                 _cloud_access_modes(content),
+                                 _local_http_modes(content, doc, relative_imports),
+                                 boto3_sessions)
+        + _shared_connection_capabilities(content, doc, units, framework, path)
+        + _shared_http_capabilities(content, doc, units, framework, path,
+                                    relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}

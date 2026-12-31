@@ -24,7 +24,11 @@ cannot tell you is essential to using its results responsibly.
 ## Coverage caveats
 
 - **Only Python source is analysed** — source in other languages, such as
-  TypeScript, and Jupyter notebooks are counted but not analysed. Agent tools
+  TypeScript, is counted but not analysed. Python code cells in Jupyter
+  notebooks are analysed; markdown cells and cell outputs are not read,
+  magic and shell lines are left out, a cell that is not Python is
+  skipped and listed by cell number while the rest of the notebook is
+  read, and notebooks in other languages are counted as unread. Agent tools
   in JavaScript and TypeScript are listed for review only. Their calls are
   followed at most three deep, and for most tools nothing is found: that means
   "not determined", not "no access". The list can miss tools. When unread files
@@ -46,6 +50,15 @@ cannot tell you is essential to using its results responsibly.
   same file it is reported as unattributed. In a helper imported from
   another file it can be missing from the authority comparison
   altogether, although the capability finding is still reported.
+- **Connections are followed only within one file** — a database
+  connection opened at the top of a file belongs to a tool in that file
+  that uses it. A connection passed in as an argument, set on `self`, or
+  imported from another file is not followed.
+- **Clients opened outside a tool are only partly followed** — a
+  `requests.Session()`, `httpx.Client()` or `httpx.AsyncClient()` opened
+  at the top of the same file is followed to a tool that calls a method
+  on it, with the mode that method implies. A client passed in as an
+  argument, set on `self`, or imported from another file is not followed.
 - **Unattributed authority is one bucket** — a second helper that gains a
   capability the bucket already holds, at the same access mode, does not
   show as a change.

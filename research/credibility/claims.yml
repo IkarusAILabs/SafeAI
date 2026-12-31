@@ -84,30 +84,30 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 24 AI agent frameworks
+  quote: Detects and parses 26 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 24
+  claimed: 26
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
+  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 24 parsers
+  quote: Framework Detection — 26 parsers
   kind: count
   count: frameworks
-  claimed: 24
+  claimed: 26
   status: counted
-  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486).
+  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650).
 
 - id: readme-capability-categories
   source: README.md
-  quote: Maps 20 capability categories
+  quote: Maps 22 capability categories
   kind: count
   count: capability_categories
-  claimed: 20
+  claimed: 22
   status: counted
-  note: Read 19 until 2026-11-08.
+  note: Read 19 until 2026-11-08; 20 until the messaging category (#598); 21 until the payments category (#599).
 
 - id: readme-escalation-rules
   source: README.md
@@ -184,10 +184,10 @@ claims:
 
 - id: readme-release-badge
   source: README.md
-  quote: latest-v2.21.0
+  quote: latest-v2.25.0
   kind: count
   count: release
-  claimed: 2.21.0
+  claimed: 2.25.0
   status: counted
   note: Badge link also points to IkarusAILabs/SafeAI (updated in #389).
 
@@ -521,14 +521,26 @@ claims:
 
 - id: verification-release
   source: docs/reference/VERIFICATION.md
-  quote: 'Current release: v2.21.0'
+  quote: 'Current release: v2.25.0'
   kind: count
   status: counted
   count: release
-  claimed: 2.21.0
+  claimed: 2.25.0
   note: Fails the check at the next release until the page is updated. The
     verify-release workflow runs the page's steps against the latest release (G-3).
   replaced:
+  - quote: 'Current release: v2.24.0'
+    until: '2026-12-31'
+    why: release v2.25.0
+  - quote: 'Current release: v2.23.0'
+    until: '2026-12-30'
+    why: release v2.24.0
+  - quote: 'Current release: v2.22.0'
+    until: '2026-12-30'
+    why: release v2.23.0
+  - quote: 'Current release: v2.21.0'
+    until: '2026-12-29'
+    why: release v2.22.0
   - quote: 'Current release: v2.20.0'
     until: '2026-12-28'
     why: release v2.21.0

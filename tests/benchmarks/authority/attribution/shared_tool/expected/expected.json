@@ -4,16 +4,10 @@
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
-    "rationale": "Revised 2026-11-09 by the project owner on review of the case input (docs/benchmarks/authority/REVIEW_TOOL_BODIES.md): Agent A and Agent B share Tool X, which has a single implementation; its shell execution is attributed to tool:run. Agent identity count beyond the shared name is not statically distinguishable.",
+    "rationale": "Revised 2026-11-09 by the project owner on review of the case input (docs/benchmarks/authority/REVIEW_TOOL_BODIES.md): Agent A and Agent B share Tool X, which has a single implementation; its shell execution is attributed to tool:run. Agent identity count beyond the shared name is not statically distinguishable. Agents revised 2026-12-29: they are told apart by their roles, Releaser and Rollbacker.",
     "derivation": "independent_annotation"
   },
-  "notes": "Agent A and Agent B share Tool X, which has a single implementation; its shell execution is attributed to tool:run. Agent identity count beyond the shared name is not statically distinguishable.",
-  "agents": [
-    {
-      "framework": "crewai",
-      "name": "Agent"
-    }
-  ],
+  "notes": "Agent A and Agent B share Tool X, which has a single implementation; its shell execution is attributed to tool:run. The two agents are told apart by their roles.",
   "tools": [
     {
       "tool_key": "tool:run",
@@ -37,9 +31,14 @@
   "canonical": {
     "agents": [
       {
-        "id": "crewai:Agent",
+        "id": "crewai:Releaser",
         "framework": "crewai",
-        "name": "Agent"
+        "name": "Releaser"
+      },
+      {
+        "id": "crewai:Rollbacker",
+        "framework": "crewai",
+        "name": "Rollbacker"
       }
     ],
     "tools": [

@@ -8,12 +8,6 @@
     "derivation": "independent_annotation"
   },
   "notes": "Agent -> delegated agent -> tool -> capability. The worker's run tool holds the shell execution; the run -> shell link is verified from source.",
-  "agents": [
-    {
-      "framework": "crewai",
-      "name": "Agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "tool:run",
@@ -37,9 +31,19 @@
   "canonical": {
     "agents": [
       {
-        "id": "crewai:Agent",
+        "id": "crewai:Worker",
         "framework": "crewai",
-        "name": "Agent"
+        "name": "Worker"
+      },
+      {
+        "id": "crewai:Manager",
+        "framework": "crewai",
+        "name": "Manager"
+      },
+      {
+        "id": "crewai:Overseer",
+        "framework": "crewai",
+        "name": "Overseer"
       }
     ],
     "tools": [

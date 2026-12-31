@@ -120,6 +120,8 @@ class ScanPostProcessor:
 
     _OUTPUT_DIR_OPTIONS = (
         ("--json", "json_path"),
+        ("--csv", "csv_path"),
+        ("--markdown", "markdown_path"),
         ("--sarif", "sarif"),
         ("--html", "html_path"),
         ("--manifest", "manifest_path"),
@@ -482,6 +484,8 @@ class ScanPostProcessor:
         excluded_paths = [
             self.args.manifest_path,
             self.args.json_path,
+            getattr(self.args, "csv_path", None),
+            getattr(self.args, "markdown_path", None),
             self.args.html_path,
             self.args.sarif,
             self.args.pr_comment_path,
@@ -705,12 +709,14 @@ class ScanPostProcessor:
         return None
 
     def _resolve_identity(self):
+        from safeai.analysis.agent_names import possible_agents
         from safeai.kya.enrich import build_agent_records
         from safeai.kya.identity import git_metadata, resolve_project_id
 
         self.project_id, self.remote_fp = resolve_project_id(self.directory)
         self.git_meta = git_metadata(self.directory)
         self.agents = build_agent_records(self.report, self.project_id)
+        self.report["possible_agents"] = possible_agents(self.report.get("agent_models"))
         # v2.12: declared / repository-observed SPIFFE or WIMSE identity.
         from safeai.kya.agent_identity import (
             AgentIdentityError,
@@ -872,6 +878,8 @@ class ScanPostProcessor:
                     conn.close()
                 self.registry_status["state"] = "initialized" if created else "updated"
                 self.registry_status["stats"] = stats
+                for note in stats.get("notes") or []:
+                    print(f"Registry note: {note}", file=sys.stderr)
                 if created:
                     print(f"Initialized KYA registry at {registry_path}")
                     print(
@@ -938,6 +946,14 @@ class ScanPostProcessor:
             mapped_report = dict(mapped_report)
             mapped_report["report_schema_version"] = REPORT_SCHEMA_VERSION
             write_json(mapped_report, self.args.json_path)
+
+        if getattr(self.args, "csv_path", None):
+            from safeai.report.csv_report import write_csv
+            write_csv(self.report, self.args.csv_path)
+
+        if getattr(self.args, "markdown_path", None):
+            from safeai.report.markdown_report import write_markdown
+            write_markdown(self.report, self.args.markdown_path)
 
         if self.args.html_path:
             from safeai.report.html import write_html

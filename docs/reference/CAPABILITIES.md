@@ -313,7 +313,9 @@ review; treat AST-level findings as high-signal.
 - **OWASP LLM:** LLM06
 
 **Detection:**
-- AST: OpenAI Agents `Agent()`, CrewAI `Agent()`
+- AST: OpenAI Agents SDK files with more than one agent, an agent built in a
+  loop or copied, a handoff, or an agent used as a tool. A single `Agent()` is
+  not reported.
 - Confidence: 0.75
 
 **Evidence examples:**
@@ -481,3 +483,45 @@ review; treat AST-level findings as high-signal.
 - Impose iteration limits
 - Implement timeout and circuit breaker patterns
 - Require human approval for long-running loops
+
+---
+
+### 19. Messaging Integration
+
+- **Category:** Messaging
+- **Default Severity:** Medium
+- **OWASP LLM:** LLM06
+
+**Detection:**
+- Regex (`CAP_messaging`): `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, the matching JavaScript packages, the Telegram Bot API and Discord webhooks
+
+**Evidence examples:**
+- `await Bot(token).send_message(chat_id=1, text=text)`
+- `Client(sid, token).messages.create(to=number, body=text)`
+
+**Risk:** An agent can leak data to any chat or phone number, or message people in your name.
+
+**Mitigation:**
+- Limit messages to known chats and numbers
+- Require human approval before a message is sent
+
+---
+
+### 20. Payments
+
+- **Category:** Payments
+- **Default Severity:** High
+- **OWASP LLM:** LLM06
+
+**Detection:**
+- AST (`CAP_payments`): import-resolved Stripe calls that move money, such as `stripe.PaymentIntent.create(...)`, `stripe.Refund.create(...)` and `client.payouts.create(...)` through a `StripeClient`. Reads, the import alone, and the word stripe in comments or strings do not count
+
+**Evidence examples:**
+- `stripe.PaymentIntent.create(amount=amount, currency="usd")`
+- `StripeClient(key).refunds.create(charge=charge_id)`
+
+**Risk:** An agent can charge customers, issue refunds or pay money out, and some of that cannot be undone.
+
+**Mitigation:**
+- Require human approval above a set amount
+- Use restricted API keys and audit every payment call
