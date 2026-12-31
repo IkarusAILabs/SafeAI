@@ -55,6 +55,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `requests.get(url)` and `requests.request("GET", url)` stay `read`. Existing
   baselines can show new access once.
 
+### Changed
+
+- **The published authority results cover all 85 reviewed cases.** They still
+  held 64 cases and no longer reproduced: #635 changed nine of them without
+  regenerating the records. End-to-end attribution coverage is now 0.652
+  (133/204). It is 0.6448 (118/183) on the same 64 cases, up from 0.6264
+  (109/174) because S3 clients are linked to their tool; the rest comes from
+  the 21 added cases. CI now warns when a published case no longer measures
+  what is recorded (`scripts/check_committed_benchmark.py`).
+
 ## [2.25.0] - 2026-12-31
 
 ### Added
