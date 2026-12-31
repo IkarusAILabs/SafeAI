@@ -31,6 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finding's shortened path instead of the absolute scan path. A report
   written before `code_flow` existed still gets its path from the
   finding's evidence string.
+- **Cloud storage in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates an S3 client or resource with `boto3` is listed with `cloud`
+  access. It counts as `read` only when every use of the client is a
+  direct call of a read method such as `get_object`, `list_objects_v2`,
+  `head_object` or `download_file`; returning the client, passing it
+  on, using a resource, or calling anything else counts as `write`.
+  Other AWS services, a service name known only at run time, and a
+  project's own `boto3` module do not count. Existing baselines can
+  show this as new access once.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.

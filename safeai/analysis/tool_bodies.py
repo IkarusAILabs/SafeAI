@@ -94,6 +94,17 @@ _DATABASE_CALLS = frozenset({
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
 })
+#: Creating an S3 client or resource in a tool is cloud storage access.
+#: The service name must be the literal "s3", as in the CAP_s3 rule, so
+#: other AWS services and a name known only at run time do not count.
+#: Resolved through imports, so a project's own boto3 module does not.
+#: The mode is ``read`` only when every use of the client is a direct
+#: call of a read method; anything else is ``write``, so a client that
+#: is returned, passed on or used through a resource counts as write.
+_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
+_S3_READ_METHODS = frozenset({
+    "download_file", "download_fileobj", "select_object_content",
+})
 #: Calls that open a shared HTTP client, resolved through imports, so a
 #: project's own ``Session`` does not count. The client itself is not the
 #: access: the method a tool calls on it gives the mode, as it does for
@@ -679,10 +690,86 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
                            tool, framework, path)
 
 
+def _is_cloud_storage(doc, call, relative_imports=frozenset()):
+    if call["name"].split(".", 1)[0] in relative_imports:
+        return False
+    if _qualified(doc, call["name"]) not in _CLOUD_STORAGE_CALLS:
+        return False
+    args = call.get("args") or []
+    service = (call.get("kwargs") or {}).get(
+        "service_name", args[0] if args else None)
+    return service == "s3"
+
+
+def _is_s3_creation(node):
+    """True for a ``.client("s3")`` / ``.resource("s3")`` call in the AST.
+
+    Import resolution is checked separately; this only finds the call so
+    the uses of its result can set the access mode.
+    """
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    if name not in ("client", "resource"):
+        return False
+    service = None
+    if node.args and isinstance(node.args[0], ast.Constant):
+        service = node.args[0].value
+    for keyword in node.keywords:
+        if keyword.arg == "service_name" and isinstance(keyword.value, ast.Constant):
+            service = keyword.value.value
+    return service == "s3"
+
+
+def _s3_read_method(method):
+    return (method in _S3_READ_METHODS
+            or method.startswith(("get_", "list_", "head_")))
+
+
+def _cloud_access_modes(content):
+    """``{line: mode}`` for S3 client creations, from how the client is used.
+
+    ``read`` only when every use of the client is a direct call of a
+    read method, and ``write`` for everything else: returning the
+    client, passing it on, taking a method off it, going through
+    ``meta.client`` or a resource, or calling anything else. That is
+    the safe direction for a security report.
+    """
+    modes = {}
+    for function in ast.walk(ast.parse(content)):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        nodes = list(ast.walk(function))
+        # The clients and names on which a read method is called directly.
+        read = {id(n.func.value) for n in nodes
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and _s3_read_method(n.func.attr)}
+        names = {}
+        for node in nodes:
+            if (isinstance(node, ast.Assign) and _is_s3_creation(node.value)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)):
+                names[id(node.value)] = node.targets[0].id
+        for node in nodes:
+            if not _is_s3_creation(node):
+                continue
+            uses = [n for n in nodes if isinstance(n, ast.Name)
+                    and isinstance(n.ctx, ast.Load)
+                    and n.id == names.get(id(node))]
+            only_reads = id(node) in read or uses and all(
+                id(n) in read for n in uses)
+            # Of several clients on one line, or views of one, ``write`` wins.
+            if modes.get(node.lineno) != "write":
+                modes[node.lineno] = "read" if only_reads else "write"
+    return modes
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
-                      stripe_clients=frozenset(), relative_imports=frozenset()):
-    """Capabilities of the shell, code, database, email, payment, messaging, file and
-    HTTP calls in bodies.
+                      stripe_clients=frozenset(), relative_imports=frozenset(),
+                      cloud_modes=None):
+    """Capabilities of the shell, code, database, cloud, email, payment, messaging,
+    file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in any
     other function or lambda carries none, so it is unattributed.
@@ -717,6 +804,12 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
+        elif _is_cloud_storage(doc, call, relative_imports):
+            caps.append(make_capability(
+                "cloud", "Cloud", framework, call["name"], confidence=0.9,
+                risk_weight=1.2,
+                access_mode=(cloud_modes or {}).get(call.get("line"), "write"),
+                **common))
         elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
@@ -781,7 +874,8 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
             or c.get("evidence") in module_level]
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
-                                 stripe_clients, relative_imports)
+                                 stripe_clients, relative_imports,
+                                 _cloud_access_modes(content))
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))

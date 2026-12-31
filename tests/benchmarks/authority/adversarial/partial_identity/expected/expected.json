@@ -1,6 +1,6 @@
 {
   "case": "adversarial/partial_identity",
-  "notes": "role_hint is not an identity key, so no link forms despite the name overlap; the declared need stays unverified. config.yaml is correctly inert (no citation expected).",
+  "notes": "role_hint is not an identity key, so no link forms despite the name overlap; the declared need stays unverified. config.yaml is correctly inert (no citation expected). fetch_report is listed with cloud read access because it only calls get_object.",
   "tools": [
     {
       "tool_key": "mcp_server:storage",
@@ -20,6 +20,15 @@
         {
           "name": "shell",
           "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "tool:fetch-report",
+      "capabilities": [
+        {
+          "name": "cloud",
+          "access_mode": "read"
         }
       ]
     },
@@ -90,6 +99,12 @@
         "name": "storage",
         "kind": "mcp_server",
         "attributable": true
+      },
+      {
+        "id": "fetch_report",
+        "name": "fetch_report",
+        "kind": "tool",
+        "attributable": true
       }
     ],
     "capabilities": [
@@ -128,6 +143,12 @@
         "capability": "planner_chain",
         "access_mode": "read",
         "attribution": "unresolved"
+      },
+      {
+        "tool": "fetch_report",
+        "capability": "cloud",
+        "access_mode": "read",
+        "attribution": "attributed"
       }
     ],
     "identities": [
@@ -178,6 +199,13 @@
         "tool": "storage",
         "capability": "shell",
         "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "fetch_report",
+        "capability": "cloud",
+        "access_mode": "read",
         "resolvable": true
       }
     ],
