@@ -1224,3 +1224,18 @@ def test_http_request_with_dynamic_method_stays_conservative(tmp_path):
             return requests.request(method, url)
     """)
     assert _attributed(report) == {"tool:call": {"external_apis": "read"}}
+
+
+@pytest.mark.parametrize(("body", "mode"), [
+    ("return requests.post(url, data=urlopen(url).read())", "write"),
+    ("s = requests.Session(); t = requests.Session(); s.get(url); return t.delete(url)", "mutate"),
+    ("return requests.get(url, data=urlopen(Request(url, data=b'x')).read())", "write"),
+])
+def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
+    path = tmp_path / "agent.py"
+    path.write_text(
+        "import requests\nfrom urllib.request import Request, urlopen\n"
+        "from langchain.tools import tool\n\n"
+        f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
+    entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
+    assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]

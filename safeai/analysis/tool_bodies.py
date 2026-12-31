@@ -212,7 +212,11 @@ def _urlopen_mode(call_node, doc, relative_imports=frozenset()):
 
 
 def _local_http_modes(content, doc, relative_imports=frozenset()):
-    """``{line: mode}`` for ``urlopen(Request(...))`` and local HTTP client creations."""
+    """``{(line, name): mode}`` for ``urlopen(Request(...))`` and local HTTP clients.
+
+    The name is part of the key: another HTTP call on the same line, such as
+    ``requests.post(url, data=urlopen(other).read())``, keeps its own mode.
+    """
     try:
         tree = ast.parse(content)
     except (SyntaxError, ValueError):
@@ -244,19 +248,20 @@ def _local_http_modes(content, doc, relative_imports=frozenset()):
             if (isinstance(node, ast.Assign) and _is_http_client_call(node.value)
                     and len(node.targets) == 1
                     and isinstance(node.targets[0], ast.Name)):
-                client_vars[node.targets[0].id] = node.value.lineno
+                client_vars[node.targets[0].id] = (node.value.lineno, _call_name(node.value))
             elif isinstance(node, (ast.With, ast.AsyncWith)):
                 for item in node.items:
                     if (isinstance(item.optional_vars, ast.Name)
                             and _is_http_client_call(item.context_expr)):
-                        client_vars[item.optional_vars.id] = item.context_expr.lineno
+                        client_vars[item.optional_vars.id] = (
+                            item.context_expr.lineno, _call_name(item.context_expr))
         for node in nodes:
             if not isinstance(node, ast.Call):
                 continue
             raw = _call_name(node)
             if raw and _last(raw).lower() == "urlopen":
                 mode = _urlopen_mode(node, doc, relative_imports)
-                modes[node.lineno] = _pick(modes.get(node.lineno), mode)
+                modes[node.lineno, raw] = _pick(modes.get((node.lineno, raw)), mode)
             if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
                 var = node.func.value.id
                 if var in client_vars:
@@ -264,8 +269,8 @@ def _local_http_modes(content, doc, relative_imports=frozenset()):
                     mode = (_request_verb_mode(node) if attr == "request"
                             else _HTTP_MODES.get(attr))
                     if mode:
-                        line = client_vars[var]
-                        modes[line] = _pick(modes.get(line), mode)
+                        key = client_vars[var]
+                        modes[key] = _pick(modes.get(key), mode)
     return modes
 
 
@@ -933,10 +938,8 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                                         call["name"], confidence=0.85, risk_weight=1.2,
                                         access_mode=_file_mode(name, call), **common))
         elif any(s in name for s in _HTTP):
-            line = call.get("line")
-            mode = ((http_modes or {}).get(line)
-                    if http_modes and line in http_modes
-                    else _http_mode(name, call))
+            key = (call.get("line"), call["name"])
+            mode = http_modes[key] if key in (http_modes or {}) else _http_mode(name, call)
             caps.append(make_capability("external_apis", "External APIs", framework,
                                         call["name"], confidence=0.85,
                                         access_mode=mode, **common))
