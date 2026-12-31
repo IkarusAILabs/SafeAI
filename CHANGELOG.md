@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Added
+
+- **S3 clients created via `boto3.Session()` are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `boto3.Session().client("s3")`, `boto3.Session().resource("s3")`, and calls
+  through a session variable (`sess = boto3.Session(); sess.client("s3")`) are
+  now attributed to the tool with `cloud` access (`read` when every use is a
+  direct read method call, otherwise `write`). Non-S3 services and lookalike
+  or relative `boto3` modules are not reported.
+
 ## [2.25.0] - 2026-12-31
 
 ### Added
