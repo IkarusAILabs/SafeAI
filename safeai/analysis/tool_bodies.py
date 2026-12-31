@@ -47,7 +47,8 @@ from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.analysis.tool_identity import make_tool_identity
 
 TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function", "ai_function",
-                             "register_for_llm", "register_for_execution", "call_tool"})
+                             "register_for_llm", "register_for_execution", "call_tool",
+                             "beta_tool", "beta_async_tool"})
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
                                "from_defaults", "ToolNode", "add_tool", "tool",
                                "add_function"})

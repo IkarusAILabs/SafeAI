@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Anthropic Python SDK adapter (`anthropic_sdk`)**
+  ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
+  files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`
+  tools or call `beta.messages.tool_runner(...)`, and attributes capabilities
+  in those tool bodies. Plain `client.messages.create(...)` calls without tools
+  and project-defined `beta_tool` decorators are ignored.
+
 ## [2.25.0] - 2026-12-31
 
 ### Added
