@@ -36,7 +36,7 @@
 | Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
 | CrewAI | `crewai` | CrewAI framework | Python imports |
-| Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules` |
+| Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules`, `.cursor/rules/*.mdc` |
 | Dify | `dify` | Dify workflow | Python imports |
 | Google ADK | `google_adk` | Google ADK framework | Python imports |
 | Haystack | `haystack` | Haystack framework | Python imports |

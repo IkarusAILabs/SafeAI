@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cursor `.cursor/rules/*.mdc` rule files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  `.mdc` files under `.cursor/rules/` are now discovered and parsed by the
+  `cursorrules` adapter (splitting leading `---` YAML frontmatter and scanning
+  the instruction text for capabilities and MCP references), while unrelated
+  Markdown files such as `README.md` remain skipped.
 - **OpenAI Agents SDK `ShellTool` and `ApplyPatchTool` are recognised**
   ([#669](https://github.com/IkarusAILabs/SafeAI/issues/669)). `ShellTool`
   (`shell_execution: execute`, the same capabilities as `LocalShellTool`) and
