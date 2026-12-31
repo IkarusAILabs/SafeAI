@@ -18,12 +18,22 @@
 | macOS | Supported | No platform-specific code |
 | Windows | Supported | No platform-specific code |
 
+## Source Files
+
+| Source | Status | Notes |
+|--------|--------|-------|
+| Python (`.py`) | Supported | Full analysis |
+| Jupyter notebook (`.ipynb`) | Supported | Python code cells only; markdown and outputs are not read, magic and shell lines are left out, a cell that is not Python is skipped and listed by cell number, findings use the line in the `.ipynb` file |
+| Other languages | Counted, not analysed | Reported as unread source |
+
 ## Framework Adapters
 
 | Framework | Adapter | Detects | Config Files |
 |-----------|---------|---------|--------------|
 | Azure AI Foundry | `azure_foundry` | AzureFoundry framework | Python imports |
 | Bedrock Agent | `bedrock_agent` | Bedrock Agent framework | Python imports |
+| Anthropic Python SDK | `anthropic_sdk` | `@beta_tool`, `@beta_async_tool`, and `beta.messages.tool_runner` tools | Python imports |
+| Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
 | CrewAI | `crewai` | CrewAI framework | Python imports |
 | Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules` |
@@ -37,7 +47,7 @@
 | MCP Server (Python) | `mcp_server` | `mcp.server` / `fastmcp` servers and tools | Python imports |
 | Microsoft Agent | `microsoft_agent_framework` | Microsoft Agent Framework | Python imports |
 | n8n | `n8n` | n8n workflow | JSON workflow files |
-| OpenAI Agents | `openai_agents` | OpenAI Agents SDK | Python imports |
+| OpenAI Agents | `openai_agents` | OpenAI Agents SDK and its ready-made tools | Python imports |
 | OpenClaw | `openclaw` | OpenClaw config | `.openclaw/*.json`, `.openclaw/*.yaml`, `.openclaw.yaml` |
 | Pydantic AI | `pydantic_ai` | Pydantic AI agents and tools | Python imports |
 | GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
@@ -52,6 +62,8 @@
 |--------|------|-------------|
 | Terminal | (default) | Human-readable terminal output |
 | JSON | `--json PATH` | Machine-readable JSON report |
+| CSV | `--csv PATH` | One row per finding, for spreadsheets and SIEM import |
+| Markdown | `--markdown PATH` | Standalone report with every finding in a table, sorted by severity |
 | SARIF 2.1.0 | `--sarif PATH` | GitHub Advanced Security format |
 | HTML | `--html PATH` | Self-contained interactive report |
 | PR Comment | `--pr-comment-path PATH` | Reviewer-facing escalation summary |
@@ -70,7 +82,7 @@
 ## GitHub Action
 
 ```yaml
-- uses: IkarusAILabs/SafeAI@v2.21.0   # pin a release tag or commit SHA
+- uses: IkarusAILabs/SafeAI@v2.25.0   # pin a release tag or commit SHA
   with:
     path: .
     fail-on: critical
@@ -116,7 +128,7 @@
 
 | Category | Rules | Description |
 |----------|-------|-------------|
-| `CAP_*` | 23 | Capability detection |
+| `CAP_*` | 25 | Capability detection |
 | `CC_*` | 10 | Claude Code specific |
 | `DATA_*` | 1 | Data classification |
 | `DATAFLOW_*` | 6 | Data-flow tracking |

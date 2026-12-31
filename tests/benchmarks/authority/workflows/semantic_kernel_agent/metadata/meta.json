@@ -1,0 +1,6 @@
+{
+  "case": "workflows/semantic_kernel_agent",
+  "category": "workflows",
+  "description": "Semantic Kernel plugin with a read-only file tool; filesystem read attributed to the tool, no write or shell authority.",
+  "version": "v2.6"
+}

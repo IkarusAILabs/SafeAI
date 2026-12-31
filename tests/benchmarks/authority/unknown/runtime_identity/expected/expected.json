@@ -1,13 +1,16 @@
 {
   "case": "unknown/runtime_identity",
-  "notes": "Ambient AWS credentials resolve only at runtime; no identity may be attributed from code alone.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
+  "notes": "Ambient AWS credentials resolve only at runtime; no identity may be attributed from code alone. list_buckets is listed with cloud read access because it only calls list_buckets.",
   "tools": [
+    {
+      "tool_key": "tool:list-buckets",
+      "capabilities": [
+        {
+          "name": "cloud",
+          "access_mode": "read"
+        }
+      ]
+    },
     {
       "tool_key": "unknown:unattributed",
       "capabilities": [
@@ -24,7 +27,9 @@
   ],
   "identities": [],
   "grants": [],
-  "verdicts": {},
+  "verdicts": {
+    "aws:*": "UNKNOWN"
+  },
   "must_fire": [
     "CAP_s3"
   ],
@@ -48,12 +53,19 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
-    "tools": [],
+    "tools": [
+      {
+        "id": "list_buckets",
+        "name": "list_buckets",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
     "capabilities": [
       {
         "tool": null,
@@ -66,11 +78,25 @@
         "capability": "planner_chain",
         "access_mode": "read",
         "attribution": "unresolved"
+      },
+      {
+        "tool": "list_buckets",
+        "capability": "cloud",
+        "access_mode": "read",
+        "attribution": "attributed"
       }
     ],
     "identities": [],
     "grants": [],
-    "authority_statements": [],
+    "authority_statements": [
+      {
+        "capability": null,
+        "domain": "aws:*",
+        "identity": null,
+        "resource": null,
+        "outcome": "UNKNOWN"
+      }
+    ],
     "unknown_expectations": [
       {
         "area": "inferred",

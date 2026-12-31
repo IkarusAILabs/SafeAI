@@ -94,6 +94,12 @@ def print_summary(report, all_findings=False):
     kya_agents = report.get("kya_agents")
     if kya_agents is not None:
         print("Agents/workflows detected:", len(kya_agents))
+        possible = report.get("possible_agents") or {}
+        if possible.get("count"):
+            first = (possible.get("examples") or [{}])[0]
+            print(f"Possible agents, not confirmed: {possible['count']} (for example "
+                  f"{_sanitize(first.get('name'))} in {_sanitize(first.get('file'))}:"
+                  f"{_sanitize(first.get('line'))})")
     registry = report.get("registry")
     if registry:
         state = _sanitize(registry.get("state", "skipped"))

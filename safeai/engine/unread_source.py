@@ -10,8 +10,9 @@ import re
 
 #: Languages an agent or its tools could be written in. Shell, SQL, markup,
 #: styles and build files are left out: they accompany most Python projects,
-#: and counting them would make the number meaningless. ``.ipynb``, ``.pyw``
-#: and ``.pyx`` hold Python that the source loader does not read.
+#: and counting them would make the number meaningless. ``.pyw`` and ``.pyx`` hold Python that the source loader does not read.
+#: ``.ipynb`` stays listed for notebooks in other languages, which the
+#: loader counts here after reading their declared language.
 UNREAD_SOURCE_EXTENSIONS = frozenset({
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte",
     ".go", ".rs", ".java", ".kt", ".scala", ".clj", ".cs", ".fs", ".vb",

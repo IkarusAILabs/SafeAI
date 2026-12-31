@@ -14,14 +14,16 @@ This report measures SafeAI on a fixed offline corpus (64 cases: 64 passed, 0 mi
 
 Entity rows verify harness calibration against reviewed truth: they move only when the scanner or the truth changes, which is their scientific use. They are not product accuracy guarantees. Coverage here equals recall (detection has no unresolvable marking); the attribution section below is where coverage bites.
 
+The agents row counts how many of the agents defined in the input are listed. Whether they are listed under the name the input gives them is scored separately, as agent name attribution below. Agents without a name count only here. An agent the scanner does not list lowers coverage, not recall.
+
 | Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| agents | 34 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| agents | 40 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | tools | 44 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | capabilities | 174 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | identities | 28 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | grants | 20 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| relationships | 133 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9568 |
+| relationships | 133 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9433 |
 | statements | 18 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | rule-level detection (rules only, not authority) | 63 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
 
@@ -30,7 +32,7 @@ Entity rows verify harness calibration against reviewed truth: they move only wh
 Resolvable accuracy is exactness within the model's reach; resolution coverage is share of ALL applicable expectations resolved (unresolved items count in coverage, never as silent passes; contradicted items always fail the case).
 - Resolvable tool attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 44, resolvable 44, correctly resolved 44, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable capability attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 174, resolvable 109, correctly resolved 109, contradicted 0, unresolved 65; resolution coverage 0.6264
-- Resolvable agent attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 34, resolvable 34, correctly resolved 34, contradicted 0, unresolved 0; resolution coverage 1.0
+- Resolvable agent name attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 11, resolvable 11, correctly resolved 11, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 28, resolvable 28, correctly resolved 28, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 20, resolvable 20, correctly resolved 20, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable agent_identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 6, resolvable 6, correctly resolved 6, contradicted 0, unresolved 0; resolution coverage 1.0
@@ -54,7 +56,7 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 - Evidence completeness: 1.0 (82/82)
 - UNKNOWN recall: 1.0 (40/40; UNKNOWN/UNVERIFIED_LINK/PARTIAL/INFERRED/UNRESOLVED all stay expressed, never downgraded to safe)
 - UNVERIFIED handling: UNVERIFIED_LINK verdicts and unlinked pools preserved (see UNKNOWN recall); repo-level links without tool-scoped need stay UNKNOWN, never MATCH.
-- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest f74b98e4b77871b75eb023f267eaf8259a5176260ee41907db739d9c2a124043)
+- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest c6ea77f2ccf3851661012db36af8d93bbb355c5e12d23a0cb6e2a70bceebf206)
 - Unknown/unresolved observed: 19
 
 ## Gold provenance

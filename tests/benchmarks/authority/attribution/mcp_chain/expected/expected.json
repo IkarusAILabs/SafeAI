@@ -8,12 +8,6 @@
     "derivation": "independent_annotation"
   },
   "notes": "Agent -> MCP server -> MCP tool -> external resource. The server/tool/resource chain is attributed to the server identity; which agent drives the server is not evidenced.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
   "tools": [
     {
       "tool_key": "mcp_server:web",
@@ -71,9 +65,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
@@ -131,7 +125,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "langchain:initialize_agent",
+        "agent": "langchain:unnamed-1",
         "tool": "web",
         "resolvable": false
       },

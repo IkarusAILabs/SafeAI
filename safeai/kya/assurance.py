@@ -366,6 +366,7 @@ def _completeness_notes(report):
         by_stage.setdefault(failure["stage"], []).append(failure)
     wording = {
         "source_read": "could not be read and {verb} not analysed",
+        "source_partial": "{verb} read in part: a notebook cell was skipped",
         "component_extraction": "{verb} only partly analysed: a component extractor failed",
     }
     for stage, template in wording.items():

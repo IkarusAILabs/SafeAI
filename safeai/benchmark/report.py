@@ -143,6 +143,14 @@ def render_markdown(aggregate):
     )
     lines.append("")
     lines.append(
+        "The agents row counts how many of the agents defined in the input "
+        "are listed. Whether they are listed under the name the input gives "
+        "them is scored separately, as agent name attribution below. Agents "
+        "without a name count only here. An agent the scanner does not list "
+        "lowers coverage, not recall."
+    )
+    lines.append("")
+    lines.append(
         "| Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |")
     lines.append(
         "| --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -172,7 +180,8 @@ def render_markdown(aggregate):
         "passes; contradicted items always fail the case)."
     )
     for name, res in (canon.get("attribution_levels") or {}).items():
-        lines.append(_coverage_row(f"Resolvable {name} attribution", res))
+        label = "agent name" if name == "agent" else name
+        lines.append(_coverage_row(f"Resolvable {label} attribution", res))
     lines.append(
         f"- End-to-end exercised authority attribution coverage: "
         f"{legacy.get('end_to_end')} "

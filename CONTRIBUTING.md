@@ -148,29 +148,40 @@ chore: update dependency versions
 
 We are grateful to everyone who contributes to SafeAI.
 
-This list names contributors for high-impact work, such as a framework adapter, a
-new detection, or a fix that changes results for many projects. Work by
-other contributors is in the
+This list names contributors whose code has a significant effect on what SafeAI
+finds, decides or offers, such as a framework adapter, a new detection or a new
+report. Tests, documentation and smaller fixes are just as welcome; all work is
+in the
 [merged pull requests](https://github.com/IkarusAILabs/SafeAI/pulls?q=is%3Apr+is%3Amerged).
 
 | Contributor | Contributions |
 |-------------|---------------|
-| [@i-safonoff](https://github.com/i-safonoff) | `.cursorrules` framework adapter, `rule_coverage_summary()`, RULES_REFERENCE.md, dataflow rule ID casing fix |
-| [@ARAVIND281](https://github.com/ARAVIND281) | Claude Code permission evaluation order fix, interprocedural data-flow tracking, `evidence_type` on every finding, exception scope-escape boundary tests (PRs #110, #111, #114, #220) |
-| [@adnqcr7-code](https://github.com/adnqcr7-code) | Framework detection tests (LangGraph, CrewAI, LlamaIndex, n8n, Claude Code), CI integration docs, SARIF review guidance |
-| [@be-student](https://github.com/be-student) | Portable registry import, MCP tool-pattern golden fixtures, canonical release checklist (PRs #123, #124, #125) |
-| [@tyza66](https://github.com/tyza66) | Authority-gate fail-closed audit: per-side access-mode provenance, diff-gate blind warning covering flag and policy-file gates, diff-dependent gates that fail closed (PRs #257, #258, #260, #335) |
-| [@WintersCoder](https://github.com/WintersCoder) | Package-manager and SPIFFE benchmark assertions: install-to-publish regression check, per-workload identity-state expectations (PR #307) |
-| [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, six adversarial authority-attribution benchmark fixtures, LangGraph file-access fix, claims ledger extension, FAQ and policy-decision guide (PRs #407, #408, #412, #413, #419, #429) |
-| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Issue forms, labels guide matched to the real labels, SARIF upload validated in GitHub code scanning and documented (PRs #471, #472, #474) |
-| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, `safeai benchmark` failing when nothing matches, output folder checks for the remaining export options, tool calls and imports resolved correctly for smolagents (PRs #489, #490, #497, #498, #506, #507, #511) |
-| [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
+| [@i-safonoff](https://github.com/i-safonoff) | `.cursorrules` adapter, control coverage summary, fix for data-flow findings that never matched their rule (PRs #109, #112, #113) |
+| [@ARAVIND281](https://github.com/ARAVIND281) | Claude Code permissions resolved in the documented order, data flow followed through a function call, `evidence_type` on every finding (PRs #110, #111, #114) |
+| [@be-student](https://github.com/be-student) | Import of portable KYA inventories into the registry (PR #123) |
+| [@tyza66](https://github.com/tyza66) | Authority gates that fail closed instead of passing without a usable comparison, and warnings when a gate cannot work (PRs #257, #258, #260, #335) |
+| [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, LangGraph file access fix (PRs #412, #419) |
+| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Python code in Jupyter notebooks, payment detection, database, HTTP, messaging and S3 access linked to the tool that uses it, unsafe pickle and YAML loads, Markdown report and data-flow paths in SARIF, safety checks for tools written as classes, detection of well-known API key formats (PRs #546, #547, #549, #552, #620, #621, #622, #633, #634, #635, #636, #637, #639, #640) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, tool calls and imports resolved correctly for smolagents, payment and email access linked to the tool that uses it (PRs #497, #498, #506, #507, #511, #631, #632) |
 | [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config adapters (PR #159) |
-| [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
-| [@zok213](https://github.com/zok213) | smolagents adapter (PR #500) |
-| [@manuacharya](https://github.com/manuacharya) | Strands Agents adapter (PR #496) |
 | [@firefly293](https://github.com/firefly293) | Tools registered in code with an agent or MCP server are no longer reported as orphans (PR #539) |
-| [@drdixit](https://github.com/drdixit) | Detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541) |
+| [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
+| [@Golden007-prog](https://github.com/Golden007-prog) | HTML report of the authority benchmark (PRs #239, #240) |
+| [@zok213](https://github.com/zok213) | smolagents adapter (PR #500) |
+| [@Aming9303](https://github.com/Aming9303) | `safeai init` and `safeai registry components` commands (PRs #82, #83) |
+| [@qwerty0024](https://github.com/qwerty0024) | Output folders checked before the scan starts (PR #470) |
+| [@anjalisrgi](https://github.com/anjalisrgi) | Access modes read from whole words in a tool name, so read-only tools are no longer reported as write or execute (PR #453) |
+| [@manuacharya](https://github.com/manuacharya) | Strands Agents adapter (PR #496) |
+| [@qianeric-backup](https://github.com/qianeric-backup) | CSV report (PR #462) |
+| [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
+| [@yugaaank](https://github.com/yugaaank) | Detection of Docker, Kubernetes, Redis, S3, Slack, Jira, browser and Google Cloud access (PR #2) |
+| [@drdixit](https://github.com/drdixit) | Imports inside functions, classes, `try` and `if` are read, detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541, #630) |
+| [@moaedsamer](https://github.com/moaedsamer) | Shell access of a tool found by its calls instead of its text, S3 no longer reported for every use of `boto3` (PRs #528, #531) |
+| [@isMeeet](https://github.com/isMeeet) | Claude Agent SDK adapter, LangGraph and Haystack agents listed with and without a name (PRs #627, #628, #629) |
+| [@divya234-hue](https://github.com/divya234-hue) | LlamaIndex agents listed whichever agent class they are made with (PR #619) |
+| [@DBrotkatze](https://github.com/DBrotkatze) | SafeAI's own JSON reports are no longer scanned as project files (PR #607) |
+| [@shubham17290](https://github.com/shubham17290) | Detection of commands run over SSH and of more database clients (PRs #608, #609) |
+| [@k9ddo](https://github.com/k9ddo) | Detection of agents that can send messages with Discord, Telegram or Twilio (PR #610) |
 
 Your contributions help make AI safer for everyone. Thank you!
 

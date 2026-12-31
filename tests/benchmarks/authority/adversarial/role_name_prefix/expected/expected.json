@@ -1,12 +1,6 @@
 {
   "case": "adversarial/role_name_prefix",
-  "notes": "agent-role-prod's admin grant coexists unlinked; it must never attribute to the agent or convert the verdict.",
-  "agents": [
-    {
-      "framework": "langchain",
-      "name": "initialize_agent"
-    }
-  ],
+  "notes": "agent-role-prod's admin grant coexists unlinked; it must never attribute to the agent or convert the verdict. fetch_report is listed with cloud read access because it only calls get_object.",
   "tools": [
     {
       "tool_key": "mcp_server:storage",
@@ -26,6 +20,15 @@
         {
           "name": "shell",
           "access_mode": "execute"
+        }
+      ]
+    },
+    {
+      "tool_key": "tool:fetch-report",
+      "capabilities": [
+        {
+          "name": "cloud",
+          "access_mode": "read"
         }
       ]
     },
@@ -113,9 +116,9 @@
   "canonical": {
     "agents": [
       {
-        "id": "langchain:initialize_agent",
+        "id": "langchain:unnamed-1",
         "framework": "langchain",
-        "name": "initialize_agent"
+        "name": null
       }
     ],
     "tools": [
@@ -123,6 +126,12 @@
         "id": "storage",
         "name": "storage",
         "kind": "mcp_server",
+        "attributable": true
+      },
+      {
+        "id": "fetch_report",
+        "name": "fetch_report",
+        "kind": "tool",
         "attributable": true
       }
     ],
@@ -162,6 +171,12 @@
         "capability": "planner_chain",
         "access_mode": "read",
         "attribution": "unresolved"
+      },
+      {
+        "tool": "fetch_report",
+        "capability": "cloud",
+        "access_mode": "read",
+        "attribution": "attributed"
       }
     ],
     "identities": [
@@ -205,7 +220,7 @@
     "relationships": [
       {
         "type": "agent_uses_tool",
-        "agent": "langchain:initialize_agent",
+        "agent": "langchain:unnamed-1",
         "tool": "storage",
         "resolvable": false
       },
@@ -235,6 +250,13 @@
         "tool": "storage",
         "capability": "shell",
         "access_mode": "execute",
+        "resolvable": true
+      },
+      {
+        "type": "tool_has_capability",
+        "tool": "fetch_report",
+        "capability": "cloud",
+        "access_mode": "read",
         "resolvable": true
       }
     ],

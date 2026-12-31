@@ -1,14 +1,16 @@
 """Microsoft Agent Framework adapter.
 
-Detects the Microsoft Agent / Azure AI Agents framework via dependency
-metadata (``azure-ai-agents``, ``azure-ai-projects``), AST import
-analysis (``azure.ai.agents``, ``microsoft.agent``), and YAML/JSON
-config patterns. Extracts agents, workflows, tools, prompts, memory,
-model references, and cloud model capabilities.
+Detects the Microsoft Agent Framework by its Python package,
+``agent_framework``, and Azure AI Agents via dependency metadata
+(``azure-ai-agents``, ``azure-ai-projects``), AST import analysis
+(``azure.ai.agents``, ``microsoft.agent``), and YAML/JSON config patterns.
+Extracts agents, workflows, tools, prompts, memory, model references, and
+cloud model capabilities.
 """
 
 import re
 
+from safeai.analysis.agent_names import declared_name
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -17,6 +19,29 @@ from safeai.analysis.semantic import (
 )
 from safeai.analysis.tool_calls import ToolCalls
 from safeai.frameworks import register_parser
+
+_PACKAGE = "agent_framework"
+_OLDER_PACKAGES = ("azure.ai.agents", "microsoft.agent")
+#: Builders of ``agent_framework.orchestrations``, in lower case.
+_ORCHESTRATIONS = ("sequentialbuilder", "concurrentbuilder", "handoffbuilder",
+                   "groupchatbuilder", "magenticbuilder")
+
+
+def _imported_modules(doc):
+    return list(doc.imports.values()) + [v.rsplit(".", 1)[0] for v in doc.from_imports.values()]
+
+
+def _imports_agent_framework(doc, scan_ctx):
+    """Whether the file imports Microsoft's ``agent_framework`` package.
+
+    The name is generic, so a module of that name in the scanned project is
+    the project's own and does not count.
+    """
+    if not any(module == _PACKAGE or module.startswith(f"{_PACKAGE}.")
+               for module in _imported_modules(doc)):
+        return False
+    own_modules = (scan_ctx or {}).get("module_by_file", {}).values()
+    return not any(_PACKAGE in module.split(".") for module in own_modules)
 
 
 @register_parser
@@ -41,10 +66,10 @@ class MicrosoftAgentFrameworkParser:
 
         if path.endswith(".py"):
             doc = build_semantic_document(path, content, module_name=module_name)
-            imports = list(doc.imports.values()) + [v.rsplit(".", 1)[0] for v in doc.from_imports.values()]
-            for imported in imports:
-                if imported.startswith(("azure.ai.agents", "microsoft.agent")):
-                    return True
+            if any(module.startswith(_OLDER_PACKAGES) for module in _imported_modules(doc)):
+                return True
+            if _imports_agent_framework(doc, scan_ctx):
+                return True
 
         return "azure.ai.agents" in content or "agentclient" in content.lower()
 
@@ -58,6 +83,9 @@ class MicrosoftAgentFrameworkParser:
         models = []
         relationships = []
         capabilities = []
+        # Every name from ``agent_framework`` contains "agent", so in these
+        # files a call is judged by its own name, without the package.
+        by_own_name = False
 
         if path.endswith(".py"):
             module_name = ""
@@ -67,13 +95,24 @@ class MicrosoftAgentFrameworkParser:
                 import_graph = scan_ctx.get("import_graph")
             doc = build_semantic_document(path, content, module_name=module_name)
             tool_calls = ToolCalls(doc, content, scan_ctx)
+            by_own_name = _imports_agent_framework(doc, scan_ctx) and not any(
+                module.startswith(_OLDER_PACKAGES) for module in _imported_modules(doc))
             for call in doc.calls:
                 resolved = resolve_symbol(doc, call["name"])
                 origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
                 lname = (resolved or call["name"]).lower()
-                if "agent" in lname:
-                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
-                if "run" in lname or "workflow" in lname:
+                agent_name = declared_name(call, resolved, packages=(_PACKAGE,), methods=("as_agent", "create_agent"))
+                is_agent = "agent" in lname
+                is_workflow = "run" in lname or "workflow" in lname
+                if by_own_name:
+                    from_package = lname.startswith(f"{_PACKAGE}.")
+                    lname = lname.rsplit(".", 1)[-1]
+                    # Without a name status, build_agent() is a possible agent.
+                    is_agent = bool(agent_name) or lname.endswith("agent")
+                    is_workflow = from_package and lname.endswith(("workflow", "workflowbuilder", *_ORCHESTRATIONS))
+                if is_agent:
+                    agents.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"], **agent_name})
+                if is_workflow:
                     workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                     planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
                 if "function" in lname or tool_calls.is_tool(call):
@@ -96,7 +135,7 @@ class MicrosoftAgentFrameworkParser:
                 if "model" in low:
                     models.append({"name": line.strip(), "evidence": line.strip()})
 
-        if not agents:
+        if not agents and not by_own_name:
             agents = [{"name": x, "evidence": x} for x in re.findall(r"Agent\(|agent", content)]
 
         for workflow in workflows:
@@ -125,5 +164,5 @@ class MicrosoftAgentFrameworkParser:
             "capabilities": dedupe_capabilities(capabilities),
             "discovery_method": "ast+configuration+metadata+regex_fallback",
             "parser_confidence": 0.85,
-            "detection_evidence": ["imports:azure.ai.agents", "ast:calls", "dependencies"],
+            "detection_evidence": ["imports:agent_framework" if by_own_name else "imports:azure.ai.agents", "ast:calls", "dependencies"],
         }
