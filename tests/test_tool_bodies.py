@@ -536,6 +536,476 @@ def test_a_lookalike_connect_is_not_database_access(tmp_path):
     assert _attributed(report) == {}
 
 
+def test_a_connection_opened_at_the_top_of_the_file_belongs_to_its_tool(tmp_path):
+    report = _scan(tmp_path, """
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+
+        @tool
+        def greet(name):
+            return f"hello {name}"
+    """)
+    # Only the tool that uses the connection gets the access.
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "opening"), [
+    ("import sqlite3 as db", "db.connect('app.db')"),
+    ("from sqlalchemy import create_engine", "create_engine(url)"),
+    ("import sqlalchemy", "sqlalchemy.create_engine(url)"),
+])
+def test_a_shared_connection_is_resolved_through_imports(tmp_path, imports, opening):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        conn = {opening}
+        alias = conn
+
+        @tool
+        def query(sql):
+            return alias.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+@pytest.mark.parametrize("body", [
+    # A parameter with the same name is not the connection.
+    "def query(conn, sql):\n            return conn.execute(sql).fetchall()",
+    # Neither is a local variable with the same name.
+    "def query(sql):\n            conn = {}\n            return conn.get(sql)",
+])
+def test_a_shadowed_connection_name_is_not_database_access(tmp_path, body):
+    report = _scan(tmp_path, f"""
+        import sqlite3
+        from langchain.tools import tool
+
+        conn = sqlite3.connect("app.db")
+
+        @tool
+        {body}
+    """)
+    assert _attributed(report) == {}
+
+
+def test_a_lookalike_shared_connection_is_not_database_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app.store import connect
+        from langchain.tools import tool
+
+        conn = connect("app.db")
+
+        @tool
+        def query(sql):
+            return conn.execute(sql).fetchall()
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import smtplib", "smtplib.SMTP('mail.example.com').send_message(msg)"),
+    ("import smtplib", "smtplib.SMTP_SSL('mail.example.com').send_message(msg)"),
+    ("import smtplib as smtp", "smtp.LMTP('mail.example.com')"),
+    ("from smtplib import SMTP_SSL", "SMTP_SSL('mail.example.com')"),
+    ("import aiosmtplib", "aiosmtplib.send(msg, hostname='mail.example.com')"),
+    ("import sendgrid", "sendgrid.SendGridAPIClient(api_key='k')"),
+    ("from sendgrid import SendGridAPIClient", "SendGridAPIClient('k')"),
+    ("import resend", "resend.Emails.send({'to': 'a@example.com'})"),
+])
+def test_email_call_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:notify": {"email": "write"}}
+    assert any(f["rule_id"] == "CAP_email" for f in report["findings"])
+
+
+def test_local_smtplib_and_unimported_param_are_not_email(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "smtplib.py").write_text(
+        "class SMTP:\n    def __init__(self, host): pass\n", encoding="utf-8"
+    )
+    (tmp_path / "pkg" / "agent.py").write_text(textwrap.dedent("""
+        import email.message
+        import imaplib
+        from . import smtplib
+        from myapp import smtplib as app_smtp
+        from langchain.tools import tool
+
+        @tool
+        def local_mail(host):
+            imaplib.IMAP4_SSL(host)
+            email.message.EmailMessage()
+            smtplib.SMTP(host)
+            return app_smtp.SMTP_SSL(host)
+    """), encoding="utf-8")
+    (tmp_path / "param_only.py").write_text(textwrap.dedent("""
+        from langchain.tools import tool
+
+        @tool
+        def fake_smtp(smtplib, host):
+            return smtplib.SMTP(host)
+    """), encoding="utf-8")
+    report = run_scan(str(tmp_path))
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_email_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return requests.get("https://status.example.test").text
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import smtplib
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            requests.get("https://status.example.test")
+            return smtplib.SMTP("mail.example.com").send_message(msg)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:notify"
+    )
+    assert any(
+        e["id"] == "ESC_NEW_EXTERNAL_DESTINATION" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
+
+
+@pytest.mark.parametrize(("imports", "body"), [
+    ("import stripe", "return stripe.Refund.create(charge=charge)"),
+    ("import stripe as st", "return st.PaymentIntent.create(amount=100, currency='usd')"),
+    ("import stripe", "return stripe.Charge.capture_async(charge)"),
+    ("from stripe import PaymentIntent", "return PaymentIntent.confirm(charge)"),
+    ("from stripe import StripeClient", "return StripeClient(key).refunds.create(charge=charge)"),
+    ("import stripe", "client = stripe.StripeClient(key)\n            return client.v1.payment_intents.create(amount=100)"),
+])
+def test_stripe_payment_call_belongs_to_the_tool(tmp_path, imports, body):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            \"\"\"Refund a charge.\"\"\"
+            {body}
+    """)
+    assert _attributed(report) == {"tool:refund": {"payments": "mutate"}}
+    assert any(f["rule_id"] == "CAP_payments" for f in report["findings"])
+
+
+def test_stripe_client_on_base_tool_belongs_to_the_tool(tmp_path):
+    report = _scan(tmp_path, """
+        from crewai import Agent
+        from crewai.tools import BaseTool
+        from stripe import StripeClient
+
+        class Payer(BaseTool):
+            name: str = "pay_invoice"
+
+            def __init__(self, key):
+                self.client = StripeClient(key)
+
+            def _run(self, invoice_id):
+                return self.client.invoices.pay(invoice_id)
+
+        agent = Agent(role="billing", tools=[Payer("k")])
+    """)
+    assert _attributed(report) == {"tool:pay-invoice": {"payments": "mutate"}}
+    assert any(f["rule_id"] == "CAP_payments" for f in report["findings"])
+
+
+def test_stripe_reads_and_local_stripe_module_are_not_payments(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "stripe.py").write_text("class Refund:\n    @staticmethod\n    def create(**kw): return kw\n", encoding="utf-8")
+    (tmp_path / "pkg" / "agent.py").write_text(textwrap.dedent("""
+        import stripe as real_stripe
+        from . import stripe
+        from myapp import stripe as app_stripe
+        from langchain.tools import tool
+
+        @tool
+        def inspect_and_local(charge):
+            real_stripe.PaymentIntent.retrieve(charge)
+            real_stripe.Invoice.list()
+            stripe.Refund.create(charge=charge)
+            return app_stripe.Charge.create(amount=100)
+    """), encoding="utf-8")
+    (tmp_path / "param_only.py").write_text(textwrap.dedent("""
+        from langchain.tools import tool
+
+        @tool
+        def fake_stripe(stripe, charge):
+            return stripe.Refund.create(charge=charge)
+    """), encoding="utf-8")
+    report = run_scan(str(tmp_path))
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_payments_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import stripe
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            requests.get("https://billing.example.test/status")
+            return stripe.PaymentIntent.retrieve(charge)
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import stripe
+        from langchain.tools import tool
+
+        @tool
+        def refund(charge):
+            requests.get("https://billing.example.test/status")
+            return stripe.Refund.create(charge=charge)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:refund"
+    )
+    assert any(
+        e["id"] == "ESC_NEW_EXTERNAL_DESTINATION" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
+
+
+@pytest.mark.parametrize(("imports", "opening", "call", "mode"), [
+    ("import requests", "requests.Session()", "session.get(url)", "read"),
+    ("import requests", "requests.Session()", "session.post(url)", "write"),
+    ("from requests import Session", "Session()", "session.delete(url)", "mutate"),
+    ("import httpx", "httpx.Client()", "session.put(url)", "write"),
+    ("import httpx", "httpx.AsyncClient()", "session.patch(url)", "write"),
+    ("from httpx import Client", "Client()", "session.request('POST', url)", "write"),
+])
+def test_shared_http_client_belongs_to_the_tool(tmp_path, imports, opening, call, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        session = {opening}
+
+        @tool
+        def fetch(url):
+            return {call}
+
+        @tool
+        def greet(name):
+            return name
+    """)
+    # Only the tool that uses the shared client gets the access, with
+    # the mode its method implies.
+    assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+def test_shared_http_client_shadowed_by_a_parameter(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(session, url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_a_lookalike_session_is_not_a_shared_http_client(tmp_path):
+    report = _scan(tmp_path, """
+        from app import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_relative_requests_module_is_not_a_shared_http_client(tmp_path):
+    report = _scan(tmp_path, """
+        from . import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def fetch(url):
+            return session.post(url)
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from twilio.rest import Client", "Client(sid, token)"),
+    ("import twilio.rest", "twilio.rest.Client(sid, token)"),
+    ("from telegram import Bot", "Bot(token)"),
+    ("import telegram", "telegram.Bot(token)"),
+    ("from telebot import TeleBot", "TeleBot(token)"),
+    ("from aiogram import Bot", "Bot(token)"),
+    ("import discord", "discord.Client()"),
+    ("from discord.ext import commands", "commands.Bot(command_prefix='!')"),
+    ("import discord", "discord.SyncWebhook.from_url(url)"),
+])
+def test_messaging_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return {call}
+    """)
+    # Creating the client is write access: the tool can send as that
+    # account. The file-level CAP_messaging finding stays as well.
+    assert _attributed(report) == {"tool:notify": {"messaging": "write"}}
+    assert "CAP_messaging" in {f["rule_id"] for f in report["findings"]}
+
+
+def test_a_lookalike_messaging_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app import telegram
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return telegram.Bot(token)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_relative_messaging_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from . import telegram
+        from langchain.tools import tool
+
+        @tool
+        def act(x: str):
+            return telegram.Bot(x)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_messaging_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    agent = project / "agent.py"
+    baseline = tmp_path / "baseline.json"
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            return requests.get("https://status.example.test").text
+    """), encoding="utf-8")
+    before = run_scan(str(project))
+    baseline.write_text(json.dumps(before), encoding="utf-8")
+
+    agent.write_text(textwrap.dedent("""
+        import requests
+        import telegram
+        from langchain.tools import tool
+
+        @tool
+        def notify(msg):
+            requests.get("https://status.example.test")
+            return telegram.Bot(msg)
+    """), encoding="utf-8")
+    after = run_scan(str(project), baseline_report=before)
+    tool_diff = next(
+        t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:notify"
+    )
+    assert any(
+        e["id"] == "ESC_ACCESS_MODE_INCREASED" and e["severity"] == "high"
+        for e in tool_diff["escalations"]
+    )
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "high",
+    ]) == 1
+    assert main([
+        "scan", str(project), "--no-registry",
+        "--baseline", str(baseline),
+        "--fail-on-escalation", "medium",
+    ]) == 1
+
+
 @pytest.mark.parametrize(("imports", "call"), [
     ("import boto3", "boto3.client('s3')"),
     ("import boto3 as aws", "aws.resource('s3')"),
@@ -578,7 +1048,7 @@ def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
     ("return boto3.client('s3').get_object(Bucket='b', Key=key)", "read"),
     (("s3 = boto3.client('s3')\n"
       "            return s3.get_object(Bucket='b', Key=key)['Body'].read().decode()"), "read"),
-    ("s3 = boto3.resource('s3')\n            return s3.Bucket('b').Object(key).get()", "read"),
+    ("s3 = boto3.resource('s3')\n            return s3.Bucket('b').Object(key).get()", "write"),
     (("s3 = boto3.client('s3')\n            s3.get_object(Bucket='b', Key=key)\n"
       "            return s3.put_object(Bucket='b', Key=key, Body=b'x')"), "write"),
     ("s3 = boto3.client('s3')\n            return s3", "write"),
@@ -658,3 +1128,44 @@ def test_tool_gaining_s3_write_fails_escalation_gate(tmp_path):
         "--baseline", str(baseline),
         "--fail-on-escalation", "medium",
     ]) == 1
+
+
+@pytest.mark.parametrize("body", [
+    # Read, then hand the client itself back.
+    ("s3 = boto3.client('s3')\n"
+     "            s3.get_object(Bucket='b', Key=key)\n"
+     "            return s3"),
+    # Read, then pass the client to a helper.
+    ("s3 = boto3.client('s3')\n"
+     "            s3.list_buckets()\n"
+     "            return wipe(s3)"),
+    # Take a delete method off the client and call it through a name.
+    ("s3 = boto3.client('s3')\n"
+     "            s3.list_buckets()\n"
+     "            f = s3.delete_object\n"
+     "            return f(Bucket='b', Key=key)"),
+    # Delete through the resource's underlying client.
+    ("s3 = boto3.resource('s3')\n"
+     "            o = s3.Object('b', key)\n"
+     "            o.load()\n"
+     "            return s3.meta.client.delete_object(Bucket='b', Key=key)"),
+    # Empty a bucket object by object.
+    ("s3 = boto3.resource('s3')\n"
+     "            bucket = s3.Bucket('b')\n"
+     "            for o in bucket.objects.filter():\n"
+     "                o.delete()"),
+    # Empty a bucket through the collection.
+    ("s3 = boto3.resource('s3')\n"
+     "            bucket = s3.Bucket('b')\n"
+     "            return bucket.objects.filter().delete()"),
+])
+def test_s3_client_used_any_other_way_is_write(tmp_path, body):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def fetch(key):
+            {body}
+    """)
+    assert _attributed(report) == {"tool:fetch": {"cloud": "write"}}

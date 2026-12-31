@@ -9,12 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Cloud storage in a tool body is reported as that tool's access**
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Messaging access in a tool body is reported as that tool's access**
   ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
-  creates an S3 client or resource with `boto3` is listed with `cloud`
-  access: `read` when it only calls read methods such as `get_object`,
-  `write` otherwise. Other AWS services, a service name known only at run
-  time, and a project's own `boto3` module do not count. Existing
+  creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
+  with `messaging` write access, since it can send as that account. A
+  project's own module with the same name does not count, and the
+  file-level `CAP_messaging` finding stays. Existing baselines can show
+  this as new access once.
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
   baselines can show this as new access once.
 - **List LangGraph agents including unnamed agents**
   ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
@@ -39,6 +50,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two functions use for different things is left out, and imports under
   `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
   new access once.
+- **A tool that uses a database connection opened at the top of its file
+  is listed with database access**
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)): for example
+  `conn = sqlite3.connect(...)` at module level, used by a tool in the
+  same file, gives that tool `databases` write access. A parameter or
+  local variable with the same name does not count, and a connection
+  passed in, set on `self` or imported from another file is still not
+  followed. Existing baselines can show this as new access once.
+- **Outbound email calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): import-resolved
+  `smtplib.SMTP`/`SMTP_SSL`/`LMTP`, `aiosmtplib.SMTP`/`send`,
+  `sendgrid.SendGridAPIClient`, and `resend.Emails.send`/`Batch.send` calls in
+  a tool body are listed as that tool's `email` write access and trigger
+  `ESC_NEW_EXTERNAL_DESTINATION` (high). Existing baselines can show this as
+  new access once.
+- **Payment calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): Stripe calls
+  that move money (`PaymentIntent.create/confirm/capture`, `Charge.create/capture`,
+  `Refund.create`, `Transfer.create`, `Payout.create`, `Invoice.pay`, and the
+  `StripeClient` service equivalents) in a tool body are listed as that tool's
+  `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
+  Existing baselines can show this as new access once.
+
+- **Cloud storage in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates an S3 client or resource with `boto3` is listed with `cloud`
+  access. It counts as `read` only when every use of the client is a
+  direct call of a read method such as `get_object`, `list_objects_v2`,
+  `head_object` or `download_file`; returning the client, passing it
+  on, using a resource, or calling anything else counts as `write`.
+  Other AWS services, a service name known only at run time, and a
+  project's own `boto3` module do not count. Existing baselines can
+  show this as new access once.
 
 ## [2.24.0] - 2026-12-30
 
