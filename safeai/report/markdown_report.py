@@ -10,13 +10,14 @@ from collections import Counter
 from safeai.kya.util import redact_document
 from safeai.report.json_report import write_text_atomic
 from safeai.report.pr_comment import sanitize_pr_text
+from safeai.severity import rank as _severity_rank
 
-_SEVERITIES = ("critical", "high", "medium", "low")
+_SEVERITIES = ("critical", "high", "medium", "low", "info")
 
 
 def _cell(value):
     """Return ``value`` safe for one Markdown table cell."""
-    return sanitize_pr_text(value).replace("|", "\\|")
+    return sanitize_pr_text(value).replace("|", "\\|").replace("<", "&lt;")
 
 
 def render_markdown(report):
@@ -35,6 +36,14 @@ def render_markdown(report):
     else:
         lines.append("No findings.")
     lines.append("")
+    findings = sorted(
+        findings,
+        key=lambda f: (
+            -_severity_rank(f.get("severity")),
+            str(f.get("file") or ""),
+            f.get("line") if isinstance(f.get("line"), int) else 0,
+        ),
+    )
     if findings:
         lines.append("| Severity | Rule | Location | Message |")
         lines.append("| --- | --- | --- | --- |")

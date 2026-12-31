@@ -9,13 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`safeai scan --markdown PATH`** writes a standalone Markdown report
-  of the findings (curated list item 11 in
-  [#1](https://github.com/IkarusAILabs/SafeAI/issues/1)). Unlike
-  `--pr-comment`, which is a short reviewer summary, this lists every
-  finding in a table. Secrets are masked and message text is escaped so
-  it cannot break the table.
-
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Messaging access in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
+  with `messaging` write access, since it can send as that account. A
+  project's own module with the same name does not count, and the
+  file-level `CAP_messaging` finding stays. Existing baselines can show
+  this as new access once.
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
+  baselines can show this as new access once.
 - **List LangGraph agents including unnamed agents**
   ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
   `create_react_agent` and `create_agent` calls imported from `langgraph`
@@ -61,6 +72,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StripeClient` service equivalents) in a tool body are listed as that tool's
   `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
   Existing baselines can show this as new access once.
+
+- **`safeai scan --markdown PATH`** writes a standalone Markdown report
+  of the findings (curated list item 11 in
+  [#1](https://github.com/IkarusAILabs/SafeAI/issues/1)). Unlike
+  `--pr-comment`, which is a short reviewer summary, this lists every
+  finding in a table, sorted by severity, then file and line. Secrets
+  are masked and message text is escaped so it cannot break the table
+  or be read as HTML.
 
 ## [2.24.0] - 2026-12-30
 

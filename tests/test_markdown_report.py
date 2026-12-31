@@ -45,3 +45,33 @@ def test_markdown_report_is_deterministic_and_writes(tmp_path):
     path = tmp_path / "report.md"
     write_markdown(_report(), str(path))
     assert path.read_text(encoding="utf-8") == render_markdown(_report())
+
+
+def test_markdown_summary_counts_info_findings():
+    text = render_markdown({"findings": [{
+        "rule_id": "INFO_RULE", "severity": "info",
+        "file": "<scan>", "line": 1, "message": "note",
+    }]})
+    assert "1 finding: 1 info." in text
+    # <scan> must stay visible, not be read as an HTML tag.
+    assert "&lt;scan>:1" in text
+    assert "<scan>" not in text
+
+
+def test_markdown_rows_sort_by_severity_then_location():
+    text = render_markdown({"findings": [
+        {"rule_id": "LOW", "severity": "low", "file": "a.py", "line": 1,
+         "message": "low first in input"},
+        {"rule_id": "CRIT_B", "severity": "critical", "file": "b.py",
+         "line": 2, "message": "critical b"},
+        {"rule_id": "CRIT_A", "severity": "critical", "file": "a.py",
+         "line": 9, "message": "critical a"},
+        {"rule_id": "INFO", "severity": "info", "file": "a.py", "line": 1,
+         "message": "info last"},
+    ]})
+    rows = [line for line in text.splitlines() if line.startswith("| ")
+            and "Severity" not in line and "---" not in line]
+    assert [row.split("|")[2].strip() for row in rows] == [
+        "CRIT_A", "CRIT_B", "LOW", "INFO",
+    ]
+    assert "4 findings: 2 critical, 1 low, 1 info." in text
