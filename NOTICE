@@ -1,0 +1,21 @@
+SafeAI
+Copyright 2026 Ikarus AI Labs and SafeAI contributors. Licensed under the
+Apache License, Version 2.0 (see LICENSE).
+
+The repository includes third-party data under its own license. It belongs to
+the studies in research/credibility/. The scanner does not use it, and the
+published package does not contain it.
+
+----------------------------------------------------------------------------
+research/credibility/incidents.yml
+research/credibility/incident_screening.json
+  Advisory titles, identifiers, dates and weakness types (CWE) from the
+  GitHub Advisory Database, https://github.com/github/advisory-database
+  retrieved on 7 November 2026
+  Licensed under the Creative Commons Attribution 4.0 International License,
+  https://creativecommons.org/licenses/by/4.0/
+
+  Changes: we selected advisories by keyword, flaw class and fix commit, and
+  added our screening decisions and the code revisions to compare. GitHub does
+  not endorse SafeAI or these studies. The data is provided as is, without
+  warranties, as the license describes.
