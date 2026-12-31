@@ -10,7 +10,7 @@ safeai:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - pip install SafeAI-Static-Analyzer==2.21.0
+    - pip install SafeAI-Static-Analyzer==2.24.0
     - mkdir -p safeai-reports
     - >
       safeai scan .
