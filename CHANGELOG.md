@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tools or call `beta.messages.tool_runner(...)`, and attributes capabilities
   in those tool bodies. Plain `client.messages.create(...)` calls without tools
   and project-defined `beta_tool` decorators are ignored.
+- **OpenAI Agents SDK built-in tool classes are recognised with their access**
+  ([#649](https://github.com/IkarusAILabs/SafeAI/issues/649)). `LocalShellTool`
+  (`shell_execution: execute`), `CodeInterpreterTool` (`code_exec: execute`),
+  `ComputerTool` (`browser: execute`), `WebSearchTool` (`external_apis: read`),
+  `FileSearchTool` (`rag: read`), and `HostedMCPTool`
+  (`mcp_integration: execute`) are now resolved through imports (including
+  aliases like `from agents import LocalShellTool as Shell`) and listed on the
+  tool surface. Local classes with matching names are ignored.
 
 ### Fixed
 

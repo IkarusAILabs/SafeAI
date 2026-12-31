@@ -18,7 +18,20 @@ from safeai.analysis.semantic import (
     resolve_symbol_origin,
 )
 from safeai.analysis.tool_calls import ToolCalls
+from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
+
+#: OpenAI Agents SDK built-in tool classes mapped to
+#: (capability_name, category, access_mode, risk_weight).
+#: Reference: https://openai.github.io/openai-agents-python/tools/
+_BUILTIN_TOOL_CAPABILITIES = {
+    "LocalShellTool": ("shell_execution", "Shell", "execute", 1.6),
+    "CodeInterpreterTool": ("code_exec", "Shell", "execute", 1.6),
+    "ComputerTool": ("browser", "Browser", "execute", 1.5),
+    "WebSearchTool": ("external_apis", "External APIs", "read", 1.0),
+    "FileSearchTool": ("rag", "RAG", "read", 0.9),
+    "HostedMCPTool": ("mcp_integration", "MCP", "execute", 1.2),
+}
 
 _LOOPS = (ast.For, ast.AsyncFor, ast.ListComp, ast.SetComp, ast.DictComp,
           ast.GeneratorExp)
@@ -153,6 +166,28 @@ class OpenAIAgentsParser:
                     capabilities.append(make_capability("multi_agent", "Multi-Agent", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
             if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+            # A definition found in the scanned files belongs to the project's own
+            # ``agents`` package, not to the SDK.
+            if resolved and resolved.startswith("agents.") and not origin.get("file"):
+                class_name = resolved.rsplit(".", 1)[-1]
+                builtin = _BUILTIN_TOOL_CAPABILITIES.get(class_name)
+                if builtin is not None:
+                    cap_name, category, access_mode, risk_weight = builtin
+                    tools.append({
+                        "name": class_name,
+                        "line": call.get("line"),
+                        "kwargs": call.get("kwargs", {}),
+                        "evidence": call["name"],
+                    })
+                    capabilities.append(make_capability(
+                        cap_name, category, self.name, call["name"],
+                        confidence=0.95, risk_weight=risk_weight,
+                        access_mode=access_mode,
+                        tool_identity=make_tool_identity(
+                            "tool", class_name, self.name, source_path=path),
+                        line=call.get("line"),
+                        resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
+                    ))
             if "handoff" in lname or "workflow" in lname:
                 workflows.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
                 planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})

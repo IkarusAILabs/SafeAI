@@ -47,7 +47,7 @@
 | MCP Server (Python) | `mcp_server` | `mcp.server` / `fastmcp` servers and tools | Python imports |
 | Microsoft Agent | `microsoft_agent_framework` | Microsoft Agent Framework | Python imports |
 | n8n | `n8n` | n8n workflow | JSON workflow files |
-| OpenAI Agents | `openai_agents` | OpenAI Agents SDK | Python imports |
+| OpenAI Agents | `openai_agents` | OpenAI Agents SDK and its ready-made tools | Python imports |
 | OpenClaw | `openclaw` | OpenClaw config | `.openclaw/*.json`, `.openclaw/*.yaml`, `.openclaw.yaml` |
 | Pydantic AI | `pydantic_ai` | Pydantic AI agents and tools | Python imports |
 | GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
