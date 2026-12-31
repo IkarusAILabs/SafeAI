@@ -4,10 +4,15 @@ Detects Python agents built with ``claude_agent_sdk`` via AST imports,
 reads ``allowed_tools`` and ``permission_mode`` from ``ClaudeAgentOptions``
 (reusing Claude Code's built-in tool permission model), and attributes tool
 bodies for ``@tool`` definitions.
+
+A subagent has no name of its own: ``ClaudeAgentOptions(agents={"reviewer":
+AgentDefinition(...)})`` names it by its key in that dictionary.
 """
 
+import ast
+
 from safeai.analysis.capabilities import dedupe_capabilities
-from safeai.analysis.semantic import build_semantic_document, resolve_symbol
+from safeai.analysis.semantic import _name_of, build_semantic_document, resolve_symbol
 from safeai.frameworks import register_parser
 from safeai.frameworks.claude_code import permissions as cc_permissions
 
@@ -30,6 +35,61 @@ def _resolve_value(doc, value):
     if isinstance(value, tuple) and len(value) == 2 and value[0] == "ref" and isinstance(value[1], str):
         return doc.assignments.get(value[1], value)
     return value
+
+
+#: ``AgentDefinition`` arguments that can give a subagent more tools.
+_MORE_TOOLS = ("mcpServers", "skills")
+
+
+def _definition_names(content):
+    """``{(called name, line): [key, ...]}``: the dictionary key each call is stored under.
+
+    Calls on one line keep the order of ``SemanticDocument.calls``. The key is
+    ``None`` when it is only known at run time, when the call is stored under
+    several keys, or under none in this file.
+    """
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError, RecursionError):
+        return {}
+    nodes = list(ast.walk(tree))
+    keys, variables = {}, {}  # call -> keys, variable -> what is assigned to it
+
+    def store(key, value):
+        if isinstance(value, ast.Name):
+            values = variables.get(value.id) or []
+            value = values[0] if len(values) == 1 else None
+        if isinstance(value, ast.Call):
+            name = key.value if isinstance(key, ast.Constant) else key
+            keys.setdefault(id(value), set()).add(
+                name.strip() or None if isinstance(name, str) else None)
+
+    for node in nodes:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    variables.setdefault(target.id, []).append(node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            variables.setdefault(node.target.id, []).append(node.value)
+    for node in nodes:
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                store(key, value)
+        elif isinstance(node, ast.Call) and _name_of(node.func) == "dict":
+            for keyword in node.keywords:
+                store(keyword.arg, keyword.value)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript):
+                    store(target.slice, node.value)
+
+    names = {}
+    for node in nodes:
+        if isinstance(node, ast.Call):
+            found = keys.get(id(node)) or {None}
+            names.setdefault((_name_of(node.func), node.lineno), []).append(
+                next(iter(found)) if len(found) == 1 else None)
+    return names
 
 
 @register_parser
@@ -71,70 +131,75 @@ class ClaudeAgentSdkParser:
                 if tag not in evidence:
                     evidence.append(tag)
 
-        seen_tools = set()
+        def grant(value, line):
+            """Record the tools of a literal list. Returns their names and whether that is all."""
+            value = _resolve_value(doc, value)
+            if not isinstance(value, list):
+                return [], False
+            names = []
+            for entry in value:
+                if not isinstance(entry, str) or not entry.strip() or entry == "<fstring>":
+                    continue
+                record = cc_permissions.classify_entry(
+                    entry, "allow", path, line=line, framework=self.name,
+                )
+                if record["tool"]:
+                    names.append(record["tool"])
+                    if record["tool"] not in tools:
+                        tools.append(record["tool"])
+                capabilities.extend(
+                    cc_permissions.capabilities_for(
+                        record,
+                        evidence_prefix="claude agent sdk allowed_tools",
+                        framework=self.name,
+                    )
+                )
+            return sorted(set(names)), len(names) == len(value)
+
+        definition_names = _definition_names(content)
         for call in doc.calls:
             resolved = _resolve_call(doc, call["name"])
             if not _is_sdk_import(resolved):
                 continue
             base = resolved.rsplit(".", 1)[-1]
             kwargs = call.get("kwargs") or {}
+            args = call.get("args") or []
             line = call.get("line") or 0
 
             if base == "ClaudeAgentOptions":
                 mode = _resolve_value(doc, kwargs.get("permission_mode"))
+                own, _ = grant(kwargs.get("allowed_tools"), line)
                 agent_entry = {
                     "name": "ClaudeAgentOptions",
                     "line": line or None,
                     "evidence": call["name"],
+                    "declared_name": None,
+                    "declared_name_status": "absent",
+                    # ``allowed_tools`` lists what needs no approval, not all
+                    # the tools the agent has.
+                    "own_tools": own,
+                    "own_tools_status": "partial" if own else "unknown",
                 }
                 if isinstance(mode, str) and mode.strip():
                     agent_entry["permission_mode"] = mode.strip()
                     evidence.append(f"permission_mode:{mode.strip()}")
                 agents.append(agent_entry)
-
-                allowed = _resolve_value(doc, kwargs.get("allowed_tools"))
-                if isinstance(allowed, list):
-                    for entry in allowed:
-                        if not isinstance(entry, str) or not entry.strip():
-                            continue
-                        record = cc_permissions.classify_entry(
-                            entry, "allow", path, line=line, framework=self.name,
-                        )
-                        if record["tool"] and record["tool"] not in seen_tools:
-                            seen_tools.add(record["tool"])
-                            tools.append(record["tool"])
-                        capabilities.extend(
-                            cc_permissions.capabilities_for(
-                                record,
-                                evidence_prefix="claude agent sdk allowed_tools",
-                                framework=self.name,
-                            )
-                        )
             elif base == "AgentDefinition":
-                name_val = _resolve_value(doc, kwargs.get("name"))
+                name = (definition_names.get((call["name"], line)) or [None]).pop(0)
+                # Third argument of the SDK's class. Without it, the subagent
+                # has the tools of the main agent.
+                own, whole = grant(kwargs.get("tools", args[2] if len(args) > 2 else None), line)
+                whole = whole and not call.get("unpacked") and not any(
+                    key in kwargs for key in _MORE_TOOLS)
                 agents.append({
-                    "name": name_val.strip() if isinstance(name_val, str) and name_val.strip() else "AgentDefinition",
+                    "name": name or "AgentDefinition",
                     "line": line or None,
                     "evidence": call["name"],
+                    "declared_name": name,
+                    "declared_name_status": "literal" if name else "unresolved",
+                    "own_tools": own,
+                    "own_tools_status": "known" if whole else "partial" if own else "unknown",
                 })
-                sub_tools = _resolve_value(doc, kwargs.get("tools"))
-                if isinstance(sub_tools, list):
-                    for entry in sub_tools:
-                        if not isinstance(entry, str) or not entry.strip():
-                            continue
-                        record = cc_permissions.classify_entry(
-                            entry, "allow", path, line=line, framework=self.name,
-                        )
-                        if record["tool"] and record["tool"] not in seen_tools:
-                            seen_tools.add(record["tool"])
-                            tools.append(record["tool"])
-                        capabilities.extend(
-                            cc_permissions.capabilities_for(
-                                record,
-                                evidence_prefix="claude agent sdk allowed_tools",
-                                framework=self.name,
-                            )
-                        )
 
         return {
             "framework": self.name,
