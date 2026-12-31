@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Added
+
+- **Azure Blob Storage clients are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `BlobServiceClient(...)` and `BlobServiceClient.from_connection_string(...)`
+  from `azure.storage.blob` created inside a tool body are now reported as that
+  tool's `cloud` `write` access. Other Azure services and lookalike or relative
+  modules are not reported.
+
 ## [2.25.0] - 2026-12-31
 
 ### Added

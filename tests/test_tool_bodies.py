@@ -1024,6 +1024,43 @@ def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
 
 
 @pytest.mark.parametrize(("imports", "call"), [
+    ("from azure.storage.blob import BlobServiceClient", "BlobServiceClient('https://acct.blob.core.windows.net')"),
+    ("from azure.storage.blob import BlobServiceClient", "BlobServiceClient.from_connection_string(conn)"),
+    ("from azure.storage.blob import BlobServiceClient as BSC", "BSC.from_connection_string(conn)"),
+    ("import azure.storage.blob", "azure.storage.blob.BlobServiceClient(conn)"),
+    ("import azure.storage.blob as blob", "blob.BlobServiceClient.from_connection_string(conn)"),
+])
+def test_azure_blob_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def delete_azure(conn):
+            return {call}.delete_container('backup')
+    """)
+    assert _attributed(report) == {"tool:delete-azure": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from azure.storage.queue import QueueServiceClient", "QueueServiceClient(conn)"),
+    ("from app import BlobServiceClient", "BlobServiceClient.from_connection_string(conn)"),
+    ("from app.azure.storage.blob import BlobServiceClient", "BlobServiceClient(conn)"),
+    ("from . import BlobServiceClient", "BlobServiceClient(conn)"),
+])
+def test_other_or_lookalike_azure_is_not_cloud_storage(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def fetch(conn):
+            return {call}
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
     ("import boto3", "boto3.client('dynamodb')"),
     ("import boto3", "boto3.client(service)"),
     ("from app import boto3", "boto3.client('s3')"),
