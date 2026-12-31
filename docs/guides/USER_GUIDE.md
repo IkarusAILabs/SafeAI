@@ -158,6 +158,7 @@ usage: safeai scan [-h] [--sarif SARIF] [--json JSON_PATH]
 | `--sarif` | string | `report.sarif` | SARIF output file path |
 | `--json` | string | — | JSON output file path |
 | `--csv` | string | — | CSV output file path, one row per finding |
+| `--markdown` | string | — | Standalone Markdown report output file path, every finding in a table |
 | `--html` | string | — | HTML report output path |
 | `--manifest` | string | — | Canonical KYA manifest output path |
 | `--rules` | string | built-in | Path to custom rules directory |
