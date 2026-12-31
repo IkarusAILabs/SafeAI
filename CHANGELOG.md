@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **AGENTS.md coding-agent instructions adapter (`agents_md`)**
+  ([#647](https://github.com/IkarusAILabs/SafeAI/issues/647)). Reads root
+  and nested `AGENTS.md` instruction files, discovers capabilities when shell
+  execution permission is granted rather than on ordinary build commands, and
+  reports findings consistent with `.cursorrules`.
 - **SharePoint and OneDrive access detection**
   ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
   `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365

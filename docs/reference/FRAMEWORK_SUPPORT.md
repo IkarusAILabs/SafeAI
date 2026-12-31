@@ -38,6 +38,7 @@ we deliberately do not overclaim coverage.
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
 | Azure AI Foundry | Configuration | Tools, models from YAML | Cloud | Minimal | Experimental |
 | Bedrock Agent | JSON agent definitions (Bedrock API keys, `AWS::Bedrock::Agent` in CloudFormation JSON, or an `actions` list in a config named for Bedrock) | Agent names; tools from `actions` and action groups | (minimal) | Minimal | Experimental |
+| AGENTS.md | File name (`AGENTS.md`, root or subfolder) | Coding-agent instruction files (free text) | Shell, filesystem, external APIs, databases, MCP | Minimal | Experimental |
 | Anthropic Python SDK | AST + imports (`anthropic`) | `@beta_tool`, `@beta_async_tool`, and `beta.messages.tool_runner` (plain `messages.create` without tools is ignored) | Shell, filesystem, external APIs, etc. (via tool bodies) | Minimal | Experimental |
 | Claude Agent SDK | AST + imports (`claude_agent_sdk`) | `ClaudeAgentOptions` (`allowed_tools`, `permission_mode`), subagents (`AgentDefinition`, named by their key in `agents`), `@tool` tools | Shell, filesystem, external APIs, MCP (via Claude Code tool model and tool bodies) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
