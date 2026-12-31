@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **SharePoint and OneDrive access detection**
+  ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
+  `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365
+  Python client: anchored imports of `office365.sharepoint`, `office365`
+  `sharepoint`, `office365.graph_client` and `office365.onedrive`, plus
+  `ClientContext(...)` with a SharePoint site URL, `GraphClient(...).me.drive`
+  and the `SharePointClient`/`OneDriveClient` client names. Bare mentions of
+  SharePoint or OneDrive in comments or prompts are not reported.
 - **Anthropic Python SDK adapter (`anthropic_sdk`)**
   ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
   files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`

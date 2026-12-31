@@ -227,6 +227,16 @@
   severity: medium
   owasp_llm: LLM06
 
+- id: CAP_sharepoint
+  description: SharePoint document access capability detected
+  severity: medium
+  owasp_llm: LLM06
+
+- id: CAP_onedrive
+  description: OneDrive document access capability detected
+  severity: medium
+  owasp_llm: LLM06
+
 - id: CAP_email
   description: Email integration capability detected
   severity: medium

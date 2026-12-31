@@ -67,6 +67,21 @@ CAP_PATTERNS = {
     ),
     "slack": re.compile(r"import slack|from slack|SlackClient|slack_sdk|slack\.WebClient|slack\.SocketModeClient", re.IGNORECASE),
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
+    # SharePoint and OneDrive through the Office365 Python client. Anchor the
+    # imports so a comment, prompt string or plain mention of the service name
+    # does not count; client names alone also need a use form.
+    "sharepoint": re.compile(
+        r"^[ \t]*(?:import|from)[ \t]+office365\.sharepoint\b"
+        r"|^[ \t]*from[ \t]+office365[ \t]+import[ \t]+sharepoint\b"
+        r"|\bClientContext\s*\([^\n]*sharepoint\.com"
+        r"|\bSharePointClient\b",
+        re.MULTILINE),
+    "onedrive": re.compile(
+        r"^[ \t]*(?:import|from)[ \t]+office365\.(?:graph_client|onedrive)\b"
+        r"|^[ \t]*from[ \t]+office365[ \t]+import[ \t]+(?:graph_client|onedrive)\b"
+        r"|\bGraphClient\s*\([^\n]*\)\s*\.me\.drive\b"
+        r"|\bOneDriveClient\b",
+        re.MULTILINE),
     # Imports and sending calls only: ``resend`` is also a common word, as in
     # ``resend_count`` or ``from app.codes import resend``.
     "email": re.compile(
@@ -245,6 +260,8 @@ RULE_BY_CAP = {
     "s3": "CAP_s3",
     "slack": "CAP_slack",
     "ms_teams": "CAP_ms_teams",
+    "sharepoint": "CAP_sharepoint",
+    "onedrive": "CAP_onedrive",
     "email": "CAP_email",
     "messaging": "CAP_messaging",
     "jira": "CAP_jira",
@@ -288,6 +305,8 @@ CATEGORY_BY_CAP = {
     "s3": "Cloud",
     "slack": "Collaboration",
     "ms_teams": "Collaboration",
+    "sharepoint": "Collaboration",
+    "onedrive": "Collaboration",
     "email": "Email",
     "messaging": "Messaging",
     "jira": "Collaboration",

@@ -466,6 +466,56 @@ card.text("Agent update: access granted")
 
 ---
 
+### CAP_sharepoint
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_sharepoint` |
+| **Name** | SharePoint Document Access Capability |
+| **Description** | SharePoint document access capability detected |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 6 |
+| **Detection** | Regex: anchored `import`/`from` of `office365.sharepoint` and `office365` `sharepoint` imports; `ClientContext(...)` with a `sharepoint.com` site URL; `SharePointClient`. A comment or prompt naming SharePoint does not match. |
+
+**Evidence example:**
+```python
+from office365.sharepoint.client_context import ClientContext
+site = ClientContext("https://example.sharepoint.com/sites/hr")
+```
+
+**Why it matters:** SharePoint sites often hold confidential documents. A client with site or tenant permissions can read, change or share content the agent should not reach.
+
+**Recommendation:** Scope credentials to the exact site or document library required, use read-only access where possible, and require approval before writes or sharing.
+
+---
+
+### CAP_onedrive
+
+| Field | Value |
+|-------|-------|
+| **Rule ID** | `CAP_onedrive` |
+| **Name** | OneDrive Document Access Capability |
+| **Description** | OneDrive document access capability detected |
+| **Severity** | Medium |
+| **OWASP LLM** | LLM06 |
+| **Risk Category** | Capability |
+| **Score Contribution** | 6 |
+| **Detection** | Regex: anchored `import`/`from` of `office365.graph_client` and `office365.onedrive`; `GraphClient(...).me.drive`; `OneDriveClient`. A comment or prompt naming OneDrive does not match. |
+
+**Evidence example:**
+```python
+from office365.graph_client import GraphClient
+drive = GraphClient(tenant="example").me.drive
+```
+
+**Why it matters:** A Microsoft Graph client with OneDrive access can read or modify a user's personal or shared files, exposing confidential documents or allowing destructive changes.
+
+**Recommendation:** Request only the minimum Graph scopes and drives needed, prefer read-only permissions, and require approval before file writes or deletions.
+
+---
+
 ### CAP_email
 
 | Field | Value |
