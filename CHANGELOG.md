@@ -47,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files importing `claude_agent_sdk`, reads `allowed_tools` and
   `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
   tool permission model, and attributes capabilities in `@tool(...)` function
-  bodies.
+  bodies. A subagent is listed by its key in `agents={"reviewer":
+  AgentDefinition(...)}`, with the tools its own definition lists.
 - **Imports inside functions, classes, `try` and `if` are read**
   ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
   tool body that uses a package imported below the top of the file is now
