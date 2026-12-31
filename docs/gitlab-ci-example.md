@@ -23,18 +23,20 @@ safeai:
     when: always
     paths:
       - safeai-reports/
+    expire_in: 1 week
 ```
 
 The job runs for merge requests and for commits on the default branch. If your file already defines `stages`, make sure `test` is one of them or change the job's `stage`.
 
 - `--no-registry` stops SafeAI from writing its local registry database, which a throwaway CI runner does not need.
 - `--sarif ""` turns off the SARIF file that SafeAI otherwise writes by default.
+- `expire_in` sets how long GitLab keeps the reports. Choose a period that fits your reviews.
 
-Change the pinned version only after reviewing the new release.
+Change the pinned version only after reviewing the new release, and do it in its own merge request, so that a scanner upgrade is not hidden in an unrelated change.
 
 ## What makes the job fail
 
-`--fail-on high` makes `safeai scan` exit with code 1 when it has a finding of **high or critical** severity, and GitLab marks the job as failed. This covers all such findings in the repository, not only the ones the merge request introduced; see [Compare with a baseline](#compare-with-a-baseline) to change that. A policy file in the repository (`.safeai/policy.yml`) can add further reasons to fail. Exit code 2 means the scan could not run as requested, for example because of an invalid option or an unreadable baseline. The job log says why.
+`--fail-on high` makes `safeai scan` exit with code 1 when it has a finding of **high or critical** severity, and GitLab marks the job as failed. This covers all such findings in the repository, not only the ones the merge request introduced; see [Compare with a baseline](#compare-with-a-baseline) to change that. Use `--fail-on critical` for a looser gate or `--fail-on medium` for a stricter one. A policy file in the repository (`.safeai/policy.yml`) can add further reasons to fail. Exit code 2 means the scan could not run as requested, for example because of an invalid option or an unreadable baseline. The job log says why.
 
 A failed job does not block merging on its own. To block it, enable **Settings > Merge requests > Pipelines must succeed** in your GitLab project.
 
@@ -72,5 +74,11 @@ This command exits with code 1 if there are critical findings, but it still writ
 ```
 
 The severity gate now fails only on **new or regressed** findings at high severity or above. The job reads the baseline from the branch being scanned, so a merge request can change it. Review any change to `safeai-manifest.json` carefully, and preferably update it in a separate merge request.
+
+## Notes
+
+- **No token needed:** the job only reads the checked-out repository. Do not pass a GitLab access token to the scan.
+- **Runners without internet access:** `pip install` downloads SafeAI from PyPI. On such a runner, install it from an internal package mirror.
+- **Agent in a subfolder:** scan the folder that you deploy, for example `safeai scan agents/support` instead of `safeai scan .`, and use the same folder when you create the baseline.
 
 See [CI Integration Guidance](ci-integration.md) for general advice.

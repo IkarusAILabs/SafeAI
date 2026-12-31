@@ -4,7 +4,21 @@ SafeAI can be used as a review gate for changes to an agent's declared capabilit
 
 ## Recommended pipeline
 
-Run a baseline scan on the default branch, store the approved baseline as a reviewed artifact, and compare pull requests against that baseline. A pull request should fail only when it introduces a new or regressed finding according to the repository's chosen policy. This keeps existing technical debt visible without making every unrelated change impossible to merge.
+Scan the default branch once, review the result, and commit it as `safeai-manifest.json`:
+
+```bash
+safeai scan . --no-registry --manifest safeai-manifest.json --sarif ""
+```
+
+This command exits with code 1 if there are critical findings, but it still writes the manifest.
+
+Then compare each pull request or merge request with the committed manifest:
+
+```bash
+safeai scan . --no-registry --baseline safeai-manifest.json --fail-on high --fail-on-new --html safeai-report.html --json safeai-report.json --sarif ""
+```
+
+A pull request should fail only when it introduces a new or regressed finding according to the repository's chosen policy. This keeps existing technical debt visible without making every unrelated change impossible to merge.
 
 ## Review boundaries
 
@@ -12,7 +26,7 @@ A generated report is evidence for review, not a substitute for review. Teams sh
 
 ## Reproducibility
 
-Pin the SafeAI version used by CI, record the input manifest path, and publish the machine-readable report alongside the human-readable summary. When a policy changes, update the baseline in a separate pull request so the reason for the change remains visible.
+Pin the SafeAI version used by CI, record the input manifest path, and publish the machine-readable report alongside the human-readable summary. When a policy changes, update `safeai-manifest.json` in a separate pull request so the reason for the change remains visible.
 
 ## Examples
 
