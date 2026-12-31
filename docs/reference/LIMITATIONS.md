@@ -46,6 +46,15 @@ cannot tell you is essential to using its results responsibly.
   same file it is reported as unattributed. In a helper imported from
   another file it can be missing from the authority comparison
   altogether, although the capability finding is still reported.
+- **Connections are followed only within one file** — a database
+  connection opened at the top of a file belongs to a tool in that file
+  that uses it. A connection passed in as an argument, set on `self`, or
+  imported from another file is not followed.
+- **Clients opened outside a tool are only partly followed** — a
+  `requests.Session()`, `httpx.Client()` or `httpx.AsyncClient()` opened
+  at the top of the same file is followed to a tool that calls a method
+  on it, with the mode that method implies. A client passed in as an
+  argument, set on `self`, or imported from another file is not followed.
 - **Unattributed authority is one bucket** — a second helper that gains a
   capability the bucket already holds, at the same access mode, does not
   show as a change.

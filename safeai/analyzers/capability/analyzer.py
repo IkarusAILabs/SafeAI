@@ -11,7 +11,11 @@ Operates in two passes:
 import ast
 import re
 
-from safeai.analysis.capabilities import PROCESS_CALLS
+from safeai.analysis.capabilities import (
+    PROCESS_CALLS,
+    STRIPE_CLIENT_SERVICES,
+    STRIPE_MONEY_CALLS,
+)
 from safeai.analysis.file_mentions import uses_no_file
 from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
@@ -145,30 +149,6 @@ def _subprocess_shell_calls(content):
             calls.append((node.lineno, " ".join(segment.split())[:200]))
     return sorted(calls)
 FILE_WRITE_RE = re.compile(r"\bopen\([^)]*[\"'](?:w|a|x)[bt+]?[\"']", re.IGNORECASE)
-
-# Stripe calls that move money, by resource. Reads such as
-# ``PaymentIntent.retrieve`` and ``Invoice.list`` are not here: listing
-# invoices is not paying one. Importing stripe alone is not reported
-# either, so only a call that charges, captures, refunds, transfers,
-# pays out or pays an invoice counts.
-STRIPE_MONEY_CALLS = {
-    "PaymentIntent": {"create", "confirm", "capture"},
-    "Charge": {"create", "capture"},
-    "Refund": {"create"},
-    "Transfer": {"create"},
-    "Payout": {"create"},
-    "Invoice": {"pay"},
-}
-# The same calls through a StripeClient, whose services are snake_case:
-# ``client.payment_intents.create(...)``.
-STRIPE_CLIENT_SERVICES = {
-    "payment_intents": {"create", "confirm", "capture"},
-    "charges": {"create", "capture"},
-    "refunds": {"create"},
-    "transfers": {"create"},
-    "payouts": {"create"},
-    "invoices": {"pay"},
-}
 
 
 def _stripe_payment_calls(content):

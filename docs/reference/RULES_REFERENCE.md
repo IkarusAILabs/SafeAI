@@ -235,7 +235,7 @@ conn = sqlite3.connect("customer_data.db")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 12 |
-| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
+| **Detection** | AST, import-resolved Stripe calls that move money: `PaymentIntent.create/confirm/capture`, `Charge.create/capture`, `Refund.create`, `Transfer.create`, `Payout.create` and `Invoice.pay`, including the `StripeClient` service forms such as `client.refunds.create(...)`. A Stripe payment call in a tool body is also reported as that tool's `payments` mutate access. Reads such as `PaymentIntent.retrieve` and `Invoice.list`, importing stripe alone, a project's own `stripe` module, and the word stripe in a comment, a string or a name such as `striped_rows` do not count |
 
 **Evidence example:**
 ```python
@@ -477,7 +477,7 @@ card.text("Agent update: access granted")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. Framework parsers: an email node of an n8n workflow |
+| **Detection** | Regex: imports of `smtplib`, `aiosmtplib`, `sendgrid`, `resend` and `@sendgrid/mail`; `smtplib.SMTP`, `SendGridAPIClient`, `resend.Emails`; the Gmail API's `messages().send(` and its `gmail.send` scope. An outbound email call in a tool body (`smtplib.SMTP`, `smtplib.SMTP_SSL`, `smtplib.LMTP`, `aiosmtplib.SMTP`/`send`, `sendgrid.SendGridAPIClient`, `resend.Emails.send`/`Batch.send`, resolved through imports) is also reported as that tool's `email` write access. Framework parsers: an email node of an n8n workflow |
 
 **Evidence example:**
 ```python
@@ -504,7 +504,7 @@ smtplib.SMTP("mail.example.com").send_message(message)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: imports of `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, and of the JavaScript packages `discord.js`, `node-telegram-bot-api`, `telegraf` and `twilio`; their clients, such as `telegram.Bot(`; addresses of the Telegram Bot API and of Discord webhooks |
+| **Detection** | Regex: imports of `discord`, `telegram`, `telebot`, `aiogram` and `twilio`, and of the JavaScript packages `discord.js`, `node-telegram-bot-api`, `telegraf` and `twilio`; their clients, such as `telegram.Bot(` (a client created in a tool body is also listed as that tool's `messaging` write access); addresses of the Telegram Bot API and of Discord webhooks |
 
 **Evidence example:**
 ```python
