@@ -2,8 +2,11 @@
 
 import os
 
+import pytest
+
 from safeai.engine.scan import run_scan
 from safeai.frameworks.claude_agent_sdk.parser import ClaudeAgentSdkParser
+from safeai.kya.enrich import build_agent_records
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "claude_agent_sdk")
 
@@ -94,3 +97,74 @@ def test_claude_agent_sdk_fixture_scan():
     assert surface["tool:bash"]["shell"] == "execute"
     assert surface["tool:write"]["filesystem"] == "write"
     assert surface["tool:run-check"]["shell_execution"] == "execute"
+
+
+def _agents(tmp_path, code):
+    path = tmp_path / "agent.py"
+    path.write_text("from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions\n\n" + code,
+                    encoding="utf-8")
+    parsed = ClaudeAgentSdkParser().parse(str(path), path.read_text(encoding="utf-8"))
+    return [a for a in parsed["agents"] if a["evidence"].endswith("AgentDefinition")]
+
+
+@pytest.mark.parametrize("code", [
+    ('o = ClaudeAgentOptions(agents={"reviewer": AgentDefinition(description="d", prompt="p"),'
+    ' "tester": AgentDefinition(description="d", prompt="p")})\n'),
+    ('team = {\n    "reviewer": AgentDefinition(description="d", prompt="p"),\n'
+    '    "tester": AgentDefinition(description="d", prompt="p"),\n}\n'
+    "o = ClaudeAgentOptions(agents=team)\n"),
+    'team = dict(reviewer=AgentDefinition("d", "p"), tester=AgentDefinition("d", "p"))\n',
+    ('team = {}\nteam["reviewer"] = AgentDefinition("d", "p")\n'
+    'team["tester"] = AgentDefinition("d", "p")\n'),
+    ('a = AgentDefinition("d", "p")\nb = AgentDefinition("d", "p")\n'
+    'o = ClaudeAgentOptions(agents={"tester": b, "reviewer": a})\n'),
+])
+def test_subagent_is_named_by_its_key(tmp_path, code):
+    agents = _agents(tmp_path, code)
+    assert {a["declared_name"] for a in agents} == {"reviewer", "tester"}
+    assert [a["name"] for a in agents] == [a["declared_name"] for a in agents]
+    assert {a["declared_name_status"] for a in agents} == {"literal"}
+
+
+@pytest.mark.parametrize("code", [
+    "def team(key):\n    return {key: AgentDefinition('d', 'p')}\n",
+    "a = AgentDefinition('d', 'p')\n",
+    "a = AgentDefinition('d', 'p')\nteam = {'one': a, 'two': a}\n",
+])
+def test_subagent_without_one_known_key_has_no_name(tmp_path, code):
+    [agent] = _agents(tmp_path, code)
+    assert agent["name"] == "AgentDefinition"
+    assert agent["declared_name"] is None
+    assert agent["declared_name_status"] == "unresolved"
+
+
+@pytest.mark.parametrize("arguments, tools, status", [
+    ('tools=["Read", "Bash"]', ["Bash", "Read"], "known"),
+    ('"d", "p", ["Read"]', ["Read"], "known"),
+    ('tools=["Read"], mcpServers=["db"]', ["Read"], "partial"),
+    ('tools=["Read", EXTRA]', ["Read"], "partial"),
+    ('description="d"', [], "unknown"),
+])
+def test_subagent_lists_its_own_tools(tmp_path, arguments, tools, status):
+    [agent] = _agents(tmp_path, f'team = {{"reviewer": AgentDefinition({arguments})}}\n')
+    assert (agent["own_tools"], agent["own_tools_status"]) == (tools, status)
+
+
+def test_registry_entry_per_subagent(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions\n\n"
+        "options = ClaudeAgentOptions(\n"
+        '    allowed_tools=["Read"],\n'
+        "    agents={\n"
+        '        "reviewer": AgentDefinition(description="d", prompt="p", tools=["Read"]),\n'
+        '        "tester": AgentDefinition(description="d", prompt="p", tools=["Bash"]),\n'
+        "    },\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    records = {r["name"]: r for r in build_agent_records(run_scan(str(tmp_path)), "project")}
+    assert {name: r["tools"] for name, r in records.items()} == {
+        "ClaudeAgentOptions": ["Read"], "reviewer": ["Read"], "tester": ["Bash"],
+    }
+    assert [c["name"] for c in records["reviewer"]["capabilities"]] == ["filesystem"]
+    assert "previous_agent_ids" not in records["reviewer"]

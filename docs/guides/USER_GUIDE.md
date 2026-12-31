@@ -158,6 +158,7 @@ usage: safeai scan [-h] [--sarif SARIF] [--json JSON_PATH]
 | `--sarif` | string | `report.sarif` | SARIF output file path |
 | `--json` | string | — | JSON output file path |
 | `--csv` | string | — | CSV output file path, one row per finding |
+| `--markdown` | string | — | Standalone Markdown report output file path, every finding in a table |
 | `--html` | string | — | HTML report output path |
 | `--manifest` | string | — | Canonical KYA manifest output path |
 | `--rules` | string | built-in | Path to custom rules directory |
@@ -566,7 +567,9 @@ files beside a Python agent are reported but do not fail the gate. Without
   Scala, Clojure, C#, F#, Visual Basic, Ruby, PHP, Swift, Dart, Elixir, Lua,
   Perl, R, Julia, C and C++, Python in `.pyw` and `.pyx` files, and notebooks
   (`.ipynb`) whose declared language is not Python. Python code cells in a
-  notebook are read; markdown cells and outputs are not.
+  notebook are read; markdown cells and outputs are not. A code cell that is
+  not Python, such as a `%%bash` cell, is listed as skipped and makes the
+  analysis `incomplete`.
 - **Not counted:** documents, images, styles, markup, lock files, SQL and shell
   scripts; type declarations (`.d.ts`) and minified files (`.min.js`);
   settings of JavaScript tools (`eslint.config.js`, `vite.config.ts`); and code

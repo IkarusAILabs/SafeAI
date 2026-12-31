@@ -423,12 +423,13 @@ class ScanOrchestrator:
                 if "not Python" in reason:
                     self.unread_source[".ipynb"] = self.unread_source.get(".ipynb", 0) + 1
                     self.unread_paths.append(relative)
-                self.diagnostics.append({
-                    "file": path,
-                    "stage": "source_read",
-                    "kind": "notebook_skipped",
-                    "error": reason,
-                })
+                else:
+                    self.diagnostics.append({
+                        "file": path,
+                        "stage": "source_read",
+                        "kind": "notebook_skipped",
+                        "error": reason,
+                    })
                 self.files.remove(path)
                 continue
             except Exception as exc:

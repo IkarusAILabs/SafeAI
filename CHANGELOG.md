@@ -9,6 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Claude Agent SDK authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case whose options allow only the built-in Read tool, with
+  hand-written canonical truth: filesystem read attributed to Read, and no
+  shell or write authority. The corpus now holds 85 cases.
+- **`safeai scan --markdown PATH`** writes a standalone Markdown report
+  of the findings (curated list item 11 in
+  [#1](https://github.com/IkarusAILabs/SafeAI/issues/1)). Unlike
+  `--pr-comment`, which is a short reviewer summary, this lists every
+  finding in a table, sorted by severity, then file and line. Secrets
+  are masked and message text is escaped so it cannot break the table
+  or be read as HTML.
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. Steps carry no file of their own, so their paths match the
+  finding's shortened path instead of the absolute scan path. A report
+  written before `code_flow` existed still gets its path from the
+  finding's evidence string.
+- **Cloud storage in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates an S3 client or resource with `boto3` is listed with `cloud`
+  access. It counts as `read` only when every use of the client is a
+  direct call of a read method such as `get_object`, `list_objects_v2`,
+  `head_object` or `download_file`; returning the client, passing it
+  on, using a resource, or calling anything else counts as `write`.
+  Other AWS services, a service name known only at run time, and a
+  project's own `boto3` module do not count. Existing baselines can
+  show this as new access once.
+- **Python code in Jupyter notebooks is read**
+  ([#604](https://github.com/IkarusAILabs/SafeAI/issues/604)): code cells
+  in `.ipynb` files go through the same analysis as `.py` files, so a tool
+  with shell access in a notebook is reported like the same code in a
+  Python file. Markdown cells and cell outputs are not read, and each
+  cell is checked on its own: valid Python is kept as written, magic and
+  shell lines (including ones continued with a backslash) are left out,
+  and a cell in another language or a cell that is not valid Python is
+  listed as skipped with its cell number while the rest of the notebook
+  is still read. Findings point at the line of the code in the `.ipynb`
+  file, or line 1 for a notebook saved as a single line. Jupyter's
+  `.ipynb_checkpoints` copies are not scanned. A broken or non-Python
+  notebook is listed as skipped with the reason. Existing baselines can
+  show new agents and access from notebooks once.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
@@ -42,7 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files importing `claude_agent_sdk`, reads `allowed_tools` and
   `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
   tool permission model, and attributes capabilities in `@tool(...)` function
-  bodies.
+  bodies. A subagent is listed by its key in `agents={"reviewer":
+  AgentDefinition(...)}`, with the tools its own definition lists.
 - **Imports inside functions, classes, `try` and `if` are read**
   ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
   tool body that uses a package imported below the top of the file is now
@@ -72,21 +119,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StripeClient` service equivalents) in a tool body are listed as that tool's
   `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
   Existing baselines can show this as new access once.
-
-- **Python code in Jupyter notebooks is read**
-  ([#604](https://github.com/IkarusAILabs/SafeAI/issues/604)): code cells
-  in `.ipynb` files go through the same analysis as `.py` files, so a tool
-  with shell access in a notebook is reported like the same code in a
-  Python file. Markdown cells and cell outputs are not read, and each
-  cell is checked on its own: valid Python is kept as written, magic and
-  shell lines (including ones continued with a backslash) are left out,
-  and a cell in another language or a cell that is not valid Python is
-  listed as skipped with its cell number while the rest of the notebook
-  is still read. Findings point at the line of the code in the `.ipynb`
-  file, or line 1 for a notebook saved as a single line. Jupyter's
-  `.ipynb_checkpoints` copies are not scanned. A broken or non-Python
-  notebook is listed as skipped with the reason. Existing baselines can
-  show new agents and access from notebooks once.
 
 ## [2.24.0] - 2026-12-30
 

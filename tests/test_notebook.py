@@ -298,3 +298,12 @@ def test_single_line_notebook_findings_use_line_1(tmp_path):
              if f.get("rule_id") == "CAP_shell" and f.get("file") == "agent.ipynb"]
     assert shell
     assert {f["line"] for f in shell} == {1}
+
+
+def test_notebook_in_another_language_beside_python_is_no_gap(tmp_path):
+    """Like other unread source, it is counted and does not fail a strict gate."""
+    (tmp_path / "agent.py").write_text("x = 1\n", encoding="utf-8")
+    write_notebook(tmp_path / "stats.ipynb", [code_cell(["x <- 1\n"])], language="R")
+    completeness = run_scan(str(tmp_path))["analysis_completeness"]
+    assert completeness["status"] == "complete"
+    assert completeness["unread_source"]["by_type"] == {".ipynb": 1}

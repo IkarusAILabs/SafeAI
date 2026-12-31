@@ -1,7 +1,16 @@
 {
   "case": "terraform/attachment_chain",
-  "notes": "Role -> attachment -> policy -> statement chain resolves to a role grant; still unlinked without workload/config evidence.",
+  "notes": "Role -> attachment -> policy -> statement chain resolves to a role grant; still unlinked without workload/config evidence. store_report is listed with cloud write access because it calls put_object.",
   "tools": [
+    {
+      "tool_key": "tool:store-report",
+      "capabilities": [
+        {
+          "name": "cloud",
+          "access_mode": "write"
+        }
+      ]
+    },
     {
       "tool_key": "unknown:unattributed",
       "capabilities": [
@@ -36,7 +45,7 @@
     }
   ],
   "verdicts": {
-    "aws:s3": "UNKNOWN"
+    "aws:s3": "UNVERIFIED_LINK"
   },
   "must_fire": [
     "CAP_s3"
@@ -67,7 +76,14 @@
         "name": null
       }
     ],
-    "tools": [],
+    "tools": [
+      {
+        "id": "store_report",
+        "name": "store_report",
+        "kind": "tool",
+        "attributable": true
+      }
+    ],
     "capabilities": [
       {
         "tool": null,
@@ -80,6 +96,12 @@
         "capability": "planner_chain",
         "access_mode": "read",
         "attribution": "unresolved"
+      },
+      {
+        "tool": "store_report",
+        "capability": "cloud",
+        "access_mode": "write",
+        "attribution": "attributed"
       }
     ],
     "identities": [
@@ -103,14 +125,22 @@
         "resolution": "resolved"
       }
     ],
-    "relationships": [],
+    "relationships": [
+      {
+        "type": "tool_has_capability",
+        "tool": "store_report",
+        "capability": "cloud",
+        "access_mode": "write",
+        "resolvable": true
+      }
+    ],
     "authority_statements": [
       {
         "capability": "s3",
         "domain": "aws:s3",
         "identity": "agent-role",
         "resource": "arn:aws:s3:::agent-bucket/*",
-        "outcome": "UNKNOWN"
+        "outcome": "UNVERIFIED_LINK"
       }
     ],
     "unknown_expectations": [

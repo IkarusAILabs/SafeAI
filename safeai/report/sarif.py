@@ -4,9 +4,13 @@ Converts SafeAI findings into the SARIF format compatible with
 GitHub Advanced Security, Azure DevOps, and other SARIF consumers.
 Each finding becomes a SARIF result with OWASP LLM attribution
 and SafeAI-specific properties (risk category, confidence,
-remediation, etc.).
+remediation, etc.). A finding that carries a ``code_flow`` (the
+data-flow analyzer's source to sink steps) also gets a SARIF
+``codeFlows`` entry, so a consumer can show the path, not only
+the sink line.
 """
 
+import re
 
 from safeai.kya.util import redact_document
 from safeai.report.json_report import dump_json_atomic
@@ -35,6 +39,104 @@ SECURITY_SEVERITY = {
 def _severity(finding):
     """The finding's severity in the shared vocabulary; an unknown one counts as ``info``."""
     return SEVERITIES[rank(finding.get("severity"))]
+
+
+#: The evidence string the data-flow analyzer wrote before findings carried
+#: a structured ``code_flow``: ``source:var@L1 -> call:name()@L2 -> sink:shell@L3``.
+_EVIDENCE_FLOW_RE = re.compile(
+    r"^source:(?P<source>.+?)@L(?P<source_line>\d+)"
+    r"(?: -> call:(?P<call>.+?)\(\)@L(?P<call_line>\d+))?"
+    r" -> sink:(?P<sink>.+?)@L(?P<sink_line>\d+)$"
+)
+
+#: SARIF threadFlowLocation kinds per step kind. ``taint`` and ``call`` are
+#: the kinds SARIF 2.1.0 defines for this; anything else is left untagged.
+_STEP_KINDS = {
+    "source": ["taint"],
+    "call": ["call", "taint"],
+    "sink": ["taint"],
+}
+
+
+def _evidence_steps(finding):
+    """Code-flow steps parsed from a data-flow finding's evidence string.
+
+    Reports written before findings carried ``code_flow`` still hold the
+    whole path in that string, in one file, so the SARIF writer can
+    recover it instead of dropping the path on the floor.
+    """
+    match = _EVIDENCE_FLOW_RE.match(str(finding.get("evidence") or ""))
+    if not match:
+        return []
+    steps = [{
+        "kind": "source",
+        "line": int(match.group("source_line")),
+        "label": f"Untrusted input '{match.group('source')}'",
+    }]
+    if match.group("call"):
+        steps.append({
+            "kind": "call",
+            "line": int(match.group("call_line")),
+            "label": f"Passed to {match.group('call')}()",
+        })
+    steps.append({
+        "kind": "sink",
+        "line": int(match.group("sink_line")),
+        "label": f"{match.group('sink')} sink",
+    })
+    return steps
+
+
+def _code_flows(finding):
+    """The SARIF ``codeFlows`` for one finding, or ``None`` when it has no path.
+
+    Steps come from the finding's ``code_flow`` list of
+    ``{"kind", "file", "line", "label"}`` dicts, falling back to the
+    data-flow evidence string. A step needs a positive line number; its
+    file defaults to the finding's file. Fewer than two usable steps is
+    not a flow, so no entry is emitted rather than a one-point path.
+    """
+    steps = finding.get("code_flow")
+    if not isinstance(steps, list) or not steps:
+        steps = _evidence_steps(finding)
+
+    locations = []
+    seen = set()
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        line = step.get("line")
+        if not isinstance(line, int) or isinstance(line, bool) or line < 1:
+            continue
+        uri = str(step.get("file") or finding.get("file") or "")
+        if not uri:
+            continue
+        label = str(step.get("label") or step.get("kind") or "step")
+        key = (uri, line, label)
+        if key in seen:
+            continue
+        seen.add(key)
+        entry = {
+            "location": {
+                "physicalLocation": {
+                    "artifactLocation": {"uri": uri},
+                    "region": {"startLine": line},
+                },
+                "message": {"text": label},
+            },
+            "importance": "important",
+        }
+        kinds = _STEP_KINDS.get(step.get("kind"))
+        if kinds:
+            entry["kinds"] = kinds
+        locations.append(entry)
+
+    if len(locations) < 2:
+        return None
+    # The ends of the path are the points a reader must not miss.
+    locations[0]["importance"] = "essential"
+    locations[-1]["importance"] = "essential"
+    return [{"threadFlows": [{"id": "dataflow", "locations": locations}]}]
 
 
 def write_sarif(report, path):
@@ -90,6 +192,9 @@ def write_sarif(report, path):
             result["partialFingerprints"] = {"safeaiFindingFingerprint": f["fingerprint"]}
         if f.get("status"):
             result.setdefault("properties", {})["status"] = f["status"]
+        code_flows = _code_flows(f)
+        if code_flows:
+            result["codeFlows"] = code_flows
         results.append(result)
 
     sarif = {
