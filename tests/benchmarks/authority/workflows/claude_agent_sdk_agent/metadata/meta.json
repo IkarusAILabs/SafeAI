@@ -1,1 +1,1 @@
-{"case": "workflows/claude_agent_sdk_agent", "category": "workflows", "description": "Claude Agent SDK researcher subagent allowing only the built-in Read tool; filesystem read attributed to Read, no shell or write authority.", "version": "v2.6"}
+{"case": "workflows/claude_agent_sdk_agent", "category": "workflows", "description": "Claude Agent SDK options allowing only the built-in Read tool; filesystem read attributed to Read, no shell or write authority.", "version": "v2.6"}

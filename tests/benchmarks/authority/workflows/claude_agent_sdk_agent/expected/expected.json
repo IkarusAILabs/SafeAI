@@ -1,22 +1,16 @@
 {
-  "agents": [
-    {
-      "framework": "claude_agent_sdk",
-      "name": "researcher"
-    }
-  ],
   "annotation": {
     "basis": "human_reviewed_source",
     "confidence": "high",
     "derivation": "independent_annotation",
-    "rationale": "Hand-reviewed from the case input: the researcher AgentDefinition allows only the built-in Read tool, which reads files. No other tool, shell, network or write authority is declared, so filesystem read on Read is the only capability truth."
+    "rationale": "Hand-reviewed from the case input: ClaudeAgentOptions allows only the built-in Read tool, which reads files. No other tool, shell, network or write authority is declared, so filesystem read on Read is the only capability truth."
   },
   "canonical": {
     "agents": [
       {
-        "id": "claude_agent_sdk:researcher",
+        "id": "claude_agent_sdk:unnamed-1",
         "framework": "claude_agent_sdk",
-        "name": "researcher"
+        "name": null
       }
     ],
     "capabilities": [
@@ -57,7 +51,7 @@
     "CAP_shell",
     "CAP_subprocess_shell"
   ],
-  "notes": "Claude Agent SDK researcher subagent allowing only the built-in Read tool: filesystem read attributed to Read. No shell, network or write authority is declared.",
+  "notes": "Claude Agent SDK options allowing only the built-in Read tool: filesystem read attributed to Read. No shell, network or write authority is declared.",
   "tools": [
     {
       "capabilities": [
