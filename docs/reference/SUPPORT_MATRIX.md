@@ -24,6 +24,7 @@
 |-----------|---------|---------|--------------|
 | Azure AI Foundry | `azure_foundry` | AzureFoundry framework | Python imports |
 | Bedrock Agent | `bedrock_agent` | Bedrock Agent framework | Python imports |
+| Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
 | CrewAI | `crewai` | CrewAI framework | Python imports |
 | Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules` |
@@ -53,6 +54,7 @@
 | Terminal | (default) | Human-readable terminal output |
 | JSON | `--json PATH` | Machine-readable JSON report |
 | CSV | `--csv PATH` | One row per finding, for spreadsheets and SIEM import |
+| Markdown | `--markdown PATH` | Standalone report with every finding in a table, sorted by severity |
 | SARIF 2.1.0 | `--sarif PATH` | GitHub Advanced Security format |
 | HTML | `--html PATH` | Self-contained interactive report |
 | PR Comment | `--pr-comment-path PATH` | Reviewer-facing escalation summary |

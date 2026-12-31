@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Claude Agent SDK authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case whose options allow only the built-in Read tool, with
+  hand-written canonical truth: filesystem read attributed to Read, and no
+  shell or write authority. The corpus now holds 85 cases.
+- **`safeai scan --markdown PATH`** writes a standalone Markdown report
+  of the findings (curated list item 11 in
+  [#1](https://github.com/IkarusAILabs/SafeAI/issues/1)). Unlike
+  `--pr-comment`, which is a short reviewer summary, this lists every
+  finding in a table, sorted by severity, then file and line. Secrets
+  are masked and message text is escaped so it cannot break the table
+  or be read as HTML.
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. Steps carry no file of their own, so their paths match the
+  finding's shortened path instead of the absolute scan path. A report
+  written before `code_flow` existed still gets its path from the
+  finding's evidence string.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
@@ -42,7 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files importing `claude_agent_sdk`, reads `allowed_tools` and
   `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
   tool permission model, and attributes capabilities in `@tool(...)` function
-  bodies.
+  bodies. A subagent is listed by its key in `agents={"reviewer":
+  AgentDefinition(...)}`, with the tools its own definition lists.
 - **Imports inside functions, classes, `try` and `if` are read**
   ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
   tool body that uses a package imported below the top of the file is now
@@ -72,17 +95,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StripeClient` service equivalents) in a tool body are listed as that tool's
   `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
   Existing baselines can show this as new access once.
-
-- **SARIF results carry the data-flow path as `codeFlows`**
-  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
-  Data-flow findings now record their source, call and sink steps in a
-  `code_flow` field, and the SARIF writer emits them as a thread flow
-  with the source and sink marked essential, so a SARIF consumer can
-  show how untrusted input reaches the sink instead of only the sink
-  line. Steps carry no file of their own, so their paths match the
-  finding's shortened path instead of the absolute scan path. A report
-  written before `code_flow` existed still gets its path from the
-  finding's evidence string.
 
 ## [2.24.0] - 2026-12-30
 

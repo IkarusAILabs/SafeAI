@@ -128,7 +128,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 24 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 25 AI agent frameworks (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 22 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -165,7 +165,7 @@ File Collection — Python, YAML, JSON, .prompt, and .claude configs;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
-Framework Detection — 24 parsers (AST + config + regex), all run on all files;
+Framework Detection — 25 parsers (AST + config + regex), all run on all files;
                      import graph and dependency manifests
     │
     ▼
@@ -415,6 +415,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `--sarif` | `report.sarif` | SARIF output path (empty string to skip) |
 | `--json` | — | JSON output path |
 | `--csv` | — | CSV output path, one row per finding |
+| `--markdown` | — | Standalone Markdown report output path, every finding in a table |
 | `--html` | — | HTML report output path |
 | `--manifest` | — | Canonical KYA manifest output path (`safeai-manifest.json`) |
 | `--ocsf` | — | Write findings and authority changes as OCSF 1.9.0 events (JSON Lines). File only; see [docs/exports](docs/exports/README.md) |
