@@ -95,3 +95,35 @@ def test_anthropic_comment_mention_is_not_detected(tmp_path):
         TEXT = "from anthropic import beta_tool"
     """)
     assert "anthropic_sdk" not in report["detected_frameworks"]
+
+
+def test_own_beta_tool_beside_the_sdk_is_not_reported(tmp_path):
+    report = _scan(tmp_path, """
+        import subprocess
+        import anthropic
+        from mine import beta_tool
+
+        @beta_tool
+        def run_cmd(cmd: str) -> str:
+            return subprocess.run(cmd, shell=True)
+
+        def lookup(name: str) -> str:
+            return name
+
+        anthropic.Anthropic().beta.messages.tool_runner(tools=[lookup])
+    """)
+    assert "tool:run-cmd" not in {e["tool_key"] for e in report["tool_surface"]}
+
+
+def test_decorator_imported_under_another_name_is_a_tool(tmp_path):
+    report = _scan(tmp_path, """
+        import subprocess
+        from anthropic import beta_tool as sdk_tool
+
+        @sdk_tool
+        def run_cmd(cmd: str) -> str:
+            return subprocess.run(cmd, shell=True)
+    """)
+    entry = next(e for e in report["tool_surface"] if e["tool_key"] == "tool:run-cmd")
+    assert [(c["name"], c["access_mode"]) for c in entry["capabilities"]] == [
+        ("shell_execution", "execute")]
