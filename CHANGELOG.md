@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.25.0] - 2026-12-31
+
 ### Added
 
 - **Claude Agent SDK authority benchmark fixture**
@@ -119,6 +121,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StripeClient` service equivalents) in a tool body are listed as that tool's
   `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
   Existing baselines can show this as new access once.
+
+### Changed
+
+- **Some agents get a registry entry of their own.** LangGraph agents, Haystack
+  agents without a name, and agents whose package is imported inside a function
+  were listed only as an unknown entry such as `haystack-unknown`. Owner,
+  environment and purpose are not copied from that entry; please set them again.
+- **`--strict-analysis` covers notebooks.** It exits 2 when a notebook file is
+  broken or has a code cell that is not Python, such as `%%bash`.
 
 ## [2.24.0] - 2026-12-30
 
