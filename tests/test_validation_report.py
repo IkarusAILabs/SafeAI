@@ -76,7 +76,7 @@ def test_agent_scores():
         (str(found["applicable"]), str(found["correct"]))}
     assert _all(r"(\d+) of the \d+ have a name, and SafeAI gives (\d+) of") == {
         (str(named["applicable"]), str(named["correct"]))}
-    assert _all(r"The other (\d+) are LangChain agents") == {
+    assert _all(r"The other (\d+) are agents without a name") == {
         str(found["applicable"] - named["applicable"])}
     assert _all(r"agents (\d+/\d+), tools") == {
         f"{found['correct']}/{found['applicable']}"}
