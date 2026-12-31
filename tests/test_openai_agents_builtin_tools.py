@@ -100,3 +100,15 @@ def test_adding_local_shell_tool_triggers_escalation_gate(tmp_path):
         "--baseline", str(baseline),
         "--fail-on-escalation", "medium",
     ]) == 1
+
+
+def test_own_agents_package_is_not_the_sdk(tmp_path):
+    package = tmp_path / "agents"
+    package.mkdir()
+    (package / "__init__.py").write_text("class LocalShellTool:\n    pass\n", encoding="utf-8")
+    report = _scan(tmp_path, """
+        from agents import LocalShellTool
+
+        tools = [LocalShellTool()]
+    """, name="main.py")
+    assert _attributed(report) == {}

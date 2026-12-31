@@ -166,7 +166,9 @@ class OpenAIAgentsParser:
                     capabilities.append(make_capability("multi_agent", "Multi-Agent", self.name, call["name"], confidence=0.75, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))
             if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
-            if resolved and (resolved == "agents" or resolved.startswith("agents.")):
+            # A definition found in the scanned files belongs to the project's own
+            # ``agents`` package, not to the SDK.
+            if resolved and resolved.startswith("agents.") and not origin.get("file"):
                 class_name = resolved.rsplit(".", 1)[-1]
                 builtin = _BUILTIN_TOOL_CAPABILITIES.get(class_name)
                 if builtin is not None:
