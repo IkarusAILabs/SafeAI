@@ -148,10 +148,10 @@ chore: update dependency versions
 
 We are grateful to everyone who contributes to SafeAI.
 
-This list names contributors whose code has a significant effect on what SafeAI
-finds, decides or offers, such as a framework adapter, a new detection or a new
-report. Tests, documentation and smaller fixes are just as welcome; all work is
-in the
+This list names contributors with more than one merged pull request whose code
+has a significant effect on what SafeAI finds, decides or offers, such as a
+framework adapter, a new detection or a new report. Single contributions, tests,
+documentation and smaller fixes are just as welcome; all work is in the
 [merged pull requests](https://github.com/IkarusAILabs/SafeAI/pulls?q=is%3Apr+is%3Amerged).
 
 | Contributor | Contributions |
@@ -163,25 +163,13 @@ in the
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, LangGraph file access fix (PRs #412, #419) |
 | [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Python code in Jupyter notebooks, payment detection, database, HTTP, messaging and S3 access linked to the tool that uses it, unsafe pickle and YAML loads, Markdown report and data-flow paths in SARIF, safety checks for tools written as classes, detection of well-known API key formats (PRs #546, #547, #549, #552, #620, #621, #622, #633, #634, #635, #636, #637, #639, #640) |
 | [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, tool calls and imports resolved correctly for smolagents, payment and email access linked to the tool that uses it (PRs #497, #498, #506, #507, #511, #631, #632) |
-| [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config adapters (PR #159) |
-| [@firefly293](https://github.com/firefly293) | Tools registered in code with an agent or MCP server are no longer reported as orphans (PR #539) |
-| [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
 | [@Golden007-prog](https://github.com/Golden007-prog) | HTML report of the authority benchmark (PRs #239, #240) |
-| [@zok213](https://github.com/zok213) | smolagents adapter (PR #500) |
 | [@Aming9303](https://github.com/Aming9303) | `safeai init` and `safeai registry components` commands (PRs #82, #83) |
-| [@qwerty0024](https://github.com/qwerty0024) | Output folders checked before the scan starts (PR #470) |
-| [@anjalisrgi](https://github.com/anjalisrgi) | Access modes read from whole words in a tool name, so read-only tools are no longer reported as write or execute (PR #453) |
-| [@manuacharya](https://github.com/manuacharya) | Strands Agents adapter (PR #496) |
 | [@qianeric-backup](https://github.com/qianeric-backup) | CSV report (PR #462) |
-| [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
-| [@yugaaank](https://github.com/yugaaank) | Detection of Docker, Kubernetes, Redis, S3, Slack, Jira, browser and Google Cloud access (PR #2) |
 | [@drdixit](https://github.com/drdixit) | Imports inside functions, classes, `try` and `if` are read, detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541, #630) |
 | [@moaedsamer](https://github.com/moaedsamer) | Shell access of a tool found by its calls instead of its text, S3 no longer reported for every use of `boto3` (PRs #528, #531) |
 | [@isMeeet](https://github.com/isMeeet) | Claude Agent SDK adapter, LangGraph and Haystack agents listed with and without a name (PRs #627, #628, #629) |
-| [@divya234-hue](https://github.com/divya234-hue) | LlamaIndex agents listed whichever agent class they are made with (PR #619) |
-| [@DBrotkatze](https://github.com/DBrotkatze) | SafeAI's own JSON reports are no longer scanned as project files (PR #607) |
 | [@shubham17290](https://github.com/shubham17290) | Detection of commands run over SSH and of more database clients (PRs #608, #609) |
-| [@k9ddo](https://github.com/k9ddo) | Detection of agents that can send messages with Discord, Telegram or Twilio (PR #610) |
 
 Your contributions help make AI safer for everyone. Thank you!
 
