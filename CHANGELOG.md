@@ -12,11 +12,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SharePoint and OneDrive access detection**
   ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
   `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365
-  Python client: anchored imports of `office365.sharepoint`, `office365`
-  `sharepoint`, `office365.graph_client` and `office365.onedrive`, plus
-  `ClientContext(...)` with a SharePoint site URL, `GraphClient(...).me.drive`
-  and the `SharePointClient`/`OneDriveClient` client names. Bare mentions of
-  SharePoint or OneDrive in comments or prompts are not reported.
+  Python client: imports of `office365.sharepoint` and `office365.onedrive`,
+  `ClientContext(...)` with a SharePoint site URL, and a Graph client in a file
+  that uses a drive. A Graph client that only sends mail, and mentions of
+  SharePoint or OneDrive in comments or prompts, are not reported.
+- **Cursor `.cursor/rules/*.mdc` rule files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  `.mdc` files under `.cursor/rules/` are now discovered and parsed by the
+  `cursorrules` adapter (splitting leading `---` YAML frontmatter and scanning
+  the instruction text for capabilities and MCP references), while unrelated
+  Markdown files such as `README.md` remain skipped.
+- **OpenAI Agents SDK `ShellTool` and `ApplyPatchTool` are recognised**
+  ([#669](https://github.com/IkarusAILabs/SafeAI/issues/669)). `ShellTool`
+  (`shell_execution: execute`, the same capabilities as `LocalShellTool`) and
+  `ApplyPatchTool` (`filesystem_access: write`) are resolved through imports,
+  including aliases, and listed on the tool surface. Project-defined classes
+  with those names are ignored.
+- **Supabase, BigQuery and Redis are linked to the tool that uses them**
+  ([#672](https://github.com/IkarusAILabs/SafeAI/issues/672)). A connection
+  opened in a tool body with `supabase.create_client`,
+  `google.cloud.bigquery.Client`, `redis.Redis` or `redis.from_url` (also from
+  `redis.asyncio`) is now reported as that tool's `databases` write access. A
+  project's own module with the same name is not reported. Existing baselines
+  can show new access once.
 - **Anthropic Python SDK adapter (`anthropic_sdk`)**
   ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
   files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`

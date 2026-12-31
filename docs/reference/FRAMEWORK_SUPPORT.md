@@ -32,7 +32,7 @@ we deliberately do not overclaim coverage.
 | LangChain | AST + metadata + regex | Agents, chains, tools, memory, models | Shell, memory, planner | Partial | Partial |
 | Semantic Kernel | AST + metadata + regex | Workflows, plugins, memory, models, skills | Shell, memory, planner | Partial | Partial |
 | smolagents | AST + imports | Agents (`CodeAgent`, `ToolCallingAgent`, `MultiStepAgent`), `@tool` / `Tool` tools, models | Code execution (Shell), browser, external APIs | Minimal | Experimental |
-| OpenAI Agents SDK | AST + metadata + regex | Agents, tools, ready-made tools (`LocalShellTool`, `CodeInterpreterTool`, `ComputerTool`, `WebSearchTool`, `FileSearchTool`, `HostedMCPTool`), handoffs, MCP | Multi-agent, delegation, MCP, shell, code execution, browser, external APIs, RAG | Partial | Partial |
+| OpenAI Agents SDK | AST + metadata + regex | Agents, tools, ready-made tools (`LocalShellTool`, `ShellTool`, `ApplyPatchTool`, `CodeInterpreterTool`, `ComputerTool`, `WebSearchTool`, `FileSearchTool`, `HostedMCPTool`), handoffs, MCP | Multi-agent, delegation, MCP, shell, code execution, browser, external APIs, RAG, filesystem write | Partial | Partial |
 | Pydantic AI | AST imports (`pydantic_ai*`) | Agents (`Agent`), models, tools (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) | External APIs, shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
 | Strands Agents | AST imports (`strands`) | Agents (`Agent`), registered tools, custom tool names, ready-made tools, static tool lists | Shell, filesystem, HTTP (via shared tool bodies) | Minimal | Experimental |
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
@@ -48,7 +48,7 @@ we deliberately do not overclaim coverage.
 | LlamaIndex | AST + imports | Agents, tools, indexes, models | RAG, databases, external APIs | Minimal | Experimental |
 | Dify | YAML/JSON + references | Workflows, agents, tools, models | Shell, databases, external APIs | Minimal | Experimental |
 | n8n | Workflow JSON (n8n node types) + Python references outside comments | Workflows, nodes, connections | Shell, databases, email, external APIs | Minimal | Experimental |
-| Cursor (.cursorrules) | Filename + JSON/YAML/free text | Declared tools, model | Shell, filesystem, external APIs, databases | Minimal | Experimental |
+| Cursor (.cursorrules, .cursor/rules/*.mdc) | Filename + JSON/YAML/frontmatter/free text | Declared tools, model | Shell, filesystem, external APIs, databases | Minimal | Experimental |
 | Windsurf (.windsurfrules) | Filename + JSON/YAML/free text | Declared tools, model | Shell, filesystem, external APIs, databases | Minimal | Experimental |
 | OpenClaw config | Filename + JSON/YAML/free text | Declared tools, model, MCP servers | Shell, filesystem, external APIs, databases, MCP | Minimal | Experimental |
 | GitHub Copilot instructions | Filename + Markdown/frontmatter/YAML | Declared tools, model, MCP servers | Shell, filesystem, external APIs, databases, MCP | Minimal | Experimental |
@@ -563,7 +563,7 @@ the community and cover the most common patterns for each framework.
 | LlamaIndex | `tests/test_llamaindex_framework.py` | `tests/fixtures/llamaindex/representative/agent.py` | Agent, tool, index, and model detection |
 | CrewAI | `tests/test_crewai_framework.py` | `tests/fixtures/crewai/representative/crew.py` | `Agent`, `Task`, tool, and model detection |
 | Claude Code | `tests/test_claude_code_deep.py` | `tests/fixtures/claude_code/` (`minimal`, `permissive`, `slash_injection`, `subagent_escalation`, `malformed`, `compatibility`) | Deep settings permissions, wildcards, bypass flags, shadowed denies, slash command shell/arg injection, subagent escalation, lifecycle hooks, and lenient JSON parsing |
-| Cursor (.cursorrules) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/free-text config parsing, tool/model extraction, capability scanning, unrestricted grants, MCP references |
+| Cursor (.cursorrules, .cursor/rules/*.mdc) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/frontmatter/free-text config parsing, `.cursor/rules/*.mdc` support, tool/model extraction, capability scanning, unrestricted grants, MCP references |
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing, tool grants, capability scanning, and MCP references |
 | Pydantic AI | `tests/test_pydantic_ai_framework.py` | `tests/fixtures/pydantic_ai/representative/agent.py` | `pydantic_ai` agent/model/tool detection (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) and tool-body capability attribution |

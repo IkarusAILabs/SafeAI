@@ -211,7 +211,7 @@ response = requests.get("https://api.example.com")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count). A connection opened in a tool body (`sqlite3.connect`, `psycopg2.connect`, `sqlalchemy.create_engine` and the like, resolved through imports) is also reported as that tool's `databases` write access |
+| **Detection** | Regex: `sqlite3`, `psycopg2`, `mysql`, `postgres`, `sqlalchemy`; imports and typical calls of `asyncpg`, `psycopg` (version 3), `pymongo`, `motor` and `duckdb` (comments, strings and names such as `motor_speed` do not count). A connection opened in a tool body (`sqlite3.connect`, `psycopg2.connect`, `sqlalchemy.create_engine`, `supabase.create_client`, `google.cloud.bigquery.Client`, `redis.Redis`, `redis.from_url` and the like, also from `redis.asyncio`, resolved through imports) is also reported as that tool's `databases` write access |
 
 **Evidence example:**
 ```python
@@ -477,7 +477,7 @@ card.text("Agent update: access granted")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 6 |
-| **Detection** | Regex: anchored `import`/`from` of `office365.sharepoint` and `office365` `sharepoint` imports; `ClientContext(...)` with a `sharepoint.com` site URL; `SharePointClient`. A comment or prompt naming SharePoint does not match. |
+| **Detection** | Regex: anchored `import`/`from` of `office365.sharepoint` and `office365` `sharepoint` imports; `ClientContext(...)` with a `sharepoint.com` site URL; a call of `SharePointClient(...)`. A comment or prompt naming SharePoint does not match. |
 
 **Evidence example:**
 ```python
@@ -502,7 +502,7 @@ site = ClientContext("https://example.sharepoint.com/sites/hr")
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 6 |
-| **Detection** | Regex: anchored `import`/`from` of `office365.graph_client` and `office365.onedrive`; `GraphClient(...).me.drive`; `OneDriveClient`. A comment or prompt naming OneDrive does not match. |
+| **Detection** | Regex: anchored `import`/`from` of `office365.onedrive`, or of `office365.graph_client` in a file that uses `.drive` or `.drives`; a call of `OneDriveClient(...)`. A Graph client that only sends mail, and a comment or prompt naming OneDrive, do not match. |
 
 **Evidence example:**
 ```python

@@ -342,6 +342,20 @@ def test_onedrive_graph_client_import():
     assert any(f["rule_id"] == "CAP_onedrive" for f in findings)
 
 
+def test_onedrive_client_kept_in_a_variable():
+    findings = _run_analyzer(
+        "from office365.graph_client import GraphClient\n"
+        "client = GraphClient(\n    tenant='example')\n"
+        "client.users['a'].drive.root.get()\n"
+    )
+    assert any(f["rule_id"] == "CAP_onedrive" for f in findings)
+
+
+def test_own_named_clients_are_reported_when_called():
+    findings = _run_analyzer("a = SharePointClient(url)\nb = OneDriveClient(token)\n")
+    assert {"CAP_sharepoint", "CAP_onedrive"} <= {f["rule_id"] for f in findings}
+
+
 def test_office365_example_reports_both_services():
     findings = _run_analyzer(
         "from office365.graph_client import GraphClient\n"
@@ -360,6 +374,9 @@ def test_office365_example_reports_both_services():
     "text = 'from office365.sharepoint.client_context import ClientContext'",
     "sharepoint_url = 'https://example.sharepoint.com'",
     "onedrive_client = None",
+    "# SharePointClient() and OneDriveClient() are not used here",
+    "names = ['SharePointClient(', 'OneDriveClient(']",
+    "from office365.graph_client import GraphClient\nGraphClient(tenant='x').me.send_mail('a', 'b', [])",
 ])
 def test_sharepoint_and_onedrive_words_are_not_reported(line):
     findings = _run_analyzer(line + "\n")

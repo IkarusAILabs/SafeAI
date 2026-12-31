@@ -69,18 +69,20 @@ CAP_PATTERNS = {
     "ms_teams": re.compile(r"(?:\bimport\s+teams\b|\bfrom\s+teams\s+import\b|\bTeamsClient\b|\bteams_sdk\b|\bimport\s+pymsteams\b|\bfrom\s+pymsteams\b|\bpymsteams\.(?:connectorcard|cardsection)\b)", re.IGNORECASE),
     # SharePoint and OneDrive through the Office365 Python client. Anchor the
     # imports so a comment, prompt string or plain mention of the service name
-    # does not count; client names alone also need a use form.
+    # does not count. ``GraphClient`` also sends mail and reads calendars, so
+    # it counts as OneDrive only when the file uses a drive.
     "sharepoint": re.compile(
         r"^[ \t]*(?:import|from)[ \t]+office365\.sharepoint\b"
         r"|^[ \t]*from[ \t]+office365[ \t]+import[ \t]+sharepoint\b"
         r"|\bClientContext\s*\([^\n]*sharepoint\.com"
-        r"|\bSharePointClient\b",
+        r"|^[ \t]*[^#'\"\s][^#'\"\n]*\bSharePointClient[ \t]*\(",
         re.MULTILINE),
     "onedrive": re.compile(
-        r"^[ \t]*(?:import|from)[ \t]+office365\.(?:graph_client|onedrive)\b"
-        r"|^[ \t]*from[ \t]+office365[ \t]+import[ \t]+(?:graph_client|onedrive)\b"
-        r"|\bGraphClient\s*\([^\n]*\)\s*\.me\.drive\b"
-        r"|\bOneDriveClient\b",
+        r"^[ \t]*(?:import|from)[ \t]+office365\.onedrive\b"
+        r"|^[ \t]*from[ \t]+office365[ \t]+import[ \t]+onedrive\b"
+        r"|^[ \t]*(?:(?:import|from)[ \t]+office365\.|from[ \t]+office365[ \t]+import[ \t]+)"
+        r"graph_client\b"
+        r"|^[ \t]*[^#'\"\s][^#'\"\n]*\bOneDriveClient[ \t]*\(",
         re.MULTILINE),
     # Imports and sending calls only: ``resend`` is also a common word, as in
     # ``resend_count`` or ``from app.codes import resend``.
@@ -112,6 +114,14 @@ SUBPROCESS_SHELL_RE = re.compile(r"subprocess[\s\S]{0,200}?shell\s*=\s*True", re
 
 # subprocess entry points that accept ``shell=``.
 SUBPROCESS_SHELL_FUNCS = {"run", "call", "check_call", "check_output", "Popen"}
+
+
+def _graph_imports_without_drive(content):
+    """Lines that import the Graph client in a file that never uses a drive."""
+    if re.search(r"\.drives?\b", content):
+        return frozenset()
+    return frozenset(i for i, line in enumerate(content.splitlines(), 1)
+                     if "graph_client" in line)
 
 
 def _subprocess_shell_calls(content):
@@ -441,6 +451,7 @@ class CapabilityAnalyzer:
                                                ("filesystem", uses_no_file)):
                         if CAP_PATTERNS[cap].search(content):
                             mentions[cap] = find_mentions(content, CAP_PATTERNS[cap])
+                    mentions["onedrive"] = _graph_imports_without_drive(content)
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
                     if SUBPROCESS_SHELL_RE.search(line):
