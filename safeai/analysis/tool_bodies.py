@@ -112,6 +112,8 @@ _CLOUD_STORAGE_CALLS = frozenset({
 _BOTO3_SESSION_CALLS = frozenset({"boto3.session", "boto3.session.session"})
 _CLOUD_STORAGE_CLIENT_CALLS = frozenset({
     "google.cloud.storage.client",
+    "azure.storage.blob.blobserviceclient",
+    "azure.storage.blob.blobserviceclient.from_connection_string",
 })
 _S3_READ_METHODS = frozenset({
     "download_file", "download_fileobj", "select_object_content",

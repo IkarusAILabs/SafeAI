@@ -402,7 +402,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")`, `boto3.resource("s3")`, `boto3.Session().client("s3")` or `.resource("s3")` (including when the session is stored in a variable first) is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3`, other AWS services and a service name only known at run time are not reported |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")`, `boto3.resource("s3")`, `boto3.Session().client("s3")` or `.resource("s3")` (including when the session is stored in a variable first) is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3`, other AWS services and a service name only known at run time are not reported. Azure Blob Storage clients (`azure.storage.blob.BlobServiceClient(...)` and `.from_connection_string(...)`) created in a tool body are likewise reported as that tool's `cloud` `write` access |
 
 **Evidence example:**
 ```python
