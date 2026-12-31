@@ -104,11 +104,6 @@ def _is_copilot_config_file(full_path):
     normalized = str(full_path).replace("\\", "/").lower()
     return normalized.endswith("/.copilot/instructions.md")
 
-def _is_copilot_config_file(full_path):
-    """True for Markdown instructions below a repository's ``.copilot/``."""
-    normalized = str(full_path).replace("\\", "/").lower()
-    return normalized.endswith("/.copilot/instructions.md")
-
 
 def _is_cursor_rules_file(full_path: str) -> bool:
     """Return True for Cursor rule files under a repository's ``.cursor/rules/``."""
@@ -118,6 +113,7 @@ def _is_cursor_rules_file(full_path: str) -> bool:
         and normalized.endswith(".mdc")
         and not normalized.endswith("/.mdc")
     )
+
 
 def _is_within_root(root, path):
     """True when ``path`` resolves inside ``root`` after symlink expansion."""

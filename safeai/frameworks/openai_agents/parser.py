@@ -26,6 +26,8 @@ from safeai.frameworks import register_parser
 #: Reference: https://openai.github.io/openai-agents-python/tools/
 _BUILTIN_TOOL_CAPABILITIES = {
     "LocalShellTool": ("shell_execution", "Shell", "execute", 1.6),
+    "ShellTool": ("shell_execution", "Shell", "execute", 1.6),
+    "ApplyPatchTool": ("filesystem_access", "Filesystem", "write", 1.2),
     "CodeInterpreterTool": ("code_exec", "Shell", "execute", 1.6),
     "ComputerTool": ("browser", "Browser", "execute", 1.5),
     "WebSearchTool": ("external_apis", "External APIs", "read", 1.0),
