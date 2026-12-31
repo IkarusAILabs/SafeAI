@@ -48,6 +48,9 @@ from safeai.analysis.tool_identity import make_tool_identity
 
 TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function", "ai_function",
                              "register_for_llm", "register_for_execution", "call_tool"})
+#: Decorators that count only when they are imported from this package, under
+#: any local name. A project's own ``beta_tool`` does not register a tool.
+_QUALIFIED_TOOL_DECORATORS = {"beta_tool": "anthropic", "beta_async_tool": "anthropic"}
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
                                "from_defaults", "ToolNode", "add_tool", "tool",
                                "add_function"})
@@ -400,6 +403,15 @@ def tool_units(content):
         return {}
     functions = {n.name for n in tree.body if isinstance(n, _FUNCTION_NODES)}
     units = _class_tool_units(tree)
+    imports, from_imports = _module_imports(tree)[:2]
+
+    def is_tool_decorator(raw):
+        if _last(raw) in TOOL_DECORATORS:
+            return True
+        first, sep, rest = raw.partition(".")
+        qualified = f"{from_imports.get(first) or imports.get(first) or first}{sep}{rest}"
+        package = _QUALIFIED_TOOL_DECORATORS.get(_last(qualified))
+        return package is not None and qualified.startswith(f"{package}.")
 
     def add(unit, name=None):
         if unit in functions:
@@ -407,7 +419,7 @@ def tool_units(content):
 
     def decorated_name(node):
         for dec in node.decorator_list:
-            if _last(_call_name(dec)) not in TOOL_DECORATORS:
+            if not is_tool_decorator(_call_name(dec)):
                 continue
             if isinstance(dec, ast.Call):
                 return _literal_str(_kwarg(dec, "name")) or (
