@@ -15,10 +15,10 @@ network, no execution of scanned code). Exit 0 means every case holds;
 exit 1 names the mismatched cases; exit 2 is a harness error (never a
 measurement).
 
-The records cover the 64 cases listed in `evaluation.json`. Cases added since
-are not in these results yet, but the command above measures them too. For the
-committed records, run it on a folder that holds only the listed cases, at
-`tests/benchmarks/authority`.
+The records cover the 85 cases listed in `evaluation.json`, which are all the
+reviewed cases on 2026-12-31. Cases added later are not in these results until
+the records are regenerated. CI warns when a listed case no longer measures
+what is recorded here (`scripts/check_committed_benchmark.py`).
 
 Since v2.7.0 CI (`authority-benchmark` job in `.github/workflows/ci.yml`,
 Python 3.11–3.13) runs the full corpus with determinism checks on every
@@ -101,18 +101,18 @@ in the briefs. Metric calculation and comparison are unchanged.
 ## Executive summary
 
 v2.6 Authority Evidence Validation. Overall status: RESEARCH /
-NOT LANE-A READY (vetoed by 19 observed unknown/unresolved items).
+NOT LANE-A READY (vetoed by 15 observed unknown/unresolved items).
 Lane-A status per class: capability detection, identity attribution,
 escalation detection LANE-A CANDIDATE; authority attribution, change
 detection LANE-B. Major strengths: rule-level detection
 P/R/F1 1.0, resolvable attribution exact, determinism 1.0, evidence
 1.0, zero contradicted expectations corpus-wide. Major limitations:
-end-to-end exercised authority attribution coverage 0.6264 (109/174),
+end-to-end exercised authority attribution coverage 0.652 (133/204),
 1 surface-blind material change, agent→tool edges beyond the model.
 
 ## Methodology (what the numbers prove)
 
-- 64 cases pair minimal agent/IaC inputs with hand-verified,
+- 85 cases pair minimal agent/IaC inputs with hand-verified,
   implementation-independent canonical gold truth
   (`truth_schema_version: "2.0"`, `annotation: {basis:
   human_reviewed_source, confidence}`): human agents, tools,
@@ -143,14 +143,14 @@ end-to-end exercised authority attribution coverage 0.6264 (109/174),
 
 ## Results (measured on corpus, not universal guarantees)
 
-64/64 cases hold; determinism 64/64; aggregate digest in
+85/85 cases hold; determinism 85/85; aggregate digest in
 `evaluation.json` byte-compares across runs.
 
 Digest (committed records, `--no-determinism`):
-`c6ea77f2ccf3851661012db36af8d93bbb355c5e12d23a0cb6e2a70bceebf206`
+`2676f7edd8e3c7d890c2bf84f2c97a1fe309776949dd9a12f854de8809920a1a`
 
-Digest (default path with determinism checks, same 64 cases):
-`447d920f020fddbfd2182d3dfe326fb15511c4c1696775cfd1efae0d827972d4`
+Digest (default path with determinism checks, same 85 cases):
+`6b73e0b004fc102be451761bc3b7f673deafb367b9521a64b960e568c3c9432f`
 
 The two differ only because each case's `determinism.checked` flag is
 part of the digested evaluation; the measurements are identical. Both
@@ -159,20 +159,21 @@ history below) on Linux (Python 3.13); the CI job reruns the second on
 Linux (Python 3.11, 3.12, 3.13, 3.14).
 
 Discovery (harness-calibration rows; they move only when scanner or
-truth changes): agents 40/40, tools 44/44, capabilities 174/174,
-identities 28/28, grants 20/20, relationships 133/133 resolvable
+truth changes): agents 51/54, tools 68/68, capabilities 204/204,
+identities 28/28, grants 20/20, relationships 158/158 resolvable
 (8 explicitly unresolvable agent→tool edges counted separately,
-coverage 0.9433), statements 18/18 (all P/R/F1 1.0, contradicted 0).
+coverage 0.9518), statements 19/19 (all P/R/F1 1.0 on what is
+resolvable, contradicted 0; three agents are not listed, see below).
 Rule-level detection (rule firing only, not authority discovery):
-P/R/F1 1.0 (63 TP, 0 FP, 0 FN).
+P/R/F1 1.0 (82 TP, 0 FP, 0 FN).
 
 Attribution levels (resolvable P/R/F1 1.0 everywhere gold permits):
-tool 44, capability 109 (applicable 174, resolvable 109, unresolved 65,
-resolution coverage 0.6264), agent name 11, identity 28, grant 20,
-agent→identity 6, capability→grant 18, complete-chain end-to-end 5/5,
+tool 68, capability 133 (applicable 204, resolvable 133, unresolved 71,
+resolution coverage 0.652), agent name 20, identity 28, grant 20,
+agent→identity 6, capability→grant 19, complete-chain end-to-end 5/5,
 contradicted 0 everywhere. End-to-end exercised authority
-attribution coverage: **0.6264 (109/174)**; attributable-only
-accuracy 1.0 (109/109). 65 capabilities sit in `unknown:unattributed`
+attribution coverage: **0.652 (133/204)**; attributable-only
+accuracy 1.0 (133/133). 71 capabilities sit in `unknown:unattributed`
 (code-defined tools). The rate moved 0.4222 → 0.464 → 0.4851 purely
 from corpus mix (targeted cases added attributable MCP capabilities
 and unresolved code capabilities). The move to 0.5486 is the first
@@ -183,8 +184,11 @@ attributed, and two false ones left the denominator. The move to
 0.5532 drops one false attributed capability. The move from
 0.5532 (78/141) to 0.6264 (109/174) is likewise purely from the 6
 added adversarial cases (#225 / #429), not because the scanner
-improved. Per §10: resolvable attribution 100%, resolution coverage
-62.6%, unresolved 37.4%, contradicted 0%.
+improved. The move to 0.652 has two parts. A scanner change (S3
+clients, #635) added one attributed capability in each of nine cases,
+which gives 0.6448 (118/183) on the same 64 cases. The other 21 cases
+are new and give the rest. Per §10: resolvable attribution 100%,
+resolution coverage 65.2%, unresolved 34.8%, contradicted 0%.
 
 ChangeGuard (9 baseline pairs, 7 tool-surface entries + identity/grant
 domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
@@ -192,12 +196,12 @@ domains): material-change P/R/F1 1.0 (7 TP), escalation P/R/F1 1.0
 (5 HIGH_RISK observed, genuinely measured — not 0/0),
 missed-material rate 0.0, surface-blind entries 1 (explicit).
 
-Evidence: completeness 1.0 (82/82 refs), unknown preservation recall
-1.0 (40/40: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
+Evidence: completeness 1.0 (103/103 refs), unknown preservation recall
+1.0 (46/46: UNKNOWN, UNVERIFIED_LINK, PARTIAL, INFERRED, UNRESOLVED
 all stay expressed; PARTIAL matches only partially-resolved
 evidence, never a downgrade), determinism 1.0.
 
-Gold provenance: 64 cases — 37 independent_annotation, 27
+Gold provenance: 85 cases — 58 independent_annotation, 27
 migrated_from_legacy, 0 other. Migrated status never passes or
 fails a case; canonical-vs-legacy contradictions fail loudly.
 
@@ -206,8 +210,8 @@ fails a case; canonical-vs-legacy contradictions fail loudly.
 Capability detection, identity attribution and escalation detection
 read LANE-A CANDIDATE (coverage 1.0) on corpus evidence; escalation
 detection rests on 5 escalations in SafeAI's own fixtures. Authority
-attribution reads LANE-B (0.6264 < 0.95), change detection LANE-B
-(model coverage 0.875 = 7/8), and 19 observed unknown/unresolved items veto overall
+attribution reads LANE-B (0.652 < 0.95), change detection LANE-B
+(model coverage 0.875 = 7/8), and 15 observed unknown/unresolved items veto overall
 readiness regardless. Lane A stays closed with quantified reasons:
 accuracy without coverage does not graduate.
 
@@ -215,10 +219,10 @@ accuracy without coverage does not graduate.
 
 1. Code-defined tools are named when the call is in the body of a
    registered tool function. Helpers a tool calls, and calls outside
-   tools, still land in `unknown:unattributed` (65/174 caps).
+   tools, still land in `unknown:unattributed` (71/204 caps).
    Findings still fire.
 2. `agent_uses_tool` edges are beyond the current model (8 gold edges
-   `resolvable: false`, relationship coverage 0.9433; excluded from
+   `resolvable: false`, relationship coverage 0.9518; excluded from
    P/R denominators — never scored as correct).
 3. Surface-blind material entries: 1 (a legacy code-tool baseline
    pair); detection via findings/summary enforced instead.
@@ -242,15 +246,17 @@ assigned to are not its name. An agent without a name is recorded as unnamed.
 
 Two things are scored:
 
-- **Found:** the 64 cases define 40 agents, and SafeAI lists 40 of 40.
-- **Named:** 11 of the 40 have a name, and SafeAI gives 11 of 11. The other
-  29 are LangChain agents without a name.
+- **Found:** the 85 cases define 54 agents, and SafeAI lists 51 of 54.
+- **Named:** 22 of the 54 have a name, and SafeAI gives 20 of 22. The other
+  32 are agents without a name, 29 of them LangChain agents.
 
 An agent that SafeAI does not list stays in the truth, marked
-`resolvable: false`, and lowers coverage. The 64 cases have none. Newer cases,
-not in these results, do: the Haystack, LlamaIndex and Bedrock agents.
+`resolvable: false`, and lowers coverage. There are three: the Azure AI
+Foundry, Bedrock and OpenClaw agents. The first two are also the two names
+that are missing.
 
-All 11 names are CrewAI roles written as text in small synthetic files. The
+Twelve of the 22 names are CrewAI roles. The other ten come from ten other
+frameworks, one each. All are written as text in small synthetic files. The
 score does not show how well agents are named in real projects.
 
 The name comes from the `declared_name` field. Agent IDs and the registry
@@ -399,3 +405,12 @@ registry entry.
   because one agent-to-tool relation became three. No other measurement
   changed. The pending corpus is unedited. Digests moved from `f74b98e4…` and
   `b9c9fe38…` to `c6ea77f2…` and `447d920f…`.
+- 2026-12-31, records regenerated: they still held the 64 cases and the
+  measurements of 2026-12-29. #635 lists the tool that creates an S3 client
+  and revised the truth of nine of these cases when it was merged, but the
+  records were not regenerated, so they no longer reproduced. On the same 64
+  cases coverage goes from 109/174 to 118/183, and observed
+  unknown/unresolved items from 19 to 15. The 21 `workflows/*_agent` cases
+  added since are now included, which gives 85 cases and 133/204. This
+  update revises no truth. Digests moved from `c6ea77f2…` and `447d920f…` to
+  `2676f7ed…` and `6b73e0b0…`.

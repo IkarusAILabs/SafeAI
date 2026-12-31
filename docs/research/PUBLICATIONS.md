@@ -105,12 +105,13 @@ that must wait for labelled numbers.
   change in what the agent can do (new tool, `read → write`, removed
   approval gate), decided deterministically against an approved
   baseline. *Unknown is an evidence state, not evidence of safety.*
-- **Must report** (`VALIDATION_REPORT.md` at v2.17.0). End-to-end
-  attribution coverage 0.5486 (79 of 144), with accuracy 1.0 only on
-  the 79 attributable; earlier moves of this rate (0.4222 → 0.464 →
-  0.4851) came from corpus mix, not the scanner. Change detection on 7
+- **Must report** (`VALIDATION_REPORT.md`, records of 2026-12-31).
+  End-to-end attribution coverage 0.652 (133 of 204), with accuracy 1.0
+  only on the 133 attributable. Most of the rise since v2.17.0 (0.5486,
+  79 of 144) came from added cases, not the scanner; the report's change
+  history separates the two. Change detection on 7
   true positives and escalation on 5; escalation reads LANE-A
-  CANDIDATE, change detection LANE-B (model coverage 7/8). 17 observed
+  CANDIDATE, change detection LANE-B (model coverage 7/8). 15 observed
   unknowns veto readiness: NOT LANE-A READY. 44 pending cases with
   unreviewed AI-drafted truth. A position paper with these numbers is
   honest; one without them is an overclaim. (The *Starting point*

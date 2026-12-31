@@ -3,12 +3,12 @@
 ## Executive summary
 
 v2.6 Authority Evidence Validation.
-Overall status: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
-Lane-A status: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
+Overall status: RESEARCH / NOT LANE-A READY — vetoed by 15 observed unknown/unresolved items
+Lane-A status: RESEARCH / NOT LANE-A READY — vetoed by 15 observed unknown/unresolved items
 Major strengths: rule-level detection P/R/F1 1.0; resolvable attribution exact wherever the model reaches; determinism 0.0; evidence completeness 1.0.
-Major limitations: end-to-end exercised authority attribution coverage 0.6264 (109/174); 1 surface-blind material changes; 19 observed unknown/unresolved items veto graduation.
+Major limitations: end-to-end exercised authority attribution coverage 0.652 (133/204); 1 surface-blind material changes; 15 observed unknown/unresolved items veto graduation.
 
-This report measures SafeAI on a fixed offline corpus (64 cases: 64 passed, 0 mismatched); it is not a claim about arbitrary customer scans, and benchmark numbers never belong in customer reports. 'Rule-level detection' counts fired rules only. 'Observed false-escalation rate on benchmark corpus' is exactly that — corpus-observed, not universal. Accuracy (resolvable P/R) and coverage (share of applicable expectations resolved) are distinct properties; both are shown everywhere.
+This report measures SafeAI on a fixed offline corpus (85 cases: 85 passed, 0 mismatched); it is not a claim about arbitrary customer scans, and benchmark numbers never belong in customer reports. 'Rule-level detection' counts fired rules only. 'Observed false-escalation rate on benchmark corpus' is exactly that — corpus-observed, not universal. Accuracy (resolvable P/R) and coverage (share of applicable expectations resolved) are distinct properties; both are shown everywhere.
 
 ## Discovery
 
@@ -18,27 +18,27 @@ The agents row counts how many of the agents defined in the input are listed. Wh
 
 | Entity | TP | FP | FN | Precision | Recall | F1 | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| agents | 40 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| tools | 44 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| capabilities | 174 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| agents | 51 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9444 |
+| tools | 68 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| capabilities | 204 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | identities | 28 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | grants | 20 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| relationships | 133 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9433 |
-| statements | 18 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| rule-level detection (rules only, not authority) | 63 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
+| relationships | 158 | 0 | 0 | 1.0 | 1.0 | 1.0 | 0.9518 |
+| statements | 19 | 0 | 0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| rule-level detection (rules only, not authority) | 82 | 0 | 0 | 1.0 | 1.0 | 1.0 | n/a |
 
 ## Attribution
 
 Resolvable accuracy is exactness within the model's reach; resolution coverage is share of ALL applicable expectations resolved (unresolved items count in coverage, never as silent passes; contradicted items always fail the case).
-- Resolvable tool attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 44, resolvable 44, correctly resolved 44, contradicted 0, unresolved 0; resolution coverage 1.0
-- Resolvable capability attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 174, resolvable 109, correctly resolved 109, contradicted 0, unresolved 65; resolution coverage 0.6264
-- Resolvable agent name attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 11, resolvable 11, correctly resolved 11, contradicted 0, unresolved 0; resolution coverage 1.0
+- Resolvable tool attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 68, resolvable 68, correctly resolved 68, contradicted 0, unresolved 0; resolution coverage 1.0
+- Resolvable capability attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 204, resolvable 133, correctly resolved 133, contradicted 0, unresolved 71; resolution coverage 0.652
+- Resolvable agent name attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 22, resolvable 20, correctly resolved 20, contradicted 0, unresolved 2; resolution coverage 0.9091
 - Resolvable identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 28, resolvable 28, correctly resolved 28, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 20, resolvable 20, correctly resolved 20, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable agent_identity attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 6, resolvable 6, correctly resolved 6, contradicted 0, unresolved 0; resolution coverage 1.0
-- Resolvable capability_grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 18, resolvable 18, correctly resolved 18, contradicted 0, unresolved 0; resolution coverage 1.0
+- Resolvable capability_grant attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 19, resolvable 19, correctly resolved 19, contradicted 0, unresolved 0; resolution coverage 1.0
 - Resolvable end_to_end attribution: resolvable precision 1.0, resolvable recall 1.0, F1 1.0; applicable 5, resolvable 5, correctly resolved 5, contradicted 0, unresolved 0; resolution coverage 1.0
-- End-to-end exercised authority attribution coverage: 0.6264 (109/174 exercised capabilities correctly attributed end to end; 65 unresolved, mostly code-defined tools in unknown:unattributed). This is the blind-spot metric: it must stay visible. Attributable-only accuracy (resolvable subset): 1.0 (109/109).
+- End-to-end exercised authority attribution coverage: 0.652 (133/204 exercised capabilities correctly attributed end to end; 71 unresolved, mostly code-defined tools in unknown:unattributed). This is the blind-spot metric: it must stay visible. Attributable-only accuracy (resolvable subset): 1.0 (133/133).
 
 ## ChangeGuard (baseline pairs only)
 
@@ -53,16 +53,16 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 
 ## Evidence
 
-- Evidence completeness: 1.0 (82/82)
-- UNKNOWN recall: 1.0 (40/40; UNKNOWN/UNVERIFIED_LINK/PARTIAL/INFERRED/UNRESOLVED all stay expressed, never downgraded to safe)
+- Evidence completeness: 1.0 (103/103)
+- UNKNOWN recall: 1.0 (46/46; UNKNOWN/UNVERIFIED_LINK/PARTIAL/INFERRED/UNRESOLVED all stay expressed, never downgraded to safe)
 - UNVERIFIED handling: UNVERIFIED_LINK verdicts and unlinked pools preserved (see UNKNOWN recall); repo-level links without tool-scoped need stay UNKNOWN, never MATCH.
-- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest c6ea77f2ccf3851661012db36af8d93bbb355c5e12d23a0cb6e2a70bceebf206)
-- Unknown/unresolved observed: 19
+- Determinism: 0.0 (0/0 cases clean; repeat + order-shuffle; aggregate digest 2676f7edd8e3c7d890c2bf84f2c97a1fe309776949dd9a12f854de8809920a1a)
+- Unknown/unresolved observed: 15
 
 ## Gold provenance
 
-- Total benchmark cases: 64
-- Independently annotated cases: 37
+- Total benchmark cases: 85
+- Independently annotated cases: 58
 - Legacy-migrated cases: 27
 - Other derivation types: 0
 - Migrated status never passes or fails a case: provenance is transparency, not a score input. Canonical-vs-legacy contradictions fail loudly (gold contradiction) so drift cannot hide.
@@ -71,21 +71,21 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 
 - capability_detection: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED)
 - identity_attribution: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED)
-- authority_attribution: LANE-B (precision 0.6264, recall 0.6264, coverage 0.6264; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (109/174) resolution coverage 0.6264 below PROPOSED floor 0.9
+- authority_attribution: LANE-B (precision 0.652, recall 0.652, coverage 0.652; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — legacy end-to-end rate over all exercised capabilities incl. unattributed bucket (133/204) resolution coverage 0.652 below PROPOSED floor 0.9
 - change_detection: LANE-B (precision 1.0, recall 1.0, coverage 0.875; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — ChangeGuard model coverage 0.875 (7/8 material changes inside the surface model; 1 blind, detection via findings/summary) resolution coverage 0.875 below PROPOSED floor 0.9
 - escalation_detection: LANE-A CANDIDATE (precision 1.0, recall 1.0, coverage 1.0; targets P 0.95 R 0.9 coverage-floor 0.9 PROPOSED) — observed false-escalation rate on benchmark corpus 0.0 (max 0.05)
-- Overall: RESEARCH / NOT LANE-A READY — vetoed by 19 observed unknown/unresolved items
+- Overall: RESEARCH / NOT LANE-A READY — vetoed by 15 observed unknown/unresolved items
 - Note: Per-class thresholds are PROPOSED (reused global bars; ADR-0008 ratification required; no gate consumes this).
 - Legacy global eligible (reference): None
 
 ## Known limitations (weakest measured categories first)
 
 - Watch: attribution_levels/capability
-- Watch: entities/relationships
+- Watch: attribution_levels/agent
 - Watch: entities/agents
 - Primary limitation: agent-to-tool attribution (agent_uses_tool edges beyond the current model; counted, not hidden)
 - Secondary limitation: infrastructure identity correlation without tool-scoped need (repo-level links yield UNKNOWN verdicts)
-- End-to-end exercised authority attribution coverage 0.6264: 65 capabilities sit in unknown:unattributed (code-defined tools).
+- End-to-end exercised authority attribution coverage 0.652: 71 capabilities sit in unknown:unattributed (code-defined tools).
 
 ## Cases
 
@@ -213,6 +213,48 @@ Surface-blind cases are changes represented in the benchmark truth that the curr
 
 ### [PASS] unknown/unsupported_framework
 
+### [PASS] workflows/autogen_agent
+
+### [PASS] workflows/azure_foundry_agent
+
+### [PASS] workflows/bedrock_agent
+
+### [PASS] workflows/claude_agent_sdk_agent
+
+### [PASS] workflows/claude_code_agent
+
+### [PASS] workflows/copilot_agent
+
+### [PASS] workflows/crewai_agent
+
+### [PASS] workflows/cursor_agent
+
+### [PASS] workflows/dify_agent
+
+### [PASS] workflows/google_adk_agent
+
+### [PASS] workflows/haystack_agent
+
+### [PASS] workflows/langchain_agent
+
 ### [PASS] workflows/langgraph_tools
 
+### [PASS] workflows/llamaindex_agent
+
+### [PASS] workflows/microsoft_agent_agent
+
 ### [PASS] workflows/n8n_webhook
+
+### [PASS] workflows/openai_agents_agent
+
+### [PASS] workflows/openclaw_agent
+
+### [PASS] workflows/pydantic_ai_agent
+
+### [PASS] workflows/semantic_kernel_agent
+
+### [PASS] workflows/smolagents_agent
+
+### [PASS] workflows/strands_agent
+
+### [PASS] workflows/windsurf_agent

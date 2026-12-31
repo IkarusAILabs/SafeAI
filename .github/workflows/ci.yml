@@ -145,6 +145,12 @@ jobs:
             --json benchmark-results/authority.json \
             --markdown benchmark-results/authority.md
 
+      # A warning only: a pull request that moves a case and its expected
+      # answer passes above, but leaves the published results behind.
+      - name: Compare with the published results
+        if: matrix.python-version == '3.11'
+        run: python scripts/check_committed_benchmark.py benchmark-results/authority.json
+
       - name: Upload benchmark results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
