@@ -41,6 +41,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Other AWS services, a service name known only at run time, and a
   project's own `boto3` module do not count. Existing baselines can
   show this as new access once.
+- **Python code in Jupyter notebooks is read**
+  ([#604](https://github.com/IkarusAILabs/SafeAI/issues/604)): code cells
+  in `.ipynb` files go through the same analysis as `.py` files, so a tool
+  with shell access in a notebook is reported like the same code in a
+  Python file. Markdown cells and cell outputs are not read, and each
+  cell is checked on its own: valid Python is kept as written, magic and
+  shell lines (including ones continued with a backslash) are left out,
+  and a cell in another language or a cell that is not valid Python is
+  listed as skipped with its cell number while the rest of the notebook
+  is still read. Findings point at the line of the code in the `.ipynb`
+  file, or line 1 for a notebook saved as a single line. Jupyter's
+  `.ipynb_checkpoints` copies are not scanned. A broken or non-Python
+  notebook is listed as skipped with the reason. Existing baselines can
+  show new agents and access from notebooks once.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.

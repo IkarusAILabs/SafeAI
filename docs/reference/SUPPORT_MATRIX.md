@@ -18,6 +18,14 @@
 | macOS | Supported | No platform-specific code |
 | Windows | Supported | No platform-specific code |
 
+## Source Files
+
+| Source | Status | Notes |
+|--------|--------|-------|
+| Python (`.py`) | Supported | Full analysis |
+| Jupyter notebook (`.ipynb`) | Supported | Python code cells only; markdown and outputs are not read, magic and shell lines are left out, a cell that is not Python is skipped and listed by cell number, findings use the line in the `.ipynb` file |
+| Other languages | Counted, not analysed | Reported as unread source |
+
 ## Framework Adapters
 
 | Framework | Adapter | Detects | Config Files |
