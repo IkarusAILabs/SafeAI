@@ -75,3 +75,11 @@ def test_markdown_rows_sort_by_severity_then_location():
         "CRIT_A", "CRIT_B", "LOW", "INFO",
     ]
     assert "4 findings: 2 critical, 1 low, 1 info." in text
+
+
+def test_markdown_backslash_before_pipe_stays_in_its_cell():
+    text = render_markdown({"findings": [{
+        "rule_id": "R", "severity": "low", "file": "src\\a.py", "line": 1,
+        "message": "grep a\\|b",
+    }]})
+    assert "| src\\\\a.py:1 | grep a\\\\\\|b |" in text

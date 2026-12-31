@@ -7,6 +7,7 @@ for symbol resolution and capability inference.
 """
 
 import ast
+import builtins
 from functools import lru_cache
 
 
@@ -116,9 +117,9 @@ _DOCUMENT_CACHE_SIZE = 8192
 def build_semantic_document(path, content, module_name=""):
     """Parse a Python source string and produce a SemanticDocument.
 
-    Walks the AST twice: once for top-level definitions (imports,
-    functions, classes, assignments) and once for all call expressions
-    so that nested calls are captured regardless of depth.
+    Reads the top-level definitions (imports, functions, classes,
+    assignments) first, then the imports and the call expressions at any
+    depth.
 
     The result is cached per ``(path, content, module_name)`` and shared
     between callers: do not modify it.
@@ -143,10 +144,7 @@ def _build_semantic_document(path, content, module_name):
                 local = alias.asname or alias.name.split(".")[0]
                 doc.imports[local] = alias.name
         elif isinstance(node, ast.ImportFrom):
-            base = _resolve_from_module(node.module, node.level, module_name, path)
-            for alias in node.names:
-                local = alias.asname or alias.name
-                doc.from_imports[local] = f"{base}.{alias.name}" if base else alias.name
+            doc.from_imports.update(_from_import_names(node, doc))
         elif isinstance(node, ast.Assign):
             value = _literal_value(node.value)
             for target in node.targets:
@@ -164,6 +162,8 @@ def _build_semantic_document(path, content, module_name):
                 "line": node.lineno,
                 "bases": [_name_of(b) for b in node.bases if _name_of(b)],
             }
+
+    _add_nested_imports(doc, tree)
 
     owners = _call_owners(tree)
     for node in ast.walk(tree):
@@ -193,6 +193,102 @@ def _build_semantic_document(path, content, module_name):
                 call["function"] = owners[id(node)]
             doc.calls.append(call)
     return doc
+
+
+def _from_import_names(node, doc):
+    """Map each local name of a ``from X import Y`` to its qualified symbol."""
+    base = _resolve_from_module(node.module, node.level, doc.module_name, doc.path)
+    return {alias.asname or alias.name: f"{base}.{alias.name}" if base else alias.name
+            for alias in node.names}
+
+
+def _is_type_checking(test):
+    return (_name_of(test) or "").rsplit(".", 1)[-1] == "TYPE_CHECKING"
+
+
+def _run_time_children(node):
+    """Child nodes, without the branch of ``if TYPE_CHECKING:`` that never runs."""
+    if isinstance(node, ast.If):
+        if _is_type_checking(node.test):
+            return node.orelse
+        if (isinstance(node.test, ast.UnaryOp) and isinstance(node.test.op, ast.Not)
+                and _is_type_checking(node.test.operand)):
+            return node.body
+    return list(ast.iter_child_nodes(node))
+
+
+def _nodes_with_unit(tree):
+    """Yield ``(unit, node)`` in source order.
+
+    The unit is the outermost function or the method a node is in, the class
+    for other nodes in a class body, and ``None`` at module level.
+    """
+    stack = [(None, node) for node in reversed(tree.body)]
+    while stack:
+        unit, node = stack.pop()
+        yield unit, node
+        if not isinstance(unit, _FUNCTION_NODES) and isinstance(
+                node, (*_FUNCTION_NODES, ast.ClassDef)):
+            unit = node
+        stack.extend((unit, child) for child in reversed(_run_time_children(node)))
+
+
+def _add_nested_imports(doc, tree):
+    """Add the imports below the top level: in ``try``, ``if``, functions and classes.
+
+    The document has one meaning per name for the whole file, so a name is
+    only added when that meaning is clear:
+
+    - A top-level import, function or class of the same name wins.
+    - In ``try`` and ``if``, the first import of a name wins, so ``try`` wins
+      over ``except ImportError``.
+    - An import in a function or class also gives way to a top-level
+      assignment and to a builtin. The name is left out when another function
+      imports something else under it, or uses it for a parameter or variable.
+    - Imports under ``if TYPE_CHECKING:`` do not count: they never run.
+    """
+    top_level = {id(node) for node in tree.body}
+    module_imports, unit_imports, local_names = {}, {}, {}
+    for unit, node in _nodes_with_unit(tree):
+        found = {}
+        if id(node) in top_level:
+            continue
+        if isinstance(node, ast.Import):
+            # ``import os.path`` binds ``os``, so ``os.system`` stays itself.
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                target = alias.name if alias.asname else root
+                found[alias.asname or root] = (doc.imports, target)
+        elif isinstance(node, ast.ImportFrom):
+            found = {name: (doc.from_imports, target)
+                     for name, target in _from_import_names(node, doc).items()}
+        elif isinstance(unit, _FUNCTION_NODES):
+            name = None
+            if isinstance(node, ast.arg):
+                name = node.arg
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                name = node.id
+            elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+                name = node.name
+            if name:
+                local_names.setdefault(name, set()).add(unit)
+        for name, entry in found.items():
+            if unit is None:
+                module_imports.setdefault(name, entry)
+            else:
+                unit_imports.setdefault(name, {}).setdefault(unit, entry)
+
+    taken = {*doc.imports, *doc.from_imports, *doc.functions, *doc.classes}
+    for name, (table, target) in module_imports.items():
+        if name not in taken:
+            table[name] = target
+    taken.update(module_imports, doc.assignments, dir(builtins))
+    for name, by_unit in unit_imports.items():
+        targets = {target for _, target in by_unit.values()}
+        if name in taken or len(targets) > 1 or local_names.get(name, set()) - set(by_unit):
+            continue
+        table, target = next(iter(by_unit.values()))
+        table[name] = target
 
 
 def _call_owners(tree):

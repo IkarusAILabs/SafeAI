@@ -17,7 +17,9 @@ _SEVERITIES = ("critical", "high", "medium", "low", "info")
 
 def _cell(value):
     """Return ``value`` safe for one Markdown table cell."""
-    return sanitize_pr_text(value).replace("|", "\\|").replace("<", "&lt;")
+    # The backslash first: a `\\|` in the text would otherwise end the cell.
+    text = sanitize_pr_text(value).replace("\\", "\\\\")
+    return text.replace("|", "\\|").replace("<", "&lt;")
 
 
 def render_markdown(report):
