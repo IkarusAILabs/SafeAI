@@ -32,7 +32,7 @@ we deliberately do not overclaim coverage.
 | LangChain | AST + metadata + regex | Agents, chains, tools, memory, models | Shell, memory, planner | Partial | Partial |
 | Semantic Kernel | AST + metadata + regex | Workflows, plugins, memory, models, skills | Shell, memory, planner | Partial | Partial |
 | smolagents | AST + imports | Agents (`CodeAgent`, `ToolCallingAgent`, `MultiStepAgent`), `@tool` / `Tool` tools, models | Code execution (Shell), browser, external APIs | Minimal | Experimental |
-| OpenAI Agents SDK | AST + metadata + regex | Agents, tools, ready-made tools (`LocalShellTool`, `CodeInterpreterTool`, `ComputerTool`, `WebSearchTool`, `FileSearchTool`, `HostedMCPTool`), handoffs, MCP | Multi-agent, delegation, MCP, shell, code execution, browser, external APIs, RAG | Partial | Partial |
+| OpenAI Agents SDK | AST + metadata + regex | Agents, tools, ready-made tools (`LocalShellTool`, `ShellTool`, `ApplyPatchTool`, `CodeInterpreterTool`, `ComputerTool`, `WebSearchTool`, `FileSearchTool`, `HostedMCPTool`), handoffs, MCP | Multi-agent, delegation, MCP, shell, code execution, browser, external APIs, RAG, filesystem write | Partial | Partial |
 | Pydantic AI | AST imports (`pydantic_ai*`) | Agents (`Agent`), models, tools (`@agent.tool`, `@agent.tool_plain`, `tools=[...]`, `Tool`, `FunctionToolset`) | External APIs, shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
 | Strands Agents | AST imports (`strands`) | Agents (`Agent`), registered tools, custom tool names, ready-made tools, static tool lists | Shell, filesystem, HTTP (via shared tool bodies) | Minimal | Experimental |
 | Microsoft Agent Framework | AST + config + deps + regex | Agents, workflows, tools, memory, models | Cloud, memory | Minimal | Experimental |
