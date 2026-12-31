@@ -12,6 +12,8 @@ def _run_analyzer(code, rules=None):
         {"id": "CAP_s3", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_slack", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_ms_teams", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_sharepoint", "severity": "medium", "owasp_llm": "LLM06"},
+        {"id": "CAP_onedrive", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_email", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_db", "severity": "medium", "owasp_llm": "LLM06"},
         {"id": "CAP_shell", "severity": "high", "owasp_llm": "LLM06"},
@@ -322,6 +324,63 @@ def test_teams_sdk_reference():
 def test_teams_name_is_not_a_false_positive_on_substrings():
     findings = _run_analyzer("myteamscore = 42\nprint(myteamscore)\n")
     assert all(f["rule_id"] != "CAP_ms_teams" for f in findings)
+
+
+def test_sharepoint_office365_import():
+    findings = _run_analyzer(
+        "from office365.sharepoint.client_context import ClientContext\n"
+        "site = ClientContext('https://example.sharepoint.com/sites/hr')\n"
+    )
+    assert any(f["rule_id"] == "CAP_sharepoint" for f in findings)
+
+
+def test_onedrive_graph_client_import():
+    findings = _run_analyzer(
+        "from office365.graph_client import GraphClient\n"
+        "drive = GraphClient(tenant='example').me.drive\n"
+    )
+    assert any(f["rule_id"] == "CAP_onedrive" for f in findings)
+
+
+def test_onedrive_client_kept_in_a_variable():
+    findings = _run_analyzer(
+        "from office365.graph_client import GraphClient\n"
+        "client = GraphClient(\n    tenant='example')\n"
+        "client.users['a'].drive.root.get()\n"
+    )
+    assert any(f["rule_id"] == "CAP_onedrive" for f in findings)
+
+
+def test_own_named_clients_are_reported_when_called():
+    findings = _run_analyzer("a = SharePointClient(url)\nb = OneDriveClient(token)\n")
+    assert {"CAP_sharepoint", "CAP_onedrive"} <= {f["rule_id"] for f in findings}
+
+
+def test_office365_example_reports_both_services():
+    findings = _run_analyzer(
+        "from office365.graph_client import GraphClient\n"
+        "from office365.sharepoint.client_context import ClientContext\n\n"
+        "site = ClientContext('https://example.sharepoint.com/sites/hr')\n"
+        "drive = GraphClient(tenant='example').me.drive\n"
+    )
+    rule_ids = {f["rule_id"] for f in findings}
+    assert {"CAP_sharepoint", "CAP_onedrive"} <= rule_ids
+
+
+@pytest.mark.parametrize("line", [
+    "# SharePoint and OneDrive documents are consulted by the agent",
+    "# from office365.graph_client import GraphClient",
+    "prompt = 'Use SharePoint or OneDrive to open the document'",
+    "text = 'from office365.sharepoint.client_context import ClientContext'",
+    "sharepoint_url = 'https://example.sharepoint.com'",
+    "onedrive_client = None",
+    "# SharePointClient() and OneDriveClient() are not used here",
+    "names = ['SharePointClient(', 'OneDriveClient(']",
+    "from office365.graph_client import GraphClient\nGraphClient(tenant='x').me.send_mail('a', 'b', [])",
+])
+def test_sharepoint_and_onedrive_words_are_not_reported(line):
+    findings = _run_analyzer(line + "\n")
+    assert all(f["rule_id"] not in {"CAP_sharepoint", "CAP_onedrive"} for f in findings)
 
 
 def test_jira_client():

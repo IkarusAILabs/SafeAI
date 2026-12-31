@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **SharePoint and OneDrive access detection**
+  ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
+  `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365
+  Python client: imports of `office365.sharepoint` and `office365.onedrive`,
+  `ClientContext(...)` with a SharePoint site URL, and a Graph client in a file
+  that uses a drive. A Graph client that only sends mail, and mentions of
+  SharePoint or OneDrive in comments or prompts, are not reported.
 - **Cursor `.cursor/rules/*.mdc` rule files are scanned**
   ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
   `.mdc` files under `.cursor/rules/` are now discovered and parsed by the

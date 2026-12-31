@@ -72,6 +72,14 @@ RULE_MAPPINGS = {
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC06"),
     ],
+    "CAP_sharepoint": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC06"),
+    ],
+    "CAP_onedrive": [
+        ("owasp_llm", "LLM06"),
+        ("owasp_agentic", "AGENTIC06"),
+    ],
     "CAP_email": [
         ("owasp_llm", "LLM06"),
         ("owasp_agentic", "AGENTIC06"),
