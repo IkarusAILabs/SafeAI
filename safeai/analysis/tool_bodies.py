@@ -96,8 +96,10 @@ _DATABASE_CALLS = frozenset({
     "motor.motor_asyncio.asynciomotorclient", "mysql.connector.connect",
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
-    "supabase.create_client", "google.cloud.bigquery.client",
-    "redis.redis", "redis.from_url",
+    "supabase.create_client", "supabase.acreate_client",
+    "google.cloud.bigquery.client",
+    "redis.redis", "redis.from_url", "redis.redis.from_url",
+    "redis.asyncio.redis", "redis.asyncio.from_url", "redis.asyncio.redis.from_url",
 })
 #: Creating an S3 client or resource in a tool is cloud storage access.
 #: The service name must be the literal "s3", as in the CAP_s3 rule, so

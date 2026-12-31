@@ -524,6 +524,12 @@ def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
     ("from redis import Redis", "Redis(host='localhost')"),
     ("import redis", "redis.from_url(url)"),
     ("from redis import from_url", "from_url(url)"),
+    ("import redis", "redis.Redis.from_url(url)"),
+    ("from redis import Redis", "Redis.from_url(url)"),
+    ("import redis.asyncio as redis", "redis.Redis(host='localhost')"),
+    ("import redis.asyncio as redis", "redis.from_url(url)"),
+    ("from redis.asyncio import Redis", "Redis.from_url(url)"),
+    ("from supabase import acreate_client", "acreate_client(url, key)"),
 ])
 def test_supabase_bigquery_redis_connection_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
