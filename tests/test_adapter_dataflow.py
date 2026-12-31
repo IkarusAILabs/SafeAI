@@ -391,10 +391,13 @@ class TestCodeFlowSteps:
         )
         flows = [f["code_flow"] for f in findings if f["rule_id"] == "DATAFLOW_shell"]
         assert flows
-        assert [(s["kind"], s["file"], s["line"]) for s in flows[0]] == [
-            ("source", "app.py", 1),
-            ("sink", "app.py", 2),
+        assert [(s["kind"], s["line"]) for s in flows[0]] == [
+            ("source", 1),
+            ("sink", 2),
         ]
+        # No file in the steps: the finding's own file is the one
+        # that gets shortened after a real scan.
+        assert all("file" not in s for s in flows[0])
 
     def test_call_flow_names_the_hop_as_a_step(self):
         findings = self._findings(

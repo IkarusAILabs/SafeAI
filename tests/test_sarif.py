@@ -163,3 +163,31 @@ def test_unusable_code_flow_steps_emit_nothing(tmp_path, code_flow):
         "code_flow": code_flow,
     })
     assert "codeFlows" not in result
+
+
+def test_code_flow_uris_match_the_finding_after_a_whole_scan(tmp_path):
+    """A real scan shortens finding paths; step uris must follow."""
+    from safeai.engine.scan import run_scan
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "import os\nuser_input = input()\nos.system(user_input)\n",
+        encoding="utf-8",
+    )
+    report = run_scan(str(project))
+    out = tmp_path / "out.sarif"
+    write_sarif(report, str(out))
+    results = json.loads(out.read_text())["runs"][0]["results"]
+    with_flows = [r for r in results if "codeFlows" in r]
+    assert with_flows
+    for result in with_flows:
+        finding_uri = result["locations"][0]["physicalLocation"][
+            "artifactLocation"
+        ]["uri"]
+        assert finding_uri == "app.py"
+        for location in _locations(result):
+            step_uri = location["location"]["physicalLocation"][
+                "artifactLocation"
+            ]["uri"]
+            assert step_uri == finding_uri

@@ -9,14 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **SARIF results carry the data-flow path as `codeFlows`**
-  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
-  Data-flow findings now record their source, call and sink steps in a
-  `code_flow` field, and the SARIF writer emits them as a thread flow
-  with the source and sink marked essential, so a SARIF consumer can
-  show how untrusted input reaches the sink instead of only the sink
-  line. A report written before `code_flow` existed still gets its
-  path from the finding's evidence string.
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Messaging access in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
+  with `messaging` write access, since it can send as that account. A
+  project's own module with the same name does not count, and the
+  file-level `CAP_messaging` finding stays. Existing baselines can show
+  this as new access once.
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
+  baselines can show this as new access once.
 - **List LangGraph agents including unnamed agents**
   ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
   `create_react_agent` and `create_agent` calls imported from `langgraph`
@@ -62,6 +72,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StripeClient` service equivalents) in a tool body are listed as that tool's
   `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
   Existing baselines can show this as new access once.
+
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. Steps carry no file of their own, so their paths match the
+  finding's shortened path instead of the absolute scan path. A report
+  written before `code_flow` existed still gets its path from the
+  finding's evidence string.
 
 ## [2.24.0] - 2026-12-30
 
