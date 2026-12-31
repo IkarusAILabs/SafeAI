@@ -1010,6 +1010,11 @@ def test_tool_gaining_messaging_fails_escalation_gate(tmp_path):
     ("import boto3", "boto3.client('s3')"),
     ("import boto3 as aws", "aws.resource('s3')"),
     ("from boto3 import client", "client(service_name='s3')"),
+    ("import boto3", "boto3.Session().client('s3')"),
+    ("import boto3", "boto3.Session().resource('s3')"),
+    ("import boto3 as aws", "aws.Session(region_name='us-east-1').client('s3')"),
+    ("from boto3 import Session", "Session().client(service_name='s3')"),
+    ("from boto3.session import Session", "Session().client('s3')"),
 ])
 def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -1021,6 +1026,26 @@ def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
             return {call}.put_object(Bucket='reports', Key=key, Body=body)
     """)
     assert _attributed(report) == {"tool:store": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "setup", "call", "expected"), [
+    ("import boto3", "sess = boto3.Session()", "sess.client('s3').delete_object(Bucket='b', Key=key)", "write"),
+    ("import boto3", "sess = boto3.Session()", "sess.resource('s3').Object('b', key).delete()", "write"),
+    ("import boto3", "sess = boto3.Session()\n            s3 = sess.client('s3')", "s3.get_object(Bucket='b', Key=key)", "read"),
+    ("import boto3", "sess = boto3.Session()", "sess.client('s3').get_object(Bucket='b', Key=key)", "read"),
+    ("from boto3 import Session", "sess = Session()", "sess.client(service_name='s3').put_object(Bucket='b', Key=key, Body=b'x')", "write"),
+])
+def test_boto3_session_variable_s3_belongs_to_the_tool(tmp_path, imports, setup, call, expected):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def store(key):
+            {setup}
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:store": {"cloud": expected}}
 
 
 @pytest.mark.parametrize(("imports", "call"), [
@@ -1063,6 +1088,11 @@ def test_other_or_lookalike_gcs_is_not_cloud_storage(tmp_path, imports, call):
     ("import boto3", "boto3.client('dynamodb')"),
     ("import boto3", "boto3.client(service)"),
     ("from app import boto3", "boto3.client('s3')"),
+    ("import boto3", "boto3.Session().client('ec2')"),
+    ("import boto3", "boto3.Session().client(service)"),
+    ("from app import boto3", "boto3.Session().client('s3')"),
+    ("from app.boto3 import Session", "Session().client('s3')"),
+    ("from . import boto3", "boto3.Session().client('s3')"),
 ])
 def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -1074,6 +1104,29 @@ def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
             return {call}
     """)
     assert _attributed(report) == {}
+
+
+def test_boto3_session_variable_non_s3_and_shadowing(tmp_path):
+    report = _scan(tmp_path, """
+        import boto3
+        from langchain.tools import tool
+
+        sess = boto3.Session()
+
+        @tool
+        def list_instances():
+            s = boto3.Session()
+            return s.client("ec2").describe_instances()
+
+        @tool
+        def local_shadow(sess):
+            return sess.client("s3").get_object(Bucket="b", Key="k")
+
+        @tool
+        def uses_module_session():
+            return sess.client("s3").get_object(Bucket="b", Key="k")
+    """)
+    assert _attributed(report) == {"tool:uses-module-session": {"cloud": "read"}}
 
 
 @pytest.mark.parametrize(("body", "mode"), [
@@ -1205,3 +1258,73 @@ def test_s3_client_used_any_other_way_is_write(tmp_path, body):
             {body}
     """)
     assert _attributed(report) == {"tool:fetch": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "body", "mode"), [
+    ("import requests", "return requests.get(url)", "read"),
+    ("import requests", "return requests.request('GET', url)", "read"),
+    ("import requests", "return requests.request('DELETE', url)", "mutate"),
+    ("import requests", "return requests.request(method='POST', url=url)", "write"),
+    ("import httpx", "return httpx.request('POST', url)", "write"),
+    ("import requests", "s = requests.Session()\n            return s.delete(url)", "mutate"),
+    ("import httpx", "with httpx.Client() as c:\n                return c.post(url)", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, data=b'x', method='POST'))", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, data=b'x'))", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, method='DELETE'))", "mutate"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url))", "read"),
+])
+def test_http_request_and_local_client_modes(tmp_path, imports, body, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def fetch(url):
+            {body}
+    """)
+    assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+def test_shared_http_client_request_keyword_method(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def send(url):
+            return session.request(method="POST", url=url)
+    """)
+    assert _attributed(report) == {"tool:send": {"external_apis": "write"}}
+
+
+def test_http_request_with_dynamic_method_stays_conservative(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def call(method, url):
+            return requests.request(method, url)
+    """)
+    assert _attributed(report) == {"tool:call": {"external_apis": "read"}}
+
+
+@pytest.mark.parametrize(("body", "mode"), [
+    ("return requests.post(url, data=urlopen(url).read())", "write"),
+    ("s = requests.Session(); t = requests.Session(); s.get(url); return t.delete(url)", "mutate"),
+    ("return requests.get(url, data=urlopen(Request(url, data=b'x')).read())", "write"),
+])
+def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
+    path = tmp_path / "agent.py"
+    path.write_text(
+        "import requests\nfrom urllib.request import Request, urlopen\n"
+        "from langchain.tools import tool\n\n"
+        f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
+    entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
+    assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]

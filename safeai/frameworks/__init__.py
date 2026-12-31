@@ -68,6 +68,9 @@ def discover_parsers(include_external=True):
     # Ensure all built-in parsers are imported so they register. Every
     # ``safeai/frameworks/<name>/parser.py`` must be listed here:
     # tests/test_parser_discovery.py fails when one is missing.
+    from safeai.frameworks.anthropic_sdk.parser import (
+        AnthropicSdkParser,  # noqa: F401
+    )
     from safeai.frameworks.autogen.parser import AutoGenParser  # noqa: F401
     from safeai.frameworks.azure_foundry.parser import AzureFoundryParser  # noqa: F401
     from safeai.frameworks.bedrock_agent.parser import BedrockAgentParser  # noqa: F401

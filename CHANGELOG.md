@@ -7,16 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [Unreleased]
-
 ### Added
 
+- **Anthropic Python SDK adapter (`anthropic_sdk`)**
+  ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
+  files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`
+  tools or call `beta.messages.tool_runner(...)`, and attributes capabilities
+  in those tool bodies. Plain `client.messages.create(...)` calls without tools
+  and project-defined `beta_tool` decorators are ignored.
+- **OpenAI Agents SDK built-in tool classes are recognised with their access**
+  ([#649](https://github.com/IkarusAILabs/SafeAI/issues/649)). `LocalShellTool`
+  (`shell_execution: execute`), `CodeInterpreterTool` (`code_exec: execute`),
+  `ComputerTool` (`browser: execute`), `WebSearchTool` (`external_apis: read`),
+  `FileSearchTool` (`rag: read`), and `HostedMCPTool`
+  (`mcp_integration: execute`) are now resolved through imports (including
+  aliases like `from agents import LocalShellTool as Shell`) and listed on the
+  tool surface. Local classes with matching names are ignored.
+- **S3 clients created via `boto3.Session()` are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `boto3.Session().client("s3")`, `boto3.Session().resource("s3")`, and calls
+  through a session variable (`sess = boto3.Session(); sess.client("s3")`) are
+  now attributed to the tool with `cloud` access (`read` when every use is a
+  direct read method call, otherwise `write`). Non-S3 services and lookalike
+  or relative `boto3` modules are not reported.
 - **Google Cloud Storage clients are linked to their tool**
   ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
   `google.cloud.storage.Client(...)` (including aliased and `from ... import`
   forms) created inside a tool body is now reported as that tool's `cloud`
   `write` access. Other `google.cloud` services and lookalike or relative
   `storage` modules are not reported.
+
+### Fixed
+
+- **HTTP access modes reflect the actual request method for `request()`, local clients, and `urllib.request.Request`**
+  ([#645](https://github.com/IkarusAILabs/SafeAI/issues/645)): tools calling
+  `requests.request("DELETE", url)`, `requests.request(method="POST", url=url)`,
+  `httpx.request("POST", url)`, local `requests.Session()` / `with httpx.Client() as c:`
+  methods, `urlopen(Request(url, data=..., method=...))`, or a shared HTTP client's
+  `s.request(method="POST", url=url)` now report the mode implied by the method
+  (`read`, `write`, or `mutate`) instead of defaulting to `read` or being omitted.
+  `requests.get(url)` and `requests.request("GET", url)` stay `read`. Existing
+  baselines can show new access once.
 
 ## [2.25.0] - 2026-12-31
 
