@@ -1010,6 +1010,11 @@ def test_tool_gaining_messaging_fails_escalation_gate(tmp_path):
     ("import boto3", "boto3.client('s3')"),
     ("import boto3 as aws", "aws.resource('s3')"),
     ("from boto3 import client", "client(service_name='s3')"),
+    ("import boto3", "boto3.Session().client('s3')"),
+    ("import boto3", "boto3.Session().resource('s3')"),
+    ("import boto3 as aws", "aws.Session(region_name='us-east-1').client('s3')"),
+    ("from boto3 import Session", "Session().client(service_name='s3')"),
+    ("from boto3.session import Session", "Session().client('s3')"),
 ])
 def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -1023,10 +1028,35 @@ def test_s3_client_belongs_to_the_tool(tmp_path, imports, call):
     assert _attributed(report) == {"tool:store": {"cloud": "write"}}
 
 
+@pytest.mark.parametrize(("imports", "setup", "call", "expected"), [
+    ("import boto3", "sess = boto3.Session()", "sess.client('s3').delete_object(Bucket='b', Key=key)", "write"),
+    ("import boto3", "sess = boto3.Session()", "sess.resource('s3').Object('b', key).delete()", "write"),
+    ("import boto3", "sess = boto3.Session()\n            s3 = sess.client('s3')", "s3.get_object(Bucket='b', Key=key)", "read"),
+    ("import boto3", "sess = boto3.Session()", "sess.client('s3').get_object(Bucket='b', Key=key)", "read"),
+    ("from boto3 import Session", "sess = Session()", "sess.client(service_name='s3').put_object(Bucket='b', Key=key, Body=b'x')", "write"),
+])
+def test_boto3_session_variable_s3_belongs_to_the_tool(tmp_path, imports, setup, call, expected):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def store(key):
+            {setup}
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:store": {"cloud": expected}}
+
+
 @pytest.mark.parametrize(("imports", "call"), [
     ("import boto3", "boto3.client('dynamodb')"),
     ("import boto3", "boto3.client(service)"),
     ("from app import boto3", "boto3.client('s3')"),
+    ("import boto3", "boto3.Session().client('ec2')"),
+    ("import boto3", "boto3.Session().client(service)"),
+    ("from app import boto3", "boto3.Session().client('s3')"),
+    ("from app.boto3 import Session", "Session().client('s3')"),
+    ("from . import boto3", "boto3.Session().client('s3')"),
 ])
 def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -1038,6 +1068,29 @@ def test_other_or_lookalike_boto3_is_not_cloud_storage(tmp_path, imports, call):
             return {call}
     """)
     assert _attributed(report) == {}
+
+
+def test_boto3_session_variable_non_s3_and_shadowing(tmp_path):
+    report = _scan(tmp_path, """
+        import boto3
+        from langchain.tools import tool
+
+        sess = boto3.Session()
+
+        @tool
+        def list_instances():
+            s = boto3.Session()
+            return s.client("ec2").describe_instances()
+
+        @tool
+        def local_shadow(sess):
+            return sess.client("s3").get_object(Bucket="b", Key="k")
+
+        @tool
+        def uses_module_session():
+            return sess.client("s3").get_object(Bucket="b", Key="k")
+    """)
+    assert _attributed(report) == {"tool:uses-module-session": {"cloud": "read"}}
 
 
 @pytest.mark.parametrize(("body", "mode"), [

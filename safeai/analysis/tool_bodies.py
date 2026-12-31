@@ -104,7 +104,12 @@ _DATABASE_CALLS = frozenset({
 #: The mode is ``read`` only when every use of the client is a direct
 #: call of a read method; anything else is ``write``, so a client that
 #: is returned, passed on or used through a resource counts as write.
-_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
+_CLOUD_STORAGE_CALLS = frozenset({
+    "boto3.client", "boto3.resource",
+    "boto3.session.client", "boto3.session.resource",
+    "boto3.session.session.client", "boto3.session.session.resource",
+})
+_BOTO3_SESSION_CALLS = frozenset({"boto3.session", "boto3.session.session"})
 _S3_READ_METHODS = frozenset({
     "download_file", "download_fileobj", "select_object_content",
 })
@@ -806,10 +811,76 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
                            tool, framework, path)
 
 
-def _is_cloud_storage(doc, call, relative_imports=frozenset()):
-    if call["name"].split(".", 1)[0] in relative_imports:
+def _is_boto3_session_call(doc, node, relative_imports=frozenset()):
+    if not isinstance(node, ast.Call):
         return False
-    if _qualified(doc, call["name"]) not in _CLOUD_STORAGE_CALLS:
+    called = _call_name(node)
+    if not called or called.split(".", 1)[0] in relative_imports:
+        return False
+    return _qualified(doc, called) in _BOTO3_SESSION_CALLS
+
+
+def _boto3_session_bindings(content, doc, relative_imports=frozenset()):
+    """``{unit_key: set[var_name]}`` of variables bound to ``boto3.Session()``.
+
+    Tracks module-level bindings under ``None`` and per-function bindings
+    under the function name (or ``Class.method``), dropping any module-level
+    name shadowed by a parameter or rebound to a non-session value.
+    """
+    tree = ast.parse(content)
+    module_sessions = _module_openings(tree, doc, _BOTO3_SESSION_CALLS, relative_imports)
+    bindings = {None: set(module_sessions)}
+
+    def collect(func_node, key):
+        params = _parameter_names(func_node.args)
+        local_sessions = set(module_sessions) - params
+        local_non_sessions = set()
+        for child in ast.walk(func_node):
+            if child is func_node:
+                continue
+            if isinstance(child, (ast.Assign, ast.AnnAssign)):
+                targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                is_session = _is_boto3_session_call(doc, child.value, relative_imports)
+                for target in targets:
+                    if not isinstance(target, ast.Name):
+                        continue
+                    if is_session or (
+                        isinstance(child.value, ast.Name)
+                        and child.value.id in local_sessions
+                        and child.value.id not in local_non_sessions
+                    ):
+                        local_sessions.add(target.id)
+                    else:
+                        local_non_sessions.add(target.id)
+                        local_sessions.discard(target.id)
+        bindings[key] = local_sessions
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            collect(node, node.name)
+        elif isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if isinstance(method, _FUNCTION_NODES):
+                    collect(method, f"{node.name}.{method.name}")
+    return bindings
+
+
+def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+    name = call["name"]
+    if name.split(".", 1)[0] in relative_imports:
+        return False
+    qualified = _qualified(doc, name)
+    is_s3_factory = qualified in _CLOUD_STORAGE_CALLS
+    if not is_s3_factory and boto3_sessions:
+        base, dot, attr = name.rpartition(".")
+        func_key = call.get("function")
+        func_sessions = (
+            boto3_sessions[func_key]
+            if func_key in boto3_sessions
+            else boto3_sessions.get(None, ())
+        )
+        is_s3_factory = bool(dot and attr in ("client", "resource") and base in func_sessions)
+    if not is_s3_factory:
         return False
     args = call.get("args") or []
     service = (call.get("kwargs") or {}).get(
@@ -883,7 +954,7 @@ def _cloud_access_modes(content):
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
-                      cloud_modes=None, http_modes=None):
+                      cloud_modes=None, http_modes=None, boto3_sessions=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
     file and HTTP calls in bodies.
 
@@ -920,7 +991,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
-        elif _is_cloud_storage(doc, call, relative_imports):
+        elif _is_cloud_storage(doc, call, relative_imports, boto3_sessions):
             caps.append(make_capability(
                 "cloud", "Cloud", framework, call["name"], confidence=0.9,
                 risk_weight=1.2,
@@ -990,11 +1061,13 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
+    boto3_sessions = _boto3_session_bindings(content, doc, relative_imports)
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
                                  stripe_clients, relative_imports,
                                  _cloud_access_modes(content),
-                                 _local_http_modes(content, doc, relative_imports))
+                                 _local_http_modes(content, doc, relative_imports),
+                                 boto3_sessions)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))
