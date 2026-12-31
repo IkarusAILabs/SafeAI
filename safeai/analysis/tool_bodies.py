@@ -102,6 +102,9 @@ _DATABASE_CALLS = frozenset({
 #: call of a read method; anything else is ``write``, so a client that
 #: is returned, passed on or used through a resource counts as write.
 _CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
+_CLOUD_STORAGE_CLIENT_CALLS = frozenset({
+    "google.cloud.storage.client",
+})
 _S3_READ_METHODS = frozenset({
     "download_file", "download_fileobj", "select_object_content",
 })
@@ -693,7 +696,10 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
 def _is_cloud_storage(doc, call, relative_imports=frozenset()):
     if call["name"].split(".", 1)[0] in relative_imports:
         return False
-    if _qualified(doc, call["name"]) not in _CLOUD_STORAGE_CALLS:
+    qualified = _qualified(doc, call["name"])
+    if qualified in _CLOUD_STORAGE_CLIENT_CALLS:
+        return True
+    if qualified not in _CLOUD_STORAGE_CALLS:
         return False
     args = call.get("args") or []
     service = (call.get("kwargs") or {}).get(

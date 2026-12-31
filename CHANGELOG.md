@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Added
+
+- **Google Cloud Storage clients are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `google.cloud.storage.Client(...)` (including aliased and `from ... import`
+  forms) created inside a tool body is now reported as that tool's `cloud`
+  `write` access. Other `google.cloud` services and lookalike or relative
+  `storage` modules are not reported.
+
 ## [2.25.0] - 2026-12-31
 
 ### Added
