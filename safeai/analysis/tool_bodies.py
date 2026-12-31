@@ -110,6 +110,9 @@ _CLOUD_STORAGE_CALLS = frozenset({
     "boto3.session.session.client", "boto3.session.session.resource",
 })
 _BOTO3_SESSION_CALLS = frozenset({"boto3.session", "boto3.session.session"})
+_CLOUD_STORAGE_CLIENT_CALLS = frozenset({
+    "google.cloud.storage.client",
+})
 _S3_READ_METHODS = frozenset({
     "download_file", "download_fileobj", "select_object_content",
 })
@@ -870,6 +873,8 @@ def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=No
     if name.split(".", 1)[0] in relative_imports:
         return False
     qualified = _qualified(doc, name)
+    if qualified in _CLOUD_STORAGE_CLIENT_CALLS:
+        return True
     is_s3_factory = qualified in _CLOUD_STORAGE_CALLS
     if not is_s3_factory and boto3_sessions:
         base, dot, attr = name.rpartition(".")

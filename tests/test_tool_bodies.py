@@ -1049,6 +1049,42 @@ def test_boto3_session_variable_s3_belongs_to_the_tool(tmp_path, imports, setup,
 
 
 @pytest.mark.parametrize(("imports", "call"), [
+    ("from google.cloud import storage", "storage.Client()"),
+    ("from google.cloud import storage as gcs", "gcs.Client(project='demo')"),
+    ("from google.cloud.storage import Client", "Client()"),
+    ("import google.cloud.storage", "google.cloud.storage.Client()"),
+])
+def test_gcs_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def delete_gcs(bucket):
+            return {call}.bucket(bucket).delete()
+    """)
+    assert _attributed(report) == {"tool:delete-gcs": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from google.cloud import bigquery", "bigquery.Client()"),
+    ("from app import storage", "storage.Client()"),
+    ("from . import storage", "storage.Client()"),
+    ("from app.google.cloud import storage", "storage.Client()"),
+])
+def test_other_or_lookalike_gcs_is_not_cloud_storage(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def fetch():
+            return {call}
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
     ("import boto3", "boto3.client('dynamodb')"),
     ("import boto3", "boto3.client(service)"),
     ("from app import boto3", "boto3.client('s3')"),

@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now attributed to the tool with `cloud` access (`read` when every use is a
   direct read method call, otherwise `write`). Non-S3 services and lookalike
   or relative `boto3` modules are not reported.
+- **Google Cloud Storage clients are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `google.cloud.storage.Client(...)` (including aliased and `from ... import`
+  forms) created inside a tool body is now reported as that tool's `cloud`
+  `write` access. Other `google.cloud` services and lookalike or relative
+  `storage` modules are not reported.
 
 ### Fixed
 

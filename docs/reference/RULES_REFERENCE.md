@@ -555,7 +555,7 @@ jira = JIRA(server="https://company.atlassian.net", basic_auth=(user, token))
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import google\.cloud`, `from google\.cloud`, `google\.cloud\.\w+`, `GCP`, `gcsfs`, `BigQuery` |
+| **Detection** | Regex: `import google\.cloud`, `from google\.cloud`, `google\.cloud\.\w+`, `GCP`, `gcsfs`, `BigQuery`. A client that a tool body creates with `google.cloud.storage.Client(...)` is also reported as that tool's `cloud` `write` access; other `google.cloud` services (such as `bigquery.Client()`) and lookalike or relative `storage` modules are not reported as cloud storage |
 
 **Evidence example:**
 ```python
