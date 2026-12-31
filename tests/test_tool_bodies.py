@@ -1222,3 +1222,73 @@ def test_s3_client_used_any_other_way_is_write(tmp_path, body):
             {body}
     """)
     assert _attributed(report) == {"tool:fetch": {"cloud": "write"}}
+
+
+@pytest.mark.parametrize(("imports", "body", "mode"), [
+    ("import requests", "return requests.get(url)", "read"),
+    ("import requests", "return requests.request('GET', url)", "read"),
+    ("import requests", "return requests.request('DELETE', url)", "mutate"),
+    ("import requests", "return requests.request(method='POST', url=url)", "write"),
+    ("import httpx", "return httpx.request('POST', url)", "write"),
+    ("import requests", "s = requests.Session()\n            return s.delete(url)", "mutate"),
+    ("import httpx", "with httpx.Client() as c:\n                return c.post(url)", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, data=b'x', method='POST'))", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, data=b'x'))", "write"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url, method='DELETE'))", "mutate"),
+    ("from urllib.request import urlopen, Request",
+     "return urlopen(Request(url))", "read"),
+])
+def test_http_request_and_local_client_modes(tmp_path, imports, body, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def fetch(url):
+            {body}
+    """)
+    assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+def test_shared_http_client_request_keyword_method(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        session = requests.Session()
+
+        @tool
+        def send(url):
+            return session.request(method="POST", url=url)
+    """)
+    assert _attributed(report) == {"tool:send": {"external_apis": "write"}}
+
+
+def test_http_request_with_dynamic_method_stays_conservative(tmp_path):
+    report = _scan(tmp_path, """
+        import requests
+        from langchain.tools import tool
+
+        @tool
+        def call(method, url):
+            return requests.request(method, url)
+    """)
+    assert _attributed(report) == {"tool:call": {"external_apis": "read"}}
+
+
+@pytest.mark.parametrize(("body", "mode"), [
+    ("return requests.post(url, data=urlopen(url).read())", "write"),
+    ("s = requests.Session(); t = requests.Session(); s.get(url); return t.delete(url)", "mutate"),
+    ("return requests.get(url, data=urlopen(Request(url, data=b'x')).read())", "write"),
+])
+def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
+    path = tmp_path / "agent.py"
+    path.write_text(
+        "import requests\nfrom urllib.request import Request, urlopen\n"
+        "from langchain.tools import tool\n\n"
+        f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
+    entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
+    assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]
