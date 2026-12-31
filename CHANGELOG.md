@@ -9,11 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Claude Agent SDK authority benchmark fixture**
-  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
-  workflows case whose options allow only the built-in Read tool, with
-  hand-written canonical truth: filesystem read attributed to Read, and no
-  shell or write authority. The corpus now holds 85 cases.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
