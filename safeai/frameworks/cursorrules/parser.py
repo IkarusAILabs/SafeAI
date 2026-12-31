@@ -1,15 +1,18 @@
-"""Cursor IDE (.cursorrules) framework adapter.
+"""Cursor IDE (.cursorrules and .cursor/rules/*.mdc) framework adapter.
 
-Detects the ``.cursorrules`` config file Cursor IDE uses to define agent
-behavior, permissions, and tool access, and extracts the capability-relevant
-signals it declares — mirroring how the Claude Code adapter scans
-``.claude/settings.json``, but for this narrower, single-file config.
+Detects ``.cursorrules`` and ``.cursor/rules/*.mdc`` config files Cursor IDE
+uses to define agent behavior, permissions, and tool access, and extracts the
+capability-relevant signals they declare — mirroring how the Claude Code
+adapter scans ``.claude/settings.json``, but for Cursor's rule files.
 
 ``.cursorrules`` has no fixed schema in the wild: some projects write JSON,
-some YAML, and many just write free-text instructions. This adapter tries
-structured parsing first and falls back to scanning the raw text for the
-same capability keywords when the file is neither valid JSON nor YAML.
+some YAML, and many just write free-text instructions. ``.mdc`` rule files
+typically begin with a YAML frontmatter block delimited by ``---`` lines
+followed by free-text instructions. This adapter parses structured settings
+first and scans free-text instructions for capability keywords.
 """
+
+from __future__ import annotations
 
 import json
 import re
@@ -62,7 +65,30 @@ def _scan_capabilities(text, caps, evidence_prefix):
         ))
 
 
-def _load_structured(content):
+def _is_cursor_mdc(path: str) -> bool:
+    """Return True when *path* is a ``.cursor/rules/*.mdc`` rule file."""
+    normalized = "/" + str(path).replace("\\", "/").lower().lstrip("/")
+    return (
+        "/.cursor/rules/" in normalized
+        and normalized.endswith(".mdc")
+        and not normalized.endswith("/.mdc")
+    )
+
+
+def _source_name(path: str) -> str:
+    """Return a concise relative evidence label for a Cursor rules file."""
+    normalized = str(path).replace("\\", "/")
+    marker = "/.cursor/rules/"
+    lower = normalized.lower()
+    if marker in lower:
+        idx = lower.index(marker)
+        return normalized[idx + 1:]
+    if lower.startswith(".cursor/rules/"):
+        return normalized
+    return normalized.rsplit("/", 1)[-1]
+
+
+def _load_structured(content: str) -> dict | None:
     """Try JSON then YAML. Returns a dict, or None if neither parses to one."""
     try:
         data = json.loads(content)
@@ -79,15 +105,34 @@ def _load_structured(content):
     return None
 
 
+def _split_frontmatter(content: str) -> tuple[dict | None, str]:
+    """Return ``(mapping, body)`` for YAML frontmatter delimited by ``---``."""
+    lines = content.splitlines()
+    if not lines or lines[0].lstrip("\ufeff").strip() != "---":
+        return None, content
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            try:
+                data = yaml.safe_load("\n".join(lines[1:index]))
+            except yaml.YAMLError:
+                data = None
+            mapping = data if isinstance(data, dict) else None
+            return mapping, "\n".join(lines[index + 1:])
+    return None, content
+
+
 @register_parser
 class CursorRulesParser:
+    """Parse Cursor IDE ``.cursorrules`` and ``.cursor/rules/*.mdc`` files."""
+
     name = "cursorrules"
 
     def detect(self, path, content, scan_ctx=None):
         fname = path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        return fname == ".cursorrules"
+        return fname == ".cursorrules" or _is_cursor_mdc(path)
 
     def parse(self, path, content, scan_ctx=None):
+        source = _source_name(path)
         result = {
             "framework": "cursorrules",
             "agents": [],
@@ -99,18 +144,27 @@ class CursorRulesParser:
             "relationships": [],
             "discovery_method": "filename",
             "parser_confidence": 0.75,
-            "detection_evidence": [".cursorrules"],
+            "detection_evidence": [source],
         }
 
         caps = []
-        data = _load_structured(content)
-        if data is not None:
-            self._parse_structured(data, result, caps)
+        if _is_cursor_mdc(path):
+            data, body = _split_frontmatter(content)
+            if data is not None:
+                self._parse_structured(data, result, caps)
+                if body.strip():
+                    _scan_capabilities(body, caps, "freeform rules")
+            else:
+                self._parse_freeform(body, result, caps)
         else:
-            self._parse_freeform(content, result, caps)
+            data = _load_structured(content)
+            if data is not None:
+                self._parse_structured(data, result, caps)
+            else:
+                self._parse_freeform(content, result, caps)
 
         if _MCP_RE.search(content):
-            result["mcp_assets"].append({"type": "reference", "source": ".cursorrules"})
+            result["mcp_assets"].append({"type": "reference", "source": source})
 
         result["capabilities"] = dedupe_capabilities(caps)
         return result

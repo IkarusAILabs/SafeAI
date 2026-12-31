@@ -104,6 +104,20 @@ def _is_copilot_config_file(full_path):
     normalized = str(full_path).replace("\\", "/").lower()
     return normalized.endswith("/.copilot/instructions.md")
 
+def _is_copilot_config_file(full_path):
+    """True for Markdown instructions below a repository's ``.copilot/``."""
+    normalized = str(full_path).replace("\\", "/").lower()
+    return normalized.endswith("/.copilot/instructions.md")
+
+
+def _is_cursor_rules_file(full_path: str) -> bool:
+    """Return True for Cursor rule files under a repository's ``.cursor/rules/``."""
+    normalized = "/" + str(full_path).replace("\\", "/").lower().lstrip("/")
+    return (
+        "/.cursor/rules/" in normalized
+        and normalized.endswith(".mdc")
+        and not normalized.endswith("/.mdc")
+    )
 
 def _is_within_root(root, path):
     """True when ``path`` resolves inside ``root`` after symlink expansion."""
@@ -218,6 +232,7 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
                 _is_scannable_file(f)
                 or _is_claude_config_file(full)
                 or _is_copilot_config_file(full)
+                or _is_cursor_rules_file(full)
             ):
                 extension = os.path.splitext(f)[1].lower() or "(no extension)"
                 note(f"unsupported file type {extension}")

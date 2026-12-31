@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cursor `.cursor/rules/*.mdc` rule files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  `.mdc` files under `.cursor/rules/` are now discovered and parsed by the
+  `cursorrules` adapter (splitting leading `---` YAML frontmatter and scanning
+  the instruction text for capabilities and MCP references), while unrelated
+  Markdown files such as `README.md` remain skipped.
+
 - **Anthropic Python SDK adapter (`anthropic_sdk`)**
   ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
   files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`
