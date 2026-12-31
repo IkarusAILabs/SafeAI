@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Supabase, BigQuery and Redis are linked to the tool that uses them**
+  ([#672](https://github.com/IkarusAILabs/SafeAI/issues/672)). A connection
+  opened in a tool body with `supabase.create_client`,
+  `google.cloud.bigquery.Client`, `redis.Redis` or `redis.from_url` (also from
+  `redis.asyncio`) is now reported as that tool's `databases` write access. A
+  project's own module with the same name is not reported. Existing baselines
+  can show new access once.
 - **Anthropic Python SDK adapter (`anthropic_sdk`)**
   ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
   files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`

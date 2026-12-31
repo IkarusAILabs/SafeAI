@@ -512,6 +512,75 @@ def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
     assert _attributed(report) == {"tool:query": {"databases": "write"}}
 
 
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import supabase", "supabase.create_client(url, key)"),
+    ("import supabase as sb", "sb.create_client(url, key)"),
+    ("from supabase import create_client", "create_client(url, key)"),
+    ("from google.cloud import bigquery", "bigquery.Client().query(sql)"),
+    ("import google.cloud.bigquery as bq", "bq.Client().query(sql)"),
+    ("from google.cloud.bigquery import Client", "Client().query(sql)"),
+    ("import redis", "redis.Redis(host='localhost')"),
+    ("import redis as r", "r.Redis(host='localhost')"),
+    ("from redis import Redis", "Redis(host='localhost')"),
+    ("import redis", "redis.from_url(url)"),
+    ("from redis import from_url", "from_url(url)"),
+    ("import redis", "redis.Redis.from_url(url)"),
+    ("from redis import Redis", "Redis.from_url(url)"),
+    ("import redis.asyncio as redis", "redis.Redis(host='localhost')"),
+    ("import redis.asyncio as redis", "redis.from_url(url)"),
+    ("from redis.asyncio import Redis", "Redis.from_url(url)"),
+    ("from supabase import acreate_client", "acreate_client(url, key)"),
+])
+def test_supabase_bigquery_redis_connection_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def query(url, key, sql):
+            return {call}
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_local_supabase_bigquery_and_redis_modules_are_not_database_access(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    for name in ("supabase.py", "bigquery.py", "redis.py"):
+        (tmp_path / "pkg" / name).write_text(
+            "def create_client(*a, **k): return k\n"
+            "class Client: pass\n"
+            "class Redis: pass\n"
+            "def from_url(*a, **k): return k\n",
+            encoding="utf-8",
+        )
+    (tmp_path / "pkg" / "agent.py").write_text(textwrap.dedent("""
+        import supabase as real_supabase
+        import google.cloud.bigquery as real_bigquery
+        import redis as real_redis
+        from . import supabase, redis
+        from myapp import bigquery
+        from langchain.tools import tool
+
+        @tool
+        def local_only(url, key, sql):
+            supabase.create_client(url, key)
+            bigquery.Client().query(sql)
+            redis.from_url(url)
+            return None
+
+        @tool
+        def real_only(url, key, sql):
+            real_supabase.create_client(url, key)
+            real_bigquery.Client().query(sql)
+            real_redis.Redis(host='localhost')
+            return None
+    """), encoding="utf-8")
+    report = run_scan(str(tmp_path / "pkg"))
+    surface = _surface(report)
+    assert "tool:local-only" not in surface or "databases" not in surface["tool:local-only"]
+    assert surface.get("tool:real-only", {}).get("databases") == "write"
+
+
 def test_database_access_found_by_a_parser_is_kept(tmp_path):
     report = _scan(tmp_path, """
         from llama_index.core import SQLDatabase
@@ -1066,8 +1135,19 @@ def test_gcs_client_belongs_to_the_tool(tmp_path, imports, call):
     assert _attributed(report) == {"tool:delete-gcs": {"cloud": "write"}}
 
 
+def test_bigquery_client_is_database_not_cloud_storage(tmp_path):
+    report = _scan(tmp_path, """
+        from google.cloud import bigquery
+        from langchain.tools import tool
+
+        @tool
+        def fetch():
+            return bigquery.Client()
+    """)
+    assert _attributed(report) == {"tool:fetch": {"databases": "write"}}
+
+
 @pytest.mark.parametrize(("imports", "call"), [
-    ("from google.cloud import bigquery", "bigquery.Client()"),
     ("from app import storage", "storage.Client()"),
     ("from . import storage", "storage.Client()"),
     ("from app.google.cloud import storage", "storage.Client()"),
