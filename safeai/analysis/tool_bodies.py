@@ -96,6 +96,8 @@ _DATABASE_CALLS = frozenset({
     "motor.motor_asyncio.asynciomotorclient", "mysql.connector.connect",
     "pymysql.connect", "mariadb.connect", "aiosqlite.connect",
     "sqlalchemy.ext.asyncio.create_async_engine",
+    "supabase.create_client", "google.cloud.bigquery.client",
+    "redis.redis", "redis.from_url",
 })
 #: Creating an S3 client or resource in a tool is cloud storage access.
 #: The service name must be the literal "s3", as in the CAP_s3 rule, so
@@ -1004,7 +1006,8 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                 risk_weight=1.2,
                 access_mode=(cloud_modes or {}).get(call.get("line"), "write"),
                 **common))
-        elif _qualified(doc, call["name"]) in _DATABASE_CALLS:
+        elif (call["name"].split(".", 1)[0] not in relative_imports
+              and _qualified(doc, call["name"]) in _DATABASE_CALLS):
             caps.append(make_capability("databases", "Databases", framework,
                                         call["name"], confidence=0.9, risk_weight=1.2,
                                         access_mode="write", **common))
