@@ -15,7 +15,13 @@ Python (shell escapes, line magics, ``name?`` help) are replaced with
 Extracted lines are padded with blank lines so a line number in the
 extracted source is the line of that code in the ``.ipynb`` file itself,
 where the notebook JSON puts each source line on its own line. That is
-the line SARIF and the report point at.
+the line SARIF and the report point at. A notebook saved as a single
+line has no such lines to point at, so its findings use line 1.
+
+A cell is first tried as written: valid Python is kept exactly, even
+when a line starts with ``%`` or ``!`` inside a multi-line string or a
+continued expression. Only a cell that does not parse gets its IPython
+lines replaced.
 """
 
 import ast
@@ -76,6 +82,37 @@ def _clean_line(line):
             and (stripped.startswith("?") or stripped.endswith("?"))):
         return f"{indent}pass"
     return line.rstrip("\n").rstrip("\r")
+
+
+def _clean_cell(lines):
+    """Replace IPython lines, including backslash continuation lines.
+
+    A shell or magic command split over several lines with a trailing
+    backslash is one command, so every line it continues onto is
+    replaced too; leaving one behind would be an unexpected indent.
+    """
+    cleaned = []
+    continuing = False
+    command_indent = ""
+    for line in lines:
+        stripped = line.lstrip()
+        if continuing:
+            # At the command's indentation, not this line's: the
+            # continuation is usually indented further, and a pass
+            # there would be an unexpected indent.
+            cleaned.append(f"{command_indent}pass")
+            continuing = line.rstrip().endswith("\\")
+            continue
+        cleaned.append(_clean_line(line))
+        is_command = (
+            stripped.startswith(("!", "%"))
+            or _SHELL_ASSIGN.match(line)
+            or _MAGIC_ASSIGN.match(line)
+        )
+        continuing = bool(is_command and line.rstrip().endswith("\\"))
+        if continuing:
+            command_indent = line[:len(line) - len(stripped)]
+    return cleaned
 
 
 def _cell_lines(cell):
@@ -145,26 +182,39 @@ def extract_notebook(content):
         chunk_lines, cursor = _json_lines(content, chunks, cursor)
         # The file line of each source line: a chunk that holds several
         # lines sits on one JSON line, so its later lines follow on.
+        total_lines = content.count("\n") + 1
         file_lines = []
         for chunk, chunk_line in zip(chunks, chunk_lines):
             for offset in range(len(chunk.splitlines())):
-                file_lines.append(None if chunk_line is None else chunk_line + offset)
+                if chunk_line is None:
+                    file_lines.append(None)
+                else:
+                    # A single-line notebook has only line 1 to point at.
+                    file_lines.append(min(chunk_line + offset, total_lines))
 
-        cleaned = [_clean_line(line) for line in lines]
         first = next((line for line in lines if line.strip()), "")
         magic = _CELL_MAGIC.match(first)
         if magic and magic.group(1).lower() not in _PYTHON_CELL_MAGICS:
             skipped.append((index, f"cell magic %%{magic.group(1)} is not Python"))
             cleaned = [""] * len(lines)
         else:
+            # Valid Python stays exactly as written. Cleaning first
+            # would break a continued expression such as
+            # ``msg = ("ran %s"`` / ``% cmd)`` and lines inside a
+            # multi-line string that start with ! or %.
             try:
-                ast.parse("\n".join(cleaned))
-            except SyntaxError as exc:
-                skipped.append((
-                    index,
-                    f"not valid Python: {exc.msg} (line {exc.lineno} of the cell)",
-                ))
-                cleaned = [""] * len(lines)
+                ast.parse("\n".join(lines))
+                cleaned = [line.rstrip("\r") for line in lines]
+            except SyntaxError:
+                cleaned = _clean_cell(lines)
+                try:
+                    ast.parse("\n".join(cleaned))
+                except SyntaxError as exc:
+                    skipped.append((
+                        index,
+                        f"not valid Python: {exc.msg} (line {exc.lineno} of the cell)",
+                    ))
+                    cleaned = [""] * len(lines)
 
         for line, file_line in zip(cleaned, file_lines):
             if file_line is not None:

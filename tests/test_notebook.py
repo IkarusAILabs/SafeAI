@@ -216,3 +216,85 @@ def test_finding_line_is_the_line_in_the_notebook_file(tmp_path):
         if isinstance(item, dict)
     ]
     assert call_line in evidence
+
+
+def test_valid_python_starting_a_line_with_percent_is_kept(tmp_path):
+    write_notebook(tmp_path / "agent.ipynb", [
+        code_cell([
+            "cmd = 'ls'\n",
+            "msg = (\"ran %s\"\n",
+            "       % cmd)\n",
+            "text = '''\n",
+            "!not a shell line\n",
+            "%not a magic\n",
+            "'''\n",
+        ]),
+        code_cell(TOOL_CELL),
+    ])
+    report = run_scan(str(tmp_path))
+    surface = {entry["tool_key"]: entry for entry in report["tool_surface"]}
+    assert "tool:run" in surface
+    assert not [r for r in report["skipped_files"] if "cell" in r]
+    source, skipped = extract_notebook(
+        (tmp_path / "agent.ipynb").read_text(encoding="utf-8"))
+    assert skipped == []
+    assert "% cmd)" in source
+    assert "!not a shell line" in source
+
+
+def test_shell_command_continued_with_backslash_is_left_out(tmp_path):
+    write_notebook(tmp_path / "agent.ipynb", [
+        code_cell([
+            "!pip install -q \\\n",
+            "    langchain\n",
+            "value = 1\n",
+        ]),
+        code_cell(TOOL_CELL),
+    ])
+    report = run_scan(str(tmp_path))
+    surface = {entry["tool_key"]: entry for entry in report["tool_surface"]}
+    assert "tool:run" in surface
+    assert not [r for r in report["skipped_files"] if "cell" in r]
+
+
+def test_skipped_cell_means_read_in_part_not_unread(tmp_path):
+    write_notebook(tmp_path / "agent.ipynb", [
+        code_cell(["%%bash\n", "ls -la\n"]),
+        code_cell(TOOL_CELL),
+    ])
+    report = run_scan(str(tmp_path))
+    completeness = report["analysis_completeness"]
+    assert completeness["status"] == "incomplete"
+    assert completeness["files_read"] >= 1
+    assert any(
+        failure["stage"] == "source_partial"
+        for failure in completeness["failures"]
+    )
+    notes = report["assurance_boundary"]["coverage_notes"]
+    assert any("read in part" in note for note in notes)
+    assert not any("no file was read" in note for note in notes)
+
+
+def test_checkpoint_copies_are_not_scanned(tmp_path):
+    write_notebook(tmp_path / "agent.ipynb", [code_cell(TOOL_CELL)])
+    checkpoints = tmp_path / ".ipynb_checkpoints"
+    checkpoints.mkdir()
+    write_notebook(checkpoints / "agent-checkpoint.ipynb", [code_cell(TOOL_CELL)])
+    report = run_scan(str(tmp_path))
+    files = {f.get("file") for f in report["findings"]}
+    assert not any("checkpoint" in str(name) for name in files)
+    shell = [f for f in report["findings"] if f.get("rule_id") == "CAP_shell"]
+    assert shell
+    assert {f["file"] for f in shell} == {"agent.ipynb"}
+
+
+def test_single_line_notebook_findings_use_line_1(tmp_path):
+    # write_notebook uses json.dumps without indent: one line.
+    write_notebook(tmp_path / "agent.ipynb", [code_cell(TOOL_CELL)])
+    text = (tmp_path / "agent.ipynb").read_text(encoding="utf-8")
+    assert "\n" not in text
+    report = run_scan(str(tmp_path))
+    shell = [f for f in report["findings"]
+             if f.get("rule_id") == "CAP_shell" and f.get("file") == "agent.ipynb"]
+    assert shell
+    assert {f["line"] for f in shell} == {1}

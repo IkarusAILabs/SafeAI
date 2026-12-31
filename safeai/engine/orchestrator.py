@@ -58,7 +58,7 @@ EXCLUDED_DIRS = {
     ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     "dist", "build", ".eggs",
     ".idea", ".vscode",
-    ".safeai",
+    ".safeai", ".ipynb_checkpoints",
 }
 
 # SafeAI's own canonical artifacts are never re-scanned: scanning a
@@ -148,6 +148,26 @@ def _restore_notebook_path(value, virtual, real):
             key: _restore_notebook_path(item, virtual, real)
             for key, item in value.items()
         }
+    return value
+
+
+def _clamp_notebook_lines(value, path, cap):
+    """Cap line numbers for ``path`` at ``cap``, in place where possible.
+
+    A notebook saved as a single line has only line 1, however many
+    source lines its cells hold, so findings and evidence for it point
+    there instead of at lines that do not exist in the file.
+    """
+    if isinstance(value, dict):
+        if value.get("file") == path or value.get("source_path") == path:
+            line = value.get("line")
+            if isinstance(line, int) and line > cap:
+                value["line"] = cap
+        for item in value.values():
+            _clamp_notebook_lines(item, path, cap)
+    elif isinstance(value, list):
+        for item in value:
+            _clamp_notebook_lines(item, path, cap)
     return value
 
 
@@ -370,6 +390,11 @@ class ScanOrchestrator:
                 with open(path, "r", encoding="utf-8") as f:
                     content = f.read()
                 if _is_notebook(path):
+                    if "\n" not in content.strip("\n"):
+                        caps = getattr(self, "notebook_line_caps", None)
+                        if caps is None:
+                            caps = self.notebook_line_caps = {}
+                        caps[path] = 1
                     content, skipped_cells = extract_notebook(content)
                     relative = _relativize(path, self.directory)
                     for cell_number, reason in skipped_cells:
@@ -381,7 +406,10 @@ class ScanOrchestrator:
                         ] = 1
                         self.diagnostics.append({
                             "file": path,
-                            "stage": "source_read",
+                            # Not source_read: the notebook was read,
+                            # only this cell was left out, so the
+                            # report says it was read in part.
+                            "stage": "source_partial",
                             "kind": "notebook_cell_skipped",
                             "error": f"cell {cell_number}: {reason}",
                         })
@@ -512,6 +540,9 @@ class ScanOrchestrator:
                     if parsed:
                         attach_own_tools(parsed, content)
                         parsed = _restore_notebook_path(parsed, parser_path, path)
+                        cap = getattr(self, "notebook_line_caps", {}).get(path)
+                        if cap:
+                            _clamp_notebook_lines(parsed, path, cap)
                 except Exception as exc:
                     self.diagnostics.append({
                         "file": path,
@@ -548,7 +579,7 @@ class ScanOrchestrator:
     def extract_components(self):
         """Stage 4: component-level extraction, aggregation, normalization."""
         self.diagnostics = [d for d in self.diagnostics
-                            if d.get("stage") in ("source_read", "framework_parsing")]
+                            if d.get("stage") in ("source_read", "source_partial", "framework_parsing")]
         virtual_cache = {
             _virtual_python_path(path): content
             for path, content in self.file_cache.items()
@@ -567,6 +598,9 @@ class ScanOrchestrator:
                 virtual = _virtual_python_path(path)
                 self.components = _restore_notebook_path(self.components, virtual, path)
                 self.diagnostics = _restore_notebook_path(self.diagnostics, virtual, path)
+                cap = getattr(self, "notebook_line_caps", {}).get(path)
+                if cap:
+                    _clamp_notebook_lines(self.components, path, cap)
         logger.info("Extracted %d AI components", len(self.components))
 
         self.unified_models = aggregate_parser_models(self.parser_results_by_file)
@@ -647,6 +681,9 @@ class ScanOrchestrator:
                 self.findings = _restore_notebook_path(
                     self.findings, _virtual_python_path(path), path
                 )
+                cap = getattr(self, "notebook_line_caps", {}).get(path)
+                if cap:
+                    _clamp_notebook_lines(self.findings, path, cap)
         self.findings.sort(key=lambda f: (
             str(f.get("file") or ""),
             int(f.get("line") or 0),

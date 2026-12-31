@@ -27,7 +27,7 @@ EXCLUDED_DIRS = {
     ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     "dist", "build", ".eggs",
     ".idea", ".vscode",
-    ".safeai",
+    ".safeai", ".ipynb_checkpoints",
 }
 
 # SafeAI's own canonical artifacts are never re-scanned.
