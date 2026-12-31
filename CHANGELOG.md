@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **HTTP access modes reflect the actual request method for `request()`, local clients, and `urllib.request.Request`**
+  ([#645](https://github.com/IkarusAILabs/SafeAI/issues/645)): tools calling
+  `requests.request("DELETE", url)`, `requests.request(method="POST", url=url)`,
+  `httpx.request("POST", url)`, local `requests.Session()` / `with httpx.Client() as c:`
+  methods, `urlopen(Request(url, data=..., method=...))`, or a shared HTTP client's
+  `s.request(method="POST", url=url)` now report the mode implied by the method
+  (`read`, `write`, or `mutate`) instead of defaulting to `read` or being omitted.
+  `requests.get(url)` and `requests.request("GET", url)` stay `read`. Existing
+  baselines can show new access once.
+
 ## [2.25.0] - 2026-12-31
 
 ### Added
