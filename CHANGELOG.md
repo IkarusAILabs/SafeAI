@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finding in a table, sorted by severity, then file and line. Secrets
   are masked and message text is escaped so it cannot break the table
   or be read as HTML.
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. Steps carry no file of their own, so their paths match the
+  finding's shortened path instead of the absolute scan path. A report
+  written before `code_flow` existed still gets its path from the
+  finding's evidence string.
 - **Microsoft Agent Framework authority benchmark fixture**
   ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
   workflows case with a researcher agent and one read-only file tool.
