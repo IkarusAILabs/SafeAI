@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `NOTICE` file credits the GitHub Advisory Database.** Two study files in
+  `research/credibility/` contain its data, which is under CC BY 4.0, and
+  nothing said so. The published package does not contain them.
 - **HTTP access modes reflect the actual request method for `request()`, local clients, and `urllib.request.Request`**
   ([#645](https://github.com/IkarusAILabs/SafeAI/issues/645)): tools calling
   `requests.request("DELETE", url)`, `requests.request(method="POST", url=url)`,

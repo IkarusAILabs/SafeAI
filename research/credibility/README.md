@@ -17,6 +17,11 @@ directories are git-ignored.
 | `census_frame.txt.gz`, `census_frame.json` | C-5 frame: distinct GitHub repositories of active MCP registry servers, with counts and digest | `scripts/census.py frame` |
 | `census_sample.json` | C-5 sample: seeded screening order, eligibility reason, pinned commit | `scripts/census.py sample` |
 
+`incidents.yml` and `incident_screening.json` contain data from the
+[GitHub Advisory Database](https://github.com/github/advisory-database)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/));
+[`NOTICE`](../../NOTICE) says what we changed.
+
 No tool labels anything: people label, `scripts/label_kit.py` lays out
 packets and counts answers (`agreement`, `score`). Rates come with 95%
 Wilson intervals and read *insufficient* below 10 labelled units.
