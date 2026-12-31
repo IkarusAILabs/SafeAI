@@ -48,6 +48,9 @@ from safeai.analysis.tool_identity import make_tool_identity
 
 TOOL_DECORATORS = frozenset({"tool", "tool_plain", "function_tool", "kernel_function", "ai_function",
                              "register_for_llm", "register_for_execution", "call_tool"})
+#: Decorators that count only when they are imported from this package, under
+#: any local name. A project's own ``beta_tool`` does not register a tool.
+_QUALIFIED_TOOL_DECORATORS = {"beta_tool": "anthropic", "beta_async_tool": "anthropic"}
 TOOL_CONSTRUCTORS = frozenset({"Tool", "StructuredTool", "FunctionTool", "from_function",
                                "from_defaults", "ToolNode", "add_tool", "tool",
                                "add_function"})
@@ -101,8 +104,14 @@ _DATABASE_CALLS = frozenset({
 #: The mode is ``read`` only when every use of the client is a direct
 #: call of a read method; anything else is ``write``, so a client that
 #: is returned, passed on or used through a resource counts as write.
-_CLOUD_STORAGE_CALLS = frozenset({"boto3.client", "boto3.resource"})
+_CLOUD_STORAGE_CALLS = frozenset({
+    "boto3.client", "boto3.resource",
+    "boto3.session.client", "boto3.session.resource",
+    "boto3.session.session.client", "boto3.session.session.resource",
+})
+_BOTO3_SESSION_CALLS = frozenset({"boto3.session", "boto3.session.session"})
 _CLOUD_STORAGE_CLIENT_CALLS = frozenset({
+    "google.cloud.storage.client",
     "azure.storage.blob.blobserviceclient",
     "azure.storage.blob.blobserviceclient.from_connection_string",
 })
@@ -165,11 +174,117 @@ def _file_mode(name, call):
     return "read"
 
 
-def _http_mode(name):
+def _http_mode(name, call=None):
     """The access mode an HTTP call's method implies, or ``None`` when it names none."""
     if name.endswith("urlopen"):
         return "read"
-    return _HTTP_MODES.get(_last(name))
+    last = _last(name)
+    if last == "request" and call is not None:
+        args = call.get("args") or []
+        verb = (call.get("kwargs") or {}).get("method", args[0] if args else None)
+        return _HTTP_MODES.get(verb.lower()) if isinstance(verb, str) else None
+    return _HTTP_MODES.get(last)
+
+
+def _request_verb_mode(call_node):
+    """Access mode implied by a ``.request(method, ...)`` AST call node."""
+    verb_node = _kwarg(call_node, "method")
+    if verb_node is None and call_node.args:
+        verb_node = call_node.args[0]
+    verb = _literal_str(verb_node) if verb_node is not None else None
+    return _HTTP_MODES.get(verb.lower()) if verb else None
+
+
+def _urlopen_mode(call_node, doc, relative_imports=frozenset()):
+    """Access mode for ``urlopen(...)``, reading ``Request(..., method=...)`` when literal."""
+    target = _kwarg(call_node, "url")
+    if target is None and call_node.args:
+        target = call_node.args[0]
+    if not isinstance(target, ast.Call):
+        return "read"
+    raw = _call_name(target)
+    if raw.split(".", 1)[0] in relative_imports:
+        return "read"
+    qualified = _qualified(doc, raw)
+    if qualified != "urllib.request.request":
+        return "read"
+    method_node = _kwarg(target, "method")
+    if method_node is None and len(target.args) >= 6:
+        method_node = target.args[5]
+    if method_node is not None:
+        verb = _literal_str(method_node)
+        return _HTTP_MODES.get(verb.lower()) if verb else None
+    data_node = _kwarg(target, "data")
+    if data_node is None and len(target.args) >= 2:
+        data_node = target.args[1]
+    if data_node is not None and not (
+        isinstance(data_node, ast.Constant) and data_node.value is None
+    ):
+        return "write"
+    return "read"
+
+
+def _local_http_modes(content, doc, relative_imports=frozenset()):
+    """``{(line, name): mode}`` for ``urlopen(Request(...))`` and local HTTP clients.
+
+    The name is part of the key: another HTTP call on the same line, such as
+    ``requests.post(url, data=urlopen(other).read())``, keeps its own mode.
+    """
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+    rank = {"read": 1, "write": 2, "mutate": 3}
+
+    def _pick(existing, candidate):
+        if candidate is None:
+            return existing
+        if existing is None or rank.get(candidate, 0) > rank.get(existing, 0):
+            return candidate
+        return existing
+
+    def _is_http_client_call(node):
+        if not isinstance(node, ast.Call):
+            return False
+        raw = _call_name(node)
+        if not raw or raw.split(".", 1)[0] in relative_imports:
+            return False
+        return _qualified(doc, raw) in _HTTP_CLIENT_CALLS
+
+    modes = {}
+    for function in ast.walk(tree):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        nodes = list(ast.walk(function))
+        client_vars = {}
+        for node in nodes:
+            if (isinstance(node, ast.Assign) and _is_http_client_call(node.value)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)):
+                client_vars[node.targets[0].id] = (node.value.lineno, _call_name(node.value))
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if (isinstance(item.optional_vars, ast.Name)
+                            and _is_http_client_call(item.context_expr)):
+                        client_vars[item.optional_vars.id] = (
+                            item.context_expr.lineno, _call_name(item.context_expr))
+        for node in nodes:
+            if not isinstance(node, ast.Call):
+                continue
+            raw = _call_name(node)
+            if raw and _last(raw).lower() == "urlopen":
+                mode = _urlopen_mode(node, doc, relative_imports)
+                modes[node.lineno, raw] = _pick(modes.get((node.lineno, raw)), mode)
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                var = node.func.value.id
+                if var in client_vars:
+                    attr = node.func.attr.lower()
+                    mode = (_request_verb_mode(node) if attr == "request"
+                            else _HTTP_MODES.get(attr))
+                    if mode:
+                        key = client_vars[var]
+                        modes[key] = _pick(modes.get(key), mode)
+    return modes
 
 
 def _last(name):
@@ -298,6 +413,15 @@ def tool_units(content):
         return {}
     functions = {n.name for n in tree.body if isinstance(n, _FUNCTION_NODES)}
     units = _class_tool_units(tree)
+    imports, from_imports = _module_imports(tree)[:2]
+
+    def is_tool_decorator(raw):
+        if _last(raw) in TOOL_DECORATORS:
+            return True
+        first, sep, rest = raw.partition(".")
+        qualified = f"{from_imports.get(first) or imports.get(first) or first}{sep}{rest}"
+        package = _QUALIFIED_TOOL_DECORATORS.get(_last(qualified))
+        return package is not None and qualified.startswith(f"{package}.")
 
     def add(unit, name=None):
         if unit in functions:
@@ -305,7 +429,7 @@ def tool_units(content):
 
     def decorated_name(node):
         for dec in node.decorator_list:
-            if _last(_call_name(dec)) not in TOOL_DECORATORS:
+            if not is_tool_decorator(_call_name(dec)):
                 continue
             if isinstance(dec, ast.Call):
                 return _literal_str(_kwarg(dec, "name")) or (
@@ -675,10 +799,8 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
         method = child.func.attr.lower()
         if (isinstance(base, ast.Name) and base.id in clients
                 and base.id not in scope):
-            mode = _HTTP_MODES.get(method)
-            if method == "request" and child.args:
-                verb = _literal_str(child.args[0])
-                mode = _HTTP_MODES.get(verb.lower()) if verb else None
+            mode = (_request_verb_mode(child) if method == "request"
+                    else _HTTP_MODES.get(method))
             key = (base.id, method, mode)
             if mode and key not in seen:
                 seen.add(key)
@@ -694,13 +816,78 @@ def _visit_shared_http(child, owner, scope, clients, seen, caps,
                            tool, framework, path)
 
 
-def _is_cloud_storage(doc, call, relative_imports=frozenset()):
-    if call["name"].split(".", 1)[0] in relative_imports:
+def _is_boto3_session_call(doc, node, relative_imports=frozenset()):
+    if not isinstance(node, ast.Call):
         return False
-    qualified = _qualified(doc, call["name"])
+    called = _call_name(node)
+    if not called or called.split(".", 1)[0] in relative_imports:
+        return False
+    return _qualified(doc, called) in _BOTO3_SESSION_CALLS
+
+
+def _boto3_session_bindings(content, doc, relative_imports=frozenset()):
+    """``{unit_key: set[var_name]}`` of variables bound to ``boto3.Session()``.
+
+    Tracks module-level bindings under ``None`` and per-function bindings
+    under the function name (or ``Class.method``), dropping any module-level
+    name shadowed by a parameter or rebound to a non-session value.
+    """
+    tree = ast.parse(content)
+    module_sessions = _module_openings(tree, doc, _BOTO3_SESSION_CALLS, relative_imports)
+    bindings = {None: set(module_sessions)}
+
+    def collect(func_node, key):
+        params = _parameter_names(func_node.args)
+        local_sessions = set(module_sessions) - params
+        local_non_sessions = set()
+        for child in ast.walk(func_node):
+            if child is func_node:
+                continue
+            if isinstance(child, (ast.Assign, ast.AnnAssign)):
+                targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                is_session = _is_boto3_session_call(doc, child.value, relative_imports)
+                for target in targets:
+                    if not isinstance(target, ast.Name):
+                        continue
+                    if is_session or (
+                        isinstance(child.value, ast.Name)
+                        and child.value.id in local_sessions
+                        and child.value.id not in local_non_sessions
+                    ):
+                        local_sessions.add(target.id)
+                    else:
+                        local_non_sessions.add(target.id)
+                        local_sessions.discard(target.id)
+        bindings[key] = local_sessions
+
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            collect(node, node.name)
+        elif isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if isinstance(method, _FUNCTION_NODES):
+                    collect(method, f"{node.name}.{method.name}")
+    return bindings
+
+
+def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+    name = call["name"]
+    if name.split(".", 1)[0] in relative_imports:
+        return False
+    qualified = _qualified(doc, name)
     if qualified in _CLOUD_STORAGE_CLIENT_CALLS:
         return True
-    if qualified not in _CLOUD_STORAGE_CALLS:
+    is_s3_factory = qualified in _CLOUD_STORAGE_CALLS
+    if not is_s3_factory and boto3_sessions:
+        base, dot, attr = name.rpartition(".")
+        func_key = call.get("function")
+        func_sessions = (
+            boto3_sessions[func_key]
+            if func_key in boto3_sessions
+            else boto3_sessions.get(None, ())
+        )
+        is_s3_factory = bool(dot and attr in ("client", "resource") and base in func_sessions)
+    if not is_s3_factory:
         return False
     args = call.get("args") or []
     service = (call.get("kwargs") or {}).get(
@@ -774,7 +961,7 @@ def _cloud_access_modes(content):
 
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
-                      cloud_modes=None):
+                      cloud_modes=None, http_modes=None, boto3_sessions=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
     file and HTTP calls in bodies.
 
@@ -811,7 +998,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("shell_execution", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
                                         access_mode="execute", **common))
-        elif _is_cloud_storage(doc, call, relative_imports):
+        elif _is_cloud_storage(doc, call, relative_imports, boto3_sessions):
             caps.append(make_capability(
                 "cloud", "Cloud", framework, call["name"], confidence=0.9,
                 risk_weight=1.2,
@@ -841,9 +1028,11 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                                         call["name"], confidence=0.85, risk_weight=1.2,
                                         access_mode=_file_mode(name, call), **common))
         elif any(s in name for s in _HTTP):
+            key = (call.get("line"), call["name"])
+            mode = http_modes[key] if key in (http_modes or {}) else _http_mode(name, call)
             caps.append(make_capability("external_apis", "External APIs", framework,
                                         call["name"], confidence=0.85,
-                                        access_mode=_http_mode(name), **common))
+                                        access_mode=mode, **common))
     return caps
 
 
@@ -879,10 +1068,13 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
+    boto3_sessions = _boto3_session_bindings(content, doc, relative_imports)
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
                                  stripe_clients, relative_imports,
-                                 _cloud_access_modes(content))
+                                 _cloud_access_modes(content),
+                                 _local_http_modes(content, doc, relative_imports),
+                                 boto3_sessions)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))

@@ -402,7 +402,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")` or `boto3.resource("s3")` is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3`, other AWS services and a service name only known at run time are not reported. Azure Blob Storage clients (`azure.storage.blob.BlobServiceClient(...)` and `.from_connection_string(...)`) created in a tool body are likewise reported as that tool's `cloud` `write` access |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")`, `boto3.resource("s3")`, `boto3.Session().client("s3")` or `.resource("s3")` (including when the session is stored in a variable first) is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3`, other AWS services and a service name only known at run time are not reported. Azure Blob Storage clients (`azure.storage.blob.BlobServiceClient(...)` and `.from_connection_string(...)`) created in a tool body are likewise reported as that tool's `cloud` `write` access |
 
 **Evidence example:**
 ```python
@@ -555,7 +555,7 @@ jira = JIRA(server="https://company.atlassian.net", basic_auth=(user, token))
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import google\.cloud`, `from google\.cloud`, `google\.cloud\.\w+`, `GCP`, `gcsfs`, `BigQuery` |
+| **Detection** | Regex: `import google\.cloud`, `from google\.cloud`, `google\.cloud\.\w+`, `GCP`, `gcsfs`, `BigQuery`. A client that a tool body creates with `google.cloud.storage.Client(...)` is also reported as that tool's `cloud` `write` access; other `google.cloud` services (such as `bigquery.Client()`) and lookalike or relative `storage` modules are not reported as cloud storage |
 
 **Evidence example:**
 ```python
