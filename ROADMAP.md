@@ -33,7 +33,7 @@ machine-readable evidence for policy and human review.
 
 Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
-is v2.24.0, 2026-12-30; the benchmark figures, the Credibility track
+is v2.25.0, 2026-12-31; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
 2026-12-07, and the Credibility track again on 2026-12-19; see
 *Repository status* below), not earlier milestone claims:
@@ -950,6 +950,11 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
+- **v2.25.0** — Python cells of Jupyter notebooks; `claude_agent_sdk` adapter
+  with subagents; payments, email, messaging and S3 access per tool; database
+  connections and HTTP clients opened at the top of a file; imports below the
+  top level; LangGraph and Haystack agents by name; `safeai scan --markdown`;
+  SARIF `codeFlows`.
 - **v2.24.0** — One registry entry per named agent, with its own tools and a
   new ID; `possible_agents`; manifest contract 1.4.1; `CAP_payments` and
   `CAP_messaging`; database, SSH and unsafe-load access per tool; more

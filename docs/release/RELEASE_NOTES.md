@@ -3,6 +3,85 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.25.0 (2026-12-31)
+
+**SafeAI reads Jupyter notebooks, supports the Claude Agent SDK, and shows which
+tool can pay, send messages or use S3.**
+
+### Upgrading: gates that can fail on unchanged code
+
+These gates can fail once with an older baseline, if your code has one of the
+following. Review the result, then write a new baseline.
+
+| In your code | `--fail-on high --fail-on-new` | `--fail-on medium --fail-on-new` | `--fail-on-escalation high` |
+|---|---|---|---|
+| A tool in a notebook that runs commands | fails | fails | fails |
+| A Claude Agent SDK agent with `Bash` | fails | fails | fails |
+| A tool that runs commands with a function imported inside it (`from subprocess import run`) | fails | fails | fails |
+| A tool that moves money with Stripe | fails | fails | fails |
+| A tool that sends email, or uses Discord, Telegram or Twilio | | fails | fails |
+| A tool that uses a database connection opened at the top of its file | | fails | fails |
+| A tool that uses a `requests` or `httpx` client opened at the top of its file | | fails | fails |
+| A tool that can write to S3 | | fails | fails |
+| A tool that only reads from S3 | | fails | |
+
+Two more things to know if you have notebooks:
+
+- **`--fail-on critical` and `--fail-on high` can fail without a baseline too**,
+  because the code in notebooks was not read before.
+- **`--strict-analysis` exits 2** when a code cell is not Python, such as a
+  `%%bash` cell, or when a notebook file is broken. Notebooks in other languages
+  are counted like other source files that SafeAI does not read.
+
+We tested each row with a small file and a 2.24.0 baseline. We also compared
+both versions on 126 example, fixture and benchmark folders in this repository.
+Ten differ: nine have a tool that uses S3, and one has a Haystack agent with a
+new entry. `--fail-on critical` gives the same result on all of them. These
+folders contain no notebooks and little of the above, so this does not show how
+often it matters. We did not compare the versions on public projects.
+
+### Upgrading: new registry entries
+
+Some agents were in the registry only as an unknown entry, for example
+`haystack-unknown` or `langgraph-unknown`. They now have an entry of their own:
+
+- LangGraph agents made with `create_react_agent` or `create_agent`
+- Haystack agents without a name
+- agents whose package is imported inside a function
+
+**Owner, environment and purpose are not copied from the unknown entry.** If you
+set them there, please set them again on the new one. The old entry stays in the
+registry.
+
+### What's new
+
+- **Jupyter notebooks:** the Python code cells are analysed like `.py` files, and
+  findings point to the line in the `.ipynb` file. Text cells and outputs are not
+  read. Skipped cells are listed with their number.
+- **Claude Agent SDK:** SafeAI reads the allowed tools, the permission mode, your
+  own `@tool` functions and the subagents. Each subagent is listed by its name
+  with its own tools.
+- **Tools show more of their access:** payments, email, messages, S3, and
+  database connections and HTTP clients that are opened at the top of the file.
+  So `--fail-on-escalation` now notices when a tool gets this access.
+- **LangGraph and Haystack agents** are listed with the name the code gives them.
+- **Imports inside functions, classes, `try` and `if`** are read.
+- **`safeai scan --markdown PATH`** writes all findings as a Markdown table.
+- **SARIF shows the path of untrusted input**, step by step, from where it enters
+  to the dangerous call.
+- Two more benchmark cases: Claude Agent SDK and Microsoft Agent Framework.
+
+### Known limits
+
+- Connections and clients are followed only within one file. One that is passed
+  in as an argument, set on `self` or imported from another file is not linked to
+  the tool.
+- `session.request(method="POST", ...)` on a shared HTTP client is not linked to
+  the tool. `session.post(...)` is.
+- An S3 client made with `boto3.Session().client("s3")` is not linked to the
+  tool. `boto3.client("s3")` is.
+- Payments cover Stripe only.
+
 ## v2.24.0 (2026-12-30)
 
 **Each named agent gets its own entry with its own tools, and SafeAI finds more
