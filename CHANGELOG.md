@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tools or call `beta.messages.tool_runner(...)`, and attributes capabilities
   in those tool bodies. Plain `client.messages.create(...)` calls without tools
   and project-defined `beta_tool` decorators are ignored.
+- **OpenAI Agents SDK `ShellTool` and `ApplyPatchTool` are recognised**
+  ([#669](https://github.com/IkarusAILabs/SafeAI/issues/669)). `ShellTool`
+  (`shell_execution: execute`, the same capabilities as `LocalShellTool`) and
+  `ApplyPatchTool` (`filesystem_access: write`) are resolved through imports,
+  including aliases, and listed on the tool surface. Project-defined classes
+  with those names are ignored.
 - **OpenAI Agents SDK built-in tool classes are recognised with their access**
   ([#649](https://github.com/IkarusAILabs/SafeAI/issues/649)). `LocalShellTool`
   (`shell_execution: execute`), `CodeInterpreterTool` (`code_exec: execute`),

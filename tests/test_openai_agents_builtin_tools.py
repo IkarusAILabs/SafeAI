@@ -74,6 +74,51 @@ def test_local_class_with_same_name_is_ignored(tmp_path):
     assert "tool:computertool" not in _attributed(report)
 
 
+def test_shell_and_apply_patch_tool_classes_report_access(tmp_path):
+    report = _scan(tmp_path, """
+        from agents import Agent, ApplyPatchTool, ShellTool
+
+        def run(command):
+            return command
+
+        def editor(operation):
+            return operation
+
+        agent = Agent(
+            name="helper",
+            tools=[ShellTool(executor=run), ApplyPatchTool(editor=editor)],
+        )
+    """)
+    assert _attributed(report) == {
+        "tool:shelltool": {"shell_execution": "execute"},
+        "tool:applypatchtool": {"filesystem_access": "write"},
+    }
+
+
+def test_aliased_shell_and_apply_patch_tools_are_recognized(tmp_path):
+    report = _scan(tmp_path, """
+        from agents import Agent, ApplyPatchTool as Patch, ShellTool as Shell
+
+        agent = Agent(name="helper", tools=[Shell(executor=None), Patch(editor=None)])
+    """)
+    assert _attributed(report) == {
+        "tool:shelltool": {"shell_execution": "execute"},
+        "tool:applypatchtool": {"filesystem_access": "write"},
+    }
+
+
+def test_local_shell_tool_class_is_ignored(tmp_path):
+    report = _scan(tmp_path, """
+        from agents import Agent
+
+        class ShellTool:
+            pass
+
+        agent = Agent(name="helper", tools=[ShellTool()])
+    """)
+    assert "tool:shelltool" not in _attributed(report)
+
+
 def test_adding_local_shell_tool_triggers_escalation_gate(tmp_path):
     import json
 
