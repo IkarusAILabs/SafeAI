@@ -9,6 +9,7 @@ Operates in two passes:
 """
 
 import ast
+import os
 import re
 
 from safeai.analysis.capabilities import (
@@ -443,6 +444,11 @@ class CapabilityAnalyzer:
             })
 
         for path, content in file_cache.items():
+            # AGENTS.md is free-text coding-agent guidance handled by AgentsMdParser;
+            # skip raw code-fallback regexes so build docs or anti-pattern notes
+            # mentioning subprocess/command/exec( do not fire CAP_shell.
+            if os.path.basename(path).lower() == "agents.md":
+                continue
             try:
                 lines = content.splitlines()
                 mentions = {}

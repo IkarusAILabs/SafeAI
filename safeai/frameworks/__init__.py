@@ -68,6 +68,7 @@ def discover_parsers(include_external=True):
     # Ensure all built-in parsers are imported so they register. Every
     # ``safeai/frameworks/<name>/parser.py`` must be listed here:
     # tests/test_parser_discovery.py fails when one is missing.
+    from safeai.frameworks.agents_md.parser import AgentsMdParser  # noqa: F401
     from safeai.frameworks.anthropic_sdk.parser import (
         AnthropicSdkParser,  # noqa: F401
     )

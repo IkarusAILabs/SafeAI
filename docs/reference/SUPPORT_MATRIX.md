@@ -32,6 +32,7 @@
 |-----------|---------|---------|--------------|
 | Azure AI Foundry | `azure_foundry` | AzureFoundry framework | Python imports |
 | Bedrock Agent | `bedrock_agent` | Bedrock Agent framework | Python imports |
+| AGENTS.md | `agents_md` | Coding-agent instruction files at root or subfolders | File name |
 | Anthropic Python SDK | `anthropic_sdk` | `@beta_tool`, `@beta_async_tool`, and `beta.messages.tool_runner` tools | Python imports |
 | Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
