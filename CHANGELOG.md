@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
+  reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
+  `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,
+  `text_editor_*`, `computer_*`, `code_execution_*`) in `messages.create`,
+  `beta.messages.create`, `messages.stream`, `beta.messages.stream`, and
+  `beta.messages.tool_runner` calls. `openai_agents` now reads OpenAI Responses
+  API built-in tool dicts (`shell`, `local_shell`, `code_interpreter`,
+  `file_search`, `mcp`) in `responses.create` and `responses.stream` calls.
+  Inline lists and same-file variables (`TOOLS = [...]`) are supported. Calls
+  without tools, custom function schemas (`input_schema` / `parameters`), files
+  without the SDK import, and shadowed local packages are ignored.
+
 - **Gemini CLI instructions are scanned**
   ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)). The `gemini_cli`
   adapter reads root and nested `GEMINI.md` files and detects capability
