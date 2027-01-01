@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.26.0] - 2027-01-01
+
 ### Added
 
 - **Same-file helper functions called by a tool are followed**
@@ -150,6 +152,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tool's `cloud` `write` access. Other Azure services and lookalike or relative
   modules are not reported.
 
+- **GitLab CI guide and example** (`docs/gitlab-ci-example.md`), with the
+  baseline commands. It has not been run on GitLab yet
+  ([#524](https://github.com/IkarusAILabs/SafeAI/issues/524)).
+
 ### Fixed
 
 - **A `NOTICE` file credits the GitHub Advisory Database.** Two study files in
@@ -167,6 +173,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Gates can fail once on unchanged code.** Many of the additions above show
+  access that older versions missed. The release notes list which gates fail
+  for which code. Review the result, then write a new baseline.
 - **The published authority results cover all 85 reviewed cases.** They still
   held 64 cases and no longer reproduced: #635 changed nine of them without
   regenerating the records. End-to-end attribution coverage is now 0.652

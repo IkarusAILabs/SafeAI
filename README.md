@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.25.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.25.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.26.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.26.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -35,7 +35,7 @@ SafeAI is offline and source-private by default: it never executes agents or cal
 
 ## Quick start
 
-You need Python 3.11 or newer. This example runs as shown with SafeAI v2.25.0.
+You need Python 3.11 or newer. This example runs as shown with SafeAI v2.26.0.
 
 **1. Install SafeAI.**
 
@@ -207,7 +207,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 28 AI agent frameworks on `main`, 25 of them in v2.25.0 (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 28 AI agent frameworks (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 22 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -300,16 +300,16 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 
 Newer adapters, all **Experimental**:
 
-| Framework | What is read | Released |
-|-----------|--------------|----------|
-| MCP Server (Python) | Servers and tools of `mcp.server` and `fastmcp` | Yes |
-| Pydantic AI | Agents, models, tools and toolsets | Yes |
-| smolagents | Agents, `@tool` and `Tool` tools, models | Yes |
-| Strands Agents | Agents, registered and ready-made tools | Yes |
-| Claude Agent SDK | `ClaudeAgentOptions`, subagents, `@tool` tools | Yes |
-| Anthropic Python SDK | `@beta_tool` tools, the tool runner, built-in tools passed as dictionaries | Not yet, on `main` |
-| `AGENTS.md` | Coding-agent instruction files | Not yet, on `main` |
-| Gemini CLI (`GEMINI.md`) | Instruction files | Not yet, on `main` |
+| Framework | What is read |
+|-----------|--------------|
+| MCP Server (Python) | Servers and tools of `mcp.server` and `fastmcp` |
+| Pydantic AI | Agents, models, tools and toolsets |
+| smolagents | Agents, `@tool` and `Tool` tools, models |
+| Strands Agents | Agents, registered and ready-made tools |
+| Claude Agent SDK | `ClaudeAgentOptions`, subagents, `@tool` tools |
+| Anthropic Python SDK | `@beta_tool` tools, the tool runner, built-in tools passed as dictionaries |
+| `AGENTS.md` | Coding-agent instruction files |
+| Gemini CLI (`GEMINI.md`) | Instruction files |
 
 ### Framework Support Details
 
@@ -648,14 +648,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.25.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.26.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.25.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.26.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -669,12 +669,15 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.25): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.26): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.26.0:** a tool shows the access of the helper functions it calls; tools
+  defined inside functions and ready-made tools are listed with what they can
+  do; `AGENTS.md` and `GEMINI.md` are read; more cloud and database access.
 - **v2.25.0:** Jupyter notebooks are read; an adapter for the Claude Agent SDK;
   tools show payments, email, messages and S3 access; a Markdown report.
 - **v2.24.0:** each named agent has its own registry entry with its own tools;
