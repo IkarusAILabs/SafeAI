@@ -720,7 +720,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 | Stage | Project | What it is for | State |
 |---|---|---|---|
 | **Prevent** | **SafeAI** | Understand an agent's capabilities and authority before deployment | Early preview, released |
-| **Detect** | [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Notice suspicious or unauthorised AI activity, by placing decoys that no legitimate work needs | Early (0.1.0). Works on Linux and Windows (tested on Windows Server only). Source is public, no licence yet |
+| **Detect** | [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Notice suspicious or unauthorised AI activity, by placing decoys that no legitimate work needs | Early (0.1.0). Works on Linux and Windows (tested in CI on Windows Server and Windows 11, not yet on an everyday PC). Apache-2.0 |
 | **Contain** | [HaltAI](https://github.com/IkarusAILabs/HaltAI) ([page](https://ikaruslabs.net/haltai)) | Prepare, rehearse and verify containment at infrastructure level | Research prototype. Drills are simulated; the emergency commands are planned |
 
 [OpenPulse](https://github.com/IkarusAILabs/OpenPulse) ([page](https://ikaruslabs.net/openpulse)) gives evidence for decisions about software dependencies. [RobotID](https://github.com/IkarusAILabs/RobotID) ([page](https://ikaruslabs.net/robotid)) works on evidence about robotics solutions.
