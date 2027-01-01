@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unattributed, and duplicate nested tool names in one file are disambiguated
   as `<outer>.<tool>` so neither tool is dropped. Existing baselines can show
   new access once.
+- **LangChain and CrewAI built-in tools are recognised with their access**
+  ([#665](https://github.com/IkarusAILabs/SafeAI/issues/665)). `langchain` now
+  maps `ShellTool`, `PythonREPLTool`, `WriteFileTool`, `ReadFileTool`,
+  `DeleteFileTool`, `QuerySQLDatabaseTool`, `RequestsPostTool`,
+  `RequestsDeleteTool`, and `ShellToolMiddleware` to their capabilities and
+  access modes. `crewai` now maps `FileWriterTool`, `FileReadTool`,
+  `NL2SQLTool`, `ScrapeWebsiteTool`, and `E2BExecTool`. LangChain's SQL tool
+  runs any statement and counts as `write`; CrewAI's is `read` unless it is
+  created with `allow_dml=True`. Imports with aliases
+  are resolved, while local classes and project-defined packages with the same
+  name are ignored.
 - **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
   reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
   `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,

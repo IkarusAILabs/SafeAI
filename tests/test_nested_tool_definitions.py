@@ -2,6 +2,8 @@
 
 import textwrap
 
+import pytest
+
 from safeai.engine.orchestrator import run_scan
 
 
@@ -155,3 +157,38 @@ def test_duplicate_nested_tool_names_both_preserved(tmp_path):
         "tool:build-a-run-cmd": {"shell_execution": "execute"},
         "tool:build-b-run-cmd": {"filesystem_access": "read"},
     }
+
+
+_NESTED = """@function_tool
+def run_cmd(cmd):
+    return subprocess.run(cmd, shell=True)
+"""
+
+
+@pytest.mark.parametrize("block", [
+    "if ready:\n{}",
+    "if ready:\n    pass\nelse:\n{}",
+    "with ready:\n{}",
+    "try:\n{}\nfinally:\n    pass",
+    "try:\n    pass\nexcept ValueError:\n{}",
+    "for _ in ready:\n{}",
+    "match ready:\n  case 1:\n{}",
+], ids=["if", "else", "with", "try", "except", "for", "match"])
+def test_tool_in_a_block_of_a_function_owns_its_calls(tmp_path, block):
+    body = textwrap.indent(block.format(textwrap.indent(_NESTED, "    ")), "    ")
+    (tmp_path / "agent.py").write_text(
+        "import subprocess\nfrom agents import function_tool\n\n"
+        f"def build(ready):\n{body}\n", encoding="utf-8")
+    surface = {e["tool_key"]: {c["name"] for c in e["capabilities"]}
+               for e in run_scan(str(tmp_path))["tool_surface"]}
+    assert surface == {"tool:run-cmd": {"shell_execution"}}
+
+
+@pytest.mark.parametrize("line", ["pick = lambda x: x", "pick = 1 if cmd else 2"])
+def test_inline_expressions_do_not_hide_the_tools(tmp_path, line):
+    """A ``lambda`` has a ``body`` too, but it is not a list of statements."""
+    (tmp_path / "agent.py").write_text(
+        "import subprocess\nfrom agents import function_tool\n\n"
+        "@function_tool\ndef run_cmd(cmd):\n"
+        f"    {line}\n    return subprocess.run(cmd, shell=True)\n", encoding="utf-8")
+    assert "tool:run-cmd" in {e["tool_key"] for e in run_scan(str(tmp_path))["tool_surface"]}

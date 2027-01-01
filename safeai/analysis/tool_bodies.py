@@ -423,6 +423,15 @@ def tool_class_units(content):
     return _class_tool_units(tree)
 
 
+#: Statements, and the parts of ``try`` and ``match`` that hold statements.
+_STATEMENT_NODES = (ast.stmt, ast.excepthandler, ast.match_case)
+
+
+def _inner_statements(node):
+    """The statements in the blocks of an ``if``, ``with``, ``try`` and the like."""
+    return [child for child in ast.iter_child_nodes(node) if isinstance(child, _STATEMENT_NODES)]
+
+
 def tool_units(content):
     """``{unit: tool_name}``: functions and classes this source registers as tools.
 
@@ -470,16 +479,7 @@ def tool_units(content):
             elif isinstance(inner, ast.ClassDef):
                 collect_nested(inner.body, f"{outer_prefix}.{inner.name}", nested_found)
             else:
-                for child in ast.iter_child_nodes(inner):
-                    if isinstance(child, (*_FUNCTION_NODES, ast.ClassDef)):
-                        collect_nested([child], outer_prefix, nested_found)
-                    elif hasattr(child, "body"):
-                        collect_nested(getattr(child, "body", ()), outer_prefix, nested_found)
-                        for extra in ("orelse", "finalbody"):
-                            if hasattr(child, extra):
-                                collect_nested(getattr(child, extra), outer_prefix, nested_found)
-                        for handler in getattr(child, "handlers", ()):
-                            collect_nested(handler.body, outer_prefix, nested_found)
+                collect_nested(_inner_statements(inner), outer_prefix, nested_found)
 
     nested_found = []
     for node in tree.body:
@@ -1100,9 +1100,15 @@ def _nested_tool_context(content, units):
             elif isinstance(node, ast.ClassDef):
                 walk_body(node.body, f"{prefix}.{node.name}", active_unit)
             else:
-                for child in ast.walk(node):
-                    if isinstance(child, ast.Call) and active_unit is not None:
-                        call_owners[(_call_name(child.func), child.lineno)] = active_unit
+                walk_body(_inner_statements(node), prefix, active_unit)
+                if active_unit is None:
+                    continue
+                for part in ast.iter_child_nodes(node):
+                    if isinstance(part, _STATEMENT_NODES):
+                        continue
+                    for child in ast.walk(part):
+                        if isinstance(child, ast.Call):
+                            call_owners[(_call_name(child.func), child.lineno)] = active_unit
 
     for top in tree.body:
         if isinstance(top, _FUNCTION_NODES):
