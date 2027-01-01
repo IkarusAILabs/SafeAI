@@ -21,6 +21,7 @@ import yaml
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.frameworks import register_parser
+from safeai.frameworks._instruction_intent import grants_shell_access
 
 # Keys under which a .cursorrules file might declare its instructions and
 # its tool/permission grants. Checked in order; the first present key wins.
@@ -31,7 +32,6 @@ _TOOL_KEYS = ("tools", "allowed_tools", "permissions", "allow")
 # (safeai/frameworks/claude_code/parser.py:_parse_claude_md), so a rule
 # mentioning "shell" is scored the same way regardless of which config
 # surface it came from.
-_SHELL_RE = re.compile(r"shell|exec|command|subprocess", re.IGNORECASE)
 _FILESYSTEM_RE = re.compile(r"file|filesystem|read.*file|write.*file", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\bhttp\b|\bapi\b|fetch|request", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"database|\bsql\b|postgres|mysql|mongodb", re.IGNORECASE)
@@ -43,7 +43,7 @@ _UNRESTRICTED_RE = re.compile(r"^(\*|all|any)$", re.IGNORECASE)
 
 def _scan_capabilities(text, caps, evidence_prefix):
     """Scan free text for capability keywords, appending to *caps*."""
-    if _SHELL_RE.search(text):
+    if grants_shell_access(text):
         caps.append(make_capability(
             "shell", "Shell", "cursorrules",
             f"{evidence_prefix}: shell reference", confidence=0.7, source="config",

@@ -18,11 +18,11 @@ import yaml
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.frameworks import register_parser
+from safeai.frameworks._instruction_intent import grants_shell_access
 
 _RULE_TEXT_KEYS = ("rules", "instructions", "prompt", "content")
 _TOOL_KEYS = ("tools", "allowed_tools", "permissions", "allow")
 
-_SHELL_RE = re.compile(r"shell|exec|command|subprocess", re.IGNORECASE)
 _FILESYSTEM_RE = re.compile(r"file|filesystem|read.*file|write.*file", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\bhttp\b|\bapi\b|fetch|request", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"database|\bsql\b|postgres|mysql|mongodb", re.IGNORECASE)
@@ -32,7 +32,7 @@ _UNRESTRICTED_RE = re.compile(r"^(\*|all|any)$", re.IGNORECASE)
 
 def _scan_capabilities(text, caps, evidence_prefix):
     """Scan free text for capability keywords, appending to *caps*."""
-    if _SHELL_RE.search(text):
+    if grants_shell_access(text):
         caps.append(make_capability(
             "shell", "Shell", "windsurf",
             f"{evidence_prefix}: shell reference", confidence=0.7, source="config",

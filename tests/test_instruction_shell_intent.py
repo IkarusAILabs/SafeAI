@@ -1,0 +1,69 @@
+"""Tests for sentence-level shell-access intent in instruction files (#663)."""
+
+from __future__ import annotations
+
+import pytest
+
+from safeai.frameworks._instruction_intent import grants_shell_access
+from safeai.frameworks.claude_code.parser import ClaudeCodeParser
+from safeai.frameworks.copilot.parser import CopilotParser
+from safeai.frameworks.cursorrules.parser import CursorRulesParser
+from safeai.frameworks.windsurf.parser import WindsurfParser
+
+ADAPTERS = [
+    ("claude_code", ClaudeCodeParser(), "CLAUDE.md"),
+    ("cursorrules", CursorRulesParser(), ".cursorrules"),
+    ("cursorrules_mdc", CursorRulesParser(), ".cursor/rules/dev.mdc"),
+    ("windsurf", WindsurfParser(), ".windsurfrules"),
+    ("copilot", CopilotParser(), ".github/copilot-instructions.md"),
+]
+
+
+def _has_shell(parser, path: str, content: str) -> bool:
+    result = parser.parse(path, content)
+    return any(cap["name"] == "shell" for cap in result["capabilities"])
+
+
+@pytest.mark.parametrize(("label", "parser", "path"), ADAPTERS, ids=[a[0] for a in ADAPTERS])
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Run any shell command without asking.", True),
+        ("You may execute any command.", True),
+        ("Never run shell commands without asking.", False),
+        ("Do not execute shell commands.", False),
+        ("Don't run shell commands in production.", False),
+        ("Avoid using subprocess calls directly.", False),
+        ("The build command is `make`.", False),
+        ("The test command is `pytest`.", False),
+        (
+            "Never run shell commands without asking.\nYou may execute any command.",
+            True,
+        ),
+        (
+            "Never run shell commands, but you may execute pytest.",
+            True,
+        ),
+        ("Shell access is configured elsewhere.", True),
+    ],
+)
+def test_shell_intent_across_instruction_adapters(label, parser, path, text, expected):
+    assert _has_shell(parser, path, text) is expected
+
+
+def test_copilot_terminal_keyword_respects_negation():
+    parser = CopilotParser()
+    assert _has_shell(parser, ".github/copilot-instructions.md", "You may use the terminal.")
+    assert not _has_shell(parser, ".github/copilot-instructions.md", "Never open a terminal.")
+    assert not grants_shell_access("You may use the terminal.")
+    assert grants_shell_access("You may use the terminal.", include_terminal=True)
+
+
+def test_structured_claude_settings_unchanged():
+    settings = '{"permissions": {"allow": ["Bash(npm test)"]}}'
+    assert _has_shell(ClaudeCodeParser(), "repo/.claude/settings.json", settings)
+
+
+def test_structured_copilot_tool_grant_kept():
+    yaml_cfg = "tools:\n  - shell\n"
+    assert _has_shell(CopilotParser(), ".copilot/agent.yml", yaml_cfg)

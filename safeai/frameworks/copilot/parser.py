@@ -12,12 +12,12 @@ import yaml
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.frameworks import register_parser
+from safeai.frameworks._instruction_intent import grants_shell_access
 
 _INSTRUCTION_KEYS = ("instructions", "rules", "prompt", "content")
 _TOOL_KEYS = ("tools", "allowed_tools", "allowed-tools", "permissions", "allow")
 _MCP_KEYS = ("mcpServers", "mcp_servers", "mcp-servers")
 
-_SHELL_RE = re.compile(r"shell|exec|command|subprocess|terminal", re.IGNORECASE)
 _FILESYSTEM_RE = re.compile(r"file|filesystem|read.*file|write.*file", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\bhttp\b|\bapi\b|[_-]api\b|fetch|request", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"database|\bsql\b|postgres|mysql|mongodb", re.IGNORECASE)
@@ -31,8 +31,13 @@ _COPILOT_INSTRUCTIONS_RE = re.compile(
 
 def _scan_capabilities(text, caps, evidence_prefix):
     """Scan instruction text for capability keywords, appending to *caps*."""
+    if grants_shell_access(text, include_terminal=True):
+        caps.append(make_capability(
+            "shell", "Shell", "copilot",
+            f"{evidence_prefix}: shell reference",
+            confidence=0.7, source="config",
+        ))
     patterns = (
-        (_SHELL_RE, "shell", "Shell", 0.7, "shell reference"),
         (_FILESYSTEM_RE, "filesystem", "Filesystem", 0.7, "filesystem reference"),
         (_HTTP_RE, "external_apis", "External APIs", 0.6, "HTTP/API reference"),
         (_DATABASE_RE, "databases", "Databases", 0.6, "database reference"),

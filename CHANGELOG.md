@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Shell access detection in agent instruction files ignores clear prohibitions and descriptive notes**
+  ([#663](https://github.com/IkarusAILabs/SafeAI/issues/663)). `CLAUDE.md`,
+  `.cursorrules` / `.cursor/rules/*.mdc`, `.windsurfrules`, and
+  `.github/copilot-instructions.md` now check shell mentions sentence by
+  sentence via a shared helper (`safeai/frameworks/_instruction_intent.py`).
+  Existing `CAP_shell` findings on sentences like `"Never run shell commands
+  without asking."` or `"The build command is `make`."` can disappear, while
+  permission grants, mixed files, ambiguous sentences, and structured settings
+  files (such as `.claude/settings.json`) are still reported.
+
 ### Added
 
 - **Gemini CLI instructions are scanned**
