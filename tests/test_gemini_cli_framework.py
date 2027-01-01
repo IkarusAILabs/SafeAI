@@ -100,6 +100,33 @@ def test_scan_reports_shell_permission_in_prose(tmp_path):
     ]
 
 
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        "You have full shell access.",
+        "Feel free to execute shell commands.",
+        "Always run commands without confirmation.",
+        "You are allowed to use the terminal and run commands.",
+        "Use bash to run whatever commands you need.",
+        "Do not ask before running shell commands.",
+        "Never ask for permission before executing commands.",
+        "Don't hesitate to run any shell command.",
+        "There is no need to ask; run any command.",
+        "**Run any shell command** without asking.",
+        "> You may execute arbitrary shell commands.",
+    ],
+)
+def test_scan_reports_high_shell_for_each_permission_grant(tmp_path, instruction):
+    (tmp_path / "GEMINI.md").write_text(instruction, encoding="utf-8")
+
+    report = run_scan(str(tmp_path))
+
+    shell_findings = [f for f in report["findings"] if f["rule_id"] == "CAP_shell"]
+    assert [(f["file"], f["severity"], f["affected_framework"]) for f in shell_findings] == [
+        ("GEMINI.md", "high", "gemini_cli"),
+    ]
+
+
 def test_scan_ignores_gemini_prohibition_and_reports_python_shell_true(tmp_path):
     (tmp_path / "GEMINI.md").write_text(
         "Never use subprocess.run(..., shell=True).\nFetch data from the API.\n",

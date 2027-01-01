@@ -32,6 +32,7 @@
 |-----------|---------|---------|--------------|
 | Azure AI Foundry | `azure_foundry` | AzureFoundry framework | Python imports |
 | Bedrock Agent | `bedrock_agent` | Bedrock Agent framework | Python imports |
+| AGENTS.md | `agents_md` | Coding-agent instruction files at root or subfolders | File name |
 | Anthropic Python SDK | `anthropic_sdk` | `@beta_tool`, `@beta_async_tool`, and `beta.messages.tool_runner` tools | Python imports |
 | Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
@@ -51,7 +52,7 @@
 | OpenAI Agents | `openai_agents` | OpenAI Agents SDK and its ready-made tools | Python imports |
 | OpenClaw | `openclaw` | OpenClaw config | `.openclaw/*.json`, `.openclaw/*.yaml`, `.openclaw.yaml` |
 | Pydantic AI | `pydantic_ai` | Pydantic AI agents and tools | Python imports |
-| GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
+| GitHub Copilot | `copilot` | Copilot instructions | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.copilot/instructions.md`, `.copilot/*.yml` |
 | Semantic Kernel | `semantic_kernel` | Semantic Kernel | Python imports |
 | smolagents | `smolagents` | Hugging Face smolagents | Python imports |
 | Strands Agents | `strands` | Strands agents and registered tools | Python imports |

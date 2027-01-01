@@ -75,7 +75,7 @@ def _is_scannable_file(filename):
     if lower.endswith((".py", ".ipynb", ".json", ".yaml", ".yml", ".prompt")):
         return True
     return lower in {
-        "claude.md", "gemini.md", "prompt.md", "system_prompt.md",
+        "claude.md", "agents.md", "gemini.md", "prompt.md", "system_prompt.md",
         ".cursorrules", ".windsurfrules", "copilot-instructions.md",
     } or lower.endswith((".prompt.md", ".prompt.txt"))
 
@@ -100,9 +100,15 @@ def _is_claude_config_file(full_path):
 
 
 def _is_copilot_config_file(full_path):
-    """True for Markdown instructions below a repository's ``.copilot/``."""
-    normalized = str(full_path).replace("\\", "/").lower()
-    return normalized.endswith("/.copilot/instructions.md")
+    """True for Copilot Markdown instructions in the scanned repository."""
+    normalized = "/" + str(full_path).replace("\\", "/").lower().lstrip("/")
+    if normalized.endswith("/.copilot/instructions.md"):
+        return True
+    return (
+        "/.github/instructions/" in normalized
+        and normalized.endswith(".instructions.md")
+        and not normalized.endswith("/.instructions.md")
+    )
 
 
 def _is_cursor_rules_file(full_path: str) -> bool:

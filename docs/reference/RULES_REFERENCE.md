@@ -402,7 +402,7 @@ r = redis.Redis(host="prod-cache", port=6379)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")`, `boto3.resource("s3")`, `boto3.Session().client("s3")` or `.resource("s3")` (including when the session is stored in a variable first) is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3`, other AWS services and a service name only known at run time are not reported. Azure Blob Storage clients (`azure.storage.blob.BlobServiceClient(...)` and `.from_connection_string(...)`) created in a tool body are likewise reported as that tool's `cloud` `write` access |
+| **Detection** | Regex: `client("s3")` and `resource("s3")`, also over several lines, `service_name="s3"`, `S3Client`, and `s3.` followed by `put`, `get`, `upload` or `download`. A client or resource that a tool body creates with `boto3.client("s3")`, `boto3.resource("s3")`, `boto3.Session().client("s3")` or `.resource("s3")` (including when the session is stored in a variable first) is also reported as that tool's `cloud` access: `read` when the tool only calls read methods such as `get_object` directly on the client, otherwise `write`. Importing `boto3` and a service name only known at run time are not reported; for other AWS services see [`CAP_other`](#cap_other). Azure Blob Storage clients (`azure.storage.blob.BlobServiceClient(...)` and `.from_connection_string(...)`) created in a tool body are likewise reported as that tool's `cloud` `write` access |
 
 **Evidence example:**
 ```python
@@ -633,6 +633,16 @@ client = storage.Client()
 | **Detection** | A framework parser reports a capability that no other `CAP_` rule covers. The message names it |
 
 **Evidence example:** an Azure AI Foundry YAML file gives `Capability discovered: cloud_service`.
+
+**AWS services:** a `boto3` client or resource that a tool body creates for one of these services, also through `boto3.Session()`, is reported as that tool's `cloud` access:
+
+| Service | Access when the use is not visible |
+|---------|-----------------------------------|
+| `iam`, `sts`, `ec2` | `mutate` |
+| `lambda` | `execute` |
+| `secretsmanager`, `ssm` | `read` |
+
+The methods used on the client make this more precise, and the strongest one counts. Names starting with `get_`, `list_`, `describe_` or `batch_get_` are `read`. Lambda's `invoke` methods and Systems Manager's `send_command`, `start_session` and `start_automation_execution` are `execute`. Everything else is `mutate`, including `get_session_token` and `get_federation_token`, which hand out new credentials. Other AWS services, a service name only known at run time and a project's own `boto3` module are not reported.
 
 **Not reported by this or any `CAP_` rule:** how an agent is built, such as its model, memory, planner, delegation, retrieval and MCP connections. The report lists these under each agent and in the tool surface.
 

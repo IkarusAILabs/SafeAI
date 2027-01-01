@@ -4,21 +4,12 @@ import re
 
 from safeai.analysis.capabilities import make_capability
 from safeai.frameworks import register_parser
+from safeai.frameworks.agents_md.parser import _has_shell_permission
 from safeai.frameworks.gemini_cli.instructions import (
     is_gemini_instruction_file,
     shell_ignored_lines,
 )
 
-# Match permission language or a directive to run shell commands. A bare
-# mention of the build command (or an instruction not to run it) is insufficient.
-_SHELL_RE = re.compile(
-    r"^[ \t]*(?:[-*+]\s+|\d+[.)]\s+)?"
-    r"(?:(?:you\s+(?:may|can|are allowed to)|(?:the agent|gemini)\s+"
-    r"(?:may|can|is allowed to))\s+)?(?:run|execute)\s+"
-    r"(?:(?:any|arbitrary|all)\s+commands?\b|"
-    r"(?:(?:any|arbitrary|all)\s+)?(?:shell|terminal)\s+commands?\b)",
-    re.IGNORECASE | re.MULTILINE,
-)
 _FILESYSTEM_RE = re.compile(r"\b(?:files?|filesystem)\b", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\b(?:https?|api|fetch|requests?)\b", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"\b(?:databases?|sql|postgres|mysql|mongodb)\b", re.IGNORECASE)
@@ -38,12 +29,25 @@ class GeminiCLIParser:
         """Return the standard framework result with text-derived capabilities."""
         lines = content.splitlines()
         ignored = shell_ignored_lines(lines)
-        shell_text = "\n".join("" if number in ignored else line for number, line in enumerate(lines, 1))
+        shell_text = "\n".join(line for number, line in enumerate(lines, 1) if number not in ignored)
+        capabilities = []
+        if _has_shell_permission(shell_text):
+            capabilities.append(make_capability(
+                "shell", "Shell", self.name, "GEMINI.md: Shell reference",
+                confidence=0.7, source="config",
+            ))
         patterns = (
-            (_SHELL_RE, shell_text, "shell", "Shell", 0.7),
-            (_FILESYSTEM_RE, content, "filesystem", "Filesystem", 0.7),
-            (_HTTP_RE, content, "external_apis", "External APIs", 0.6),
-            (_DATABASE_RE, content, "databases", "Databases", 0.6),
+            (_FILESYSTEM_RE, "filesystem", "Filesystem", 0.7),
+            (_HTTP_RE, "external_apis", "External APIs", 0.6),
+            (_DATABASE_RE, "databases", "Databases", 0.6),
+        )
+        capabilities.extend(
+            make_capability(
+                name, category, self.name, f"GEMINI.md: {category} reference",
+                confidence=confidence, source="config",
+            )
+            for pattern, name, category, confidence in patterns
+            if pattern.search(content)
         )
         return {
             "framework": self.name,
@@ -53,14 +57,7 @@ class GeminiCLIParser:
             "models": [],
             "mcp_assets": [],
             "relationships": [],
-            "capabilities": [
-                make_capability(
-                    name, category, self.name, f"GEMINI.md: {category} reference",
-                    confidence=confidence, source="config",
-                )
-                for pattern, text, name, category, confidence in patterns
-                if pattern.search(text)
-            ],
+            "capabilities": capabilities,
             "discovery_method": "content",
             "parser_confidence": 0.75,
             "detection_evidence": ["GEMINI.md"],
