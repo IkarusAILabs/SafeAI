@@ -54,7 +54,7 @@ def test_langchain_builtin_tools_and_middleware(tmp_path):
         "tool:writefiletool": {"filesystem_access": "write"},
         "tool:readfiletool": {"filesystem_access": "read"},
         "tool:deletefiletool": {"filesystem_access": "mutate"},
-        "tool:querysqldatabasetool": {"databases": "read"},
+        "tool:querysqldatabasetool": {"databases": "write"},
         "tool:requestsposttool": {"external_apis": "write"},
         "tool:requestsdeletetool": {"external_apis": "mutate"},
         "tool:shelltoolmiddleware": {"shell_execution": "execute"},
@@ -163,3 +163,23 @@ def test_crewai_own_tools_package_ignored(tmp_path):
         agent = Agent(role="r", goal="g", backstory="b", tools=[FileWriterTool()])
     """, name="main.py")
     assert "tool:filewritertool" not in _attributed(report)
+
+
+def test_langchain_tool_through_its_module(tmp_path):
+    report = _scan(tmp_path, """
+        from langchain.agents import create_agent
+        from langchain_community import tools
+
+        agent = create_agent("m", tools=[tools.ShellTool()])
+    """)
+    assert _attributed(report)["tool:shelltool"] == {"shell_execution": "execute"}
+
+
+def test_crewai_sql_tool_that_may_change_data_is_write(tmp_path):
+    report = _scan(tmp_path, """
+        from crewai import Agent
+        from crewai_tools import NL2SQLTool
+
+        agent = Agent(role="r", tools=[NL2SQLTool(db_uri="postgresql://db/app", allow_dml=True)])
+    """)
+    assert _attributed(report)["tool:nl2sqltool"] == {"databases": "write"}

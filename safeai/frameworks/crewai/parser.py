@@ -25,6 +25,7 @@ from safeai.frameworks import register_parser
 _BUILTIN_TOOL_CAPABILITIES = {
     "FileWriterTool": ("filesystem_access", "Filesystem", "write", 1.2),
     "FileReadTool": ("filesystem_access", "Filesystem", "read", 0.7),
+    # Read-only unless it is created with ``allow_dml=True``.
     "NL2SQLTool": ("databases", "Databases", "read", 1.0),
     "ScrapeWebsiteTool": ("external_apis", "External APIs", "read", 0.9),
     "E2BExecTool": ("code_exec", "Shell", "execute", 1.2),
@@ -94,6 +95,8 @@ class CrewAIParser:
                 builtin = _BUILTIN_TOOL_CAPABILITIES.get(class_name)
                 if builtin is not None:
                     cap_name, category, access_mode, risk_weight = builtin
+                    if class_name == "NL2SQLTool" and (call.get("kwargs") or {}).get("allow_dml", False) is not False:
+                        access_mode, risk_weight = "write", 1.3
                     tools.append({
                         "name": class_name,
                         "line": call.get("line"),
