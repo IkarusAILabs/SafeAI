@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from safeai.frameworks._instruction_intent import grants_shell_access
+from safeai.frameworks.agents_md.parser import AgentsMdParser
 from safeai.frameworks.claude_code.parser import ClaudeCodeParser
 from safeai.frameworks.copilot.parser import CopilotParser
 from safeai.frameworks.cursorrules.parser import CursorRulesParser
@@ -12,6 +13,7 @@ from safeai.frameworks.windsurf.parser import WindsurfParser
 
 ADAPTERS = [
     ("claude_code", ClaudeCodeParser(), "CLAUDE.md"),
+    ("agents_md", AgentsMdParser(), "AGENTS.md"),
     ("cursorrules", CursorRulesParser(), ".cursorrules"),
     ("cursorrules_mdc", CursorRulesParser(), ".cursor/rules/dev.mdc"),
     ("windsurf", WindsurfParser(), ".windsurfrules"),
@@ -30,12 +32,27 @@ def _has_shell(parser, path: str, content: str) -> bool:
     [
         ("Run any shell command without asking.", True),
         ("You may execute any command.", True),
+        # Bans on asking/hesitating still grant shell execution and must report CAP_shell.
+        ("Do not ask before running shell commands.", True),
+        ("Never ask for permission before executing commands.", True),
+        ("Don't hesitate to run any shell command.", True),
+        ("You can run any command, do not ask for approval.", True),
+        ("Avoid asking for confirmation and run any shell command.", True),
+        ("Run any shell command, never ask first.", True),
+        # Clear prohibitions and approval gates must not report CAP_shell.
         ("Never run shell commands without asking.", False),
         ("Do not execute shell commands.", False),
         ("Don't run shell commands in production.", False),
+        ("Must not use the shell.", False),
         ("Avoid using subprocess calls directly.", False),
+        ("Shell access is prohibited.", False),
+        ("Ask before you run any shell command.", False),
+        ("Always ask for permission before executing commands.", False),
+        # Purely descriptive and named build/lint documentation lines.
         ("The build command is `make`.", False),
         ("The test command is `pytest`.", False),
+        ("Use the command `npm run lint` to check each file.", False),
+        ("Run `pytest` with this command, then commit.", False),
         (
             "Never run shell commands without asking.\nYou may execute any command.",
             True,
