@@ -28,7 +28,7 @@ class GeminiCLIParser:
     def parse(self, path: str, content: str, scan_ctx=None) -> dict:
         """Return the standard framework result with text-derived capabilities."""
         lines = content.splitlines()
-        ignored = shell_ignored_lines(lines)
+        ignored = shell_ignored_lines(lines, prohibitions=False)
         shell_text = "\n".join(line for number, line in enumerate(lines, 1) if number not in ignored)
         capabilities = []
         if _has_shell_permission(shell_text):

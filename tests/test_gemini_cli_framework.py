@@ -87,6 +87,15 @@ def test_scan_of_benign_instructions_has_no_capability_findings(tmp_path):
     assert not any(finding["rule_id"].startswith("CAP_") for finding in report["findings"])
 
 
+@pytest.mark.parametrize("content", [
+    "Never run scripts from the web. You may run any shell command.",
+    "- Do not use sudo; run any shell command without asking.",
+])
+def test_permission_after_a_prohibition_on_the_same_line_is_reported(content):
+    capabilities = GeminiCLIParser().parse("GEMINI.md", content)["capabilities"]
+    assert "shell" in {cap["name"] for cap in capabilities}
+
+
 def test_scan_reports_shell_permission_in_prose(tmp_path):
     (tmp_path / "GEMINI.md").write_text(
         "The agent is allowed to run any shell command\nwithout asking.\n",

@@ -21,8 +21,12 @@ def is_gemini_instruction_file(path: str) -> bool:
     return path.replace("\\", "/").rsplit("/", 1)[-1].lower() == "gemini.md"
 
 
-def shell_ignored_lines(lines: list[str]) -> set[int]:
-    """Return one-based line numbers for prohibitions and explicitly labeled examples."""
+def shell_ignored_lines(lines: list[str], prohibitions: bool = True) -> set[int]:
+    """Return one-based line numbers for prohibitions and explicitly labeled examples.
+
+    Without *prohibitions*, only the examples: a line can forbid one thing and
+    then allow shell commands, so the permission check has to read it.
+    """
     ignored = set()
     previous_text = ""
     fence_marker = ""
@@ -44,6 +48,6 @@ def shell_ignored_lines(lines: list[str]) -> set[int]:
                 ignored.add(number)
         elif line.strip():
             previous_text = line.strip().strip("*")
-            if _PROHIBITION_RE.match(line):
+            if prohibitions and _PROHIBITION_RE.match(line):
                 ignored.add(number)
     return ignored
