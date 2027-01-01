@@ -49,9 +49,11 @@ cannot tell you is essential to using its results responsibly.
   file, HTTP, cloud, database, email, payment or messaging call in a Python
   tool's own body or in an unambiguous same-file module-level helper it calls
   (up to 3 direct calls deep, with cycle detection) is attributed to that tool,
-  preserving the helper's line number. Shadowed/redefined names, methods, and
-  helpers imported from other files are not followed; uncalled helpers remain
-  in `unknown:unattributed`.
+  preserving the helper's line number. Shadowed or redefined names and helper
+  methods are not followed; their calls, and those of uncalled helpers, remain
+  in `unknown:unattributed`. In a helper imported from another file a call can
+  be missing from the authority comparison altogether, although the
+  capability finding is still reported.
 - **Connections are followed only within one file** — a database
   connection opened at the top of a file belongs to a tool in that file
   that uses it. A connection passed in as an argument, set on `self`, or

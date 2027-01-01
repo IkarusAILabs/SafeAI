@@ -141,7 +141,7 @@ def test_access_mode_of_a_call_in_the_tool(tmp_path, call, capability, mode):
 
 
 @pytest.mark.parametrize(("call", "capability", "mode"), CALLS)
-def test_a_call_in_a_helper_is_unattributed_never_dropped(tmp_path, call, capability, mode):
+def test_a_call_in_a_helper_belongs_to_the_tool(tmp_path, call, capability, mode):
     surface = _surface(tmp_path, _project("helper()", helper=call))
     assert surface["tool:act"] == {capability: mode}
     assert capability not in surface.get("unknown:unattributed", {})

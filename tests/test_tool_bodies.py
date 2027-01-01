@@ -216,7 +216,7 @@ def _helper_project(framework, helper_body, tool_body="_helper()"):
     ("open('x', 'w').write('y')", "filesystem_access", "write"),
     ("requests.post('https://e.example/x')", "external_apis", "write"),
 ])
-def test_authority_in_a_helper_is_unattributed_never_dropped(
+def test_authority_in_a_helper_belongs_to_the_tool(
         tmp_path, framework, call, capability, mode):
     surface = _surface(_scan(tmp_path, _helper_project(framework, call)))
     assert surface["tool:act"][capability] == mode

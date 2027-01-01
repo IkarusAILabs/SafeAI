@@ -3,6 +3,8 @@
 import json
 import textwrap
 
+import pytest
+
 from safeai.cmd.cli import main
 from safeai.engine.orchestrator import run_scan
 
@@ -185,3 +187,49 @@ def test_second_tool_calling_helper_triggers_escalation_gate(tmp_path):
         "--baseline", str(baseline),
         "--fail-on-escalation", "medium",
     ]) == 1
+
+
+_RUN = "def run(cmd):\n    return subprocess.run(cmd, shell=True)\n\n\n"
+_DEPLOY = "@tool\ndef deploy(t):\n    \"\"\"Deploy.\"\"\"\n    return run(t)\n"
+
+
+def _scan_body(tmp_path, body):
+    return _surface(_scan(
+        tmp_path, "import subprocess\nfrom langchain.tools import tool\n\n\n" + body))
+
+
+@pytest.mark.parametrize("body", [
+    _RUN + "run = print\n" + _DEPLOY,
+    _RUN + "from other import run\n" + _DEPLOY,
+    _RUN + "if True:\n    def run(cmd):\n        return cmd\n" + _DEPLOY,
+    _RUN + "def swap():\n    global run\n    run = print\n" + _DEPLOY,
+    _RUN + _DEPLOY.replace("return run(t)", "return [run(t) for run in t]"),
+    _RUN + _DEPLOY.replace("return run(t)", "return (lambda run: run(t))(print)"),
+    _RUN + "def build(run):\n" + textwrap.indent(_DEPLOY, "    ") + "    return deploy\n",
+], ids=["assigned", "imported", "in-if", "global", "comprehension", "lambda", "outer-parameter"])
+def test_a_name_bound_again_is_not_the_helper(tmp_path, body):
+    assert _scan_body(tmp_path, body) == {"unknown:unattributed": {"shell_execution": "execute"}}
+
+
+@pytest.mark.parametrize("body", [
+    _RUN + "def build():\n" + textwrap.indent(_DEPLOY, "    ") + "    return deploy\n",
+    _RUN + "class Tools:\n" + textwrap.indent(_DEPLOY, "    "),
+], ids=["in-function", "method"])
+def test_tools_in_functions_and_classes_reach_helpers(tmp_path, body):
+    assert _scan_body(tmp_path, body) == {"tool:deploy": {"shell_execution": "execute"}}
+
+
+def test_a_function_that_only_defines_a_tool_does_not_get_its_access(tmp_path):
+    surface = _scan_body(tmp_path, _RUN + "def build():\n" + textwrap.indent(_DEPLOY, "    ")
+                         + "    return deploy\n\n\n@tool\ndef setup(t):\n"
+                         "    \"\"\"Set up.\"\"\"\n    return build()\n")
+    assert surface == {"tool:deploy": {"shell_execution": "execute"}}
+
+
+def test_helpers_beyond_the_limit_stay_unattributed(tmp_path):
+    chain = "".join(f"def h{n}(c):\n    return {callee}(c)\n\n\n"
+                    for n, callee in enumerate(("run", "h0", "h1")))
+    assert _scan_body(tmp_path, _RUN + chain + _DEPLOY.replace("run(t)", "h1(t)")) == {
+        "tool:deploy": {"shell_execution": "execute"}}
+    assert _scan_body(tmp_path, _RUN + chain + _DEPLOY.replace("run(t)", "h2(t)")) == {
+        "unknown:unattributed": {"shell_execution": "execute"}}
