@@ -421,7 +421,10 @@ class CapabilityAnalyzer:
             seen.add(key)
 
             frameworks = sorted(entry["frameworks"])
-            evidence_all = sorted(entry["evidence"]) or [cap_name]
+            # An unsandboxed executor must not be hidden behind a sandboxed one.
+            evidence_all = sorted(
+                entry["evidence"], key=lambda e: ("(local, unsandboxed)" not in str(e), e)
+            ) or [cap_name]
             sources = sorted(entry["sources"])
             resolved_values = sorted(entry["resolved_definitions"])
 

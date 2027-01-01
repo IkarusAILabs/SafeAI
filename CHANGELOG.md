@@ -24,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sandboxed execution (`sandboxed: docker`, `sandboxed: remote`). Unused
   imports, unattached executors, `code_executor=None`, and project-defined
   classes or packages with the same name are ignored.
-
 - **Gemini CLI instructions are scanned**
   ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)). The `gemini_cli`
   adapter reads root and nested `GEMINI.md` files and detects capability

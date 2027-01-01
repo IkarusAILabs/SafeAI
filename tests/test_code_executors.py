@@ -449,3 +449,48 @@ def test_autogen_own_agentchat_package_not_reported(tmp_path):
     assert "autogen" not in report["detected_frameworks"]
     assert _attributed(report) == {}
     assert _code_exec_evidence(report) == []
+
+
+@pytest.mark.parametrize("body", [
+    "agent = CodeExecutorAgent('r', LocalCommandLineCodeExecutor())",
+    """async def main():
+    async with LocalCommandLineCodeExecutor(work_dir="w") as executor:
+        agent = CodeExecutorAgent("r", code_executor=executor)""",
+    """def main(ready):
+    if ready:
+        executor = LocalCommandLineCodeExecutor()
+        agent = CodeExecutorAgent("r", code_executor=executor)""",
+    """class Team:
+    def __init__(self):
+        self.executor = LocalCommandLineCodeExecutor()
+        self.agent = CodeExecutorAgent("r", code_executor=self.executor)""",
+], ids=["positional", "async-with", "nested-block", "attribute"])
+def test_autogen_common_ways_to_pass_an_executor(tmp_path, body):
+    report = _scan(tmp_path, (
+        "from autogen_agentchat.agents import CodeExecutorAgent\n"
+        "from autogen_ext.code_executors.local import LocalCommandLineCodeExecutor\n"
+        f"{body}\n"))
+    assert _attributed(report) == {
+        "tool:localcommandlinecodeexecutor": {"code_exec": "execute"}}
+
+
+def test_google_adk_executor_through_its_module(tmp_path):
+    report = _scan(tmp_path, """
+        from google.adk import code_executors
+        from google.adk.agents import LlmAgent
+
+        agent = LlmAgent(name="h", code_executor=code_executors.UnsafeLocalCodeExecutor())
+    """)
+    assert _attributed(report) == {"tool:unsafelocalcodeexecutor": {"code_exec": "execute"}}
+
+
+def test_finding_names_the_unsandboxed_executor_first(tmp_path):
+    report = _scan(tmp_path, """
+        from google.adk.agents import LlmAgent
+        from google.adk.code_executors import ContainerCodeExecutor, UnsafeLocalCodeExecutor
+
+        safe = LlmAgent(name="a", code_executor=ContainerCodeExecutor())
+        unsafe = LlmAgent(name="b", code_executor=UnsafeLocalCodeExecutor())
+    """)
+    finding = next(f for f in report["findings"] if f["rule_id"] == "CAP_code_exec")
+    assert finding["evidence"] == "UnsafeLocalCodeExecutor (local, unsandboxed)"

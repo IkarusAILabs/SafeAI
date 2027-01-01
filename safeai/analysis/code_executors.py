@@ -61,18 +61,34 @@ def _scope_info(content):
                 return ("ref", name, value_node.lineno)
         return None
 
+    def _statements(nodes):
+        """Statements of one scope in source order, including nested blocks."""
+        for node in nodes:
+            yield node
+            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+                continue
+            for block in ("body", "orelse", "finalbody"):
+                yield from _statements(getattr(node, block, None) or [])
+            for handler in getattr(node, "handlers", None) or []:
+                yield from _statements(handler.body)
+
     def _collect_assignments(nodes):
         assigns = {}
         classes = set()
-        for node in nodes:
+        for node in _statements(nodes):
             if isinstance(node, ast.ClassDef):
                 classes.add(node.name)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    entry = _assign_entry(item.context_expr)
+                    if entry and isinstance(item.optional_vars, ast.Name):
+                        assigns[item.optional_vars.id] = entry
             elif isinstance(node, ast.Assign):
                 entry = _assign_entry(node.value)
                 if entry:
                     for target in node.targets:
-                        if isinstance(target, ast.Name):
-                            assigns[target.id] = entry
+                        if isinstance(target, (ast.Name, ast.Attribute)) and _name_of(target):
+                            assigns[_name_of(target)] = entry
             elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                 entry = _assign_entry(node.value) if node.value is not None else None
                 if entry:
@@ -99,8 +115,14 @@ def _scope_info(content):
 
 
 def _resolve_executor_target(agent_call, module_assigns, func_assigns):
-    """Return ``(expr, line)`` for an agent call's ``code_executor=`` argument."""
+    """Return ``(expr, line)`` for an agent call's executor argument.
+
+    ``CodeExecutorAgent(name, code_executor)`` also takes it by position.
+    """
     value = (agent_call.get("kwargs") or {}).get("code_executor")
+    args = agent_call.get("args") or []
+    if value is None and agent_call["name"].rsplit(".", 1)[-1] == "CodeExecutorAgent" and len(args) > 1:
+        value = args[1]
     if not isinstance(value, tuple) or len(value) != 2:
         return None, None
     kind, name = value
@@ -153,6 +175,9 @@ class CodeExecutorResolver:
             return None
 
         resolved = resolve_symbol(self.doc, expr)
+        if resolved == expr and "." in expr and root in self.doc.from_imports:
+            # ``from google.adk import code_executors``, used as ``code_executors.X``.
+            resolved = f"{self.doc.from_imports[root]}.{expr.split('.', 1)[1]}"
         if not resolved or not resolved.startswith(self.prefixes):
             return None
 
