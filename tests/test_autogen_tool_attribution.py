@@ -141,10 +141,10 @@ def test_access_mode_of_a_call_in_the_tool(tmp_path, call, capability, mode):
 
 
 @pytest.mark.parametrize(("call", "capability", "mode"), CALLS)
-def test_a_call_in_a_helper_is_unattributed_never_dropped(tmp_path, call, capability, mode):
+def test_a_call_in_a_helper_belongs_to_the_tool(tmp_path, call, capability, mode):
     surface = _surface(tmp_path, _project("helper()", helper=call))
-    assert surface["unknown:unattributed"][capability] == mode
-    assert "tool:act" not in surface
+    assert surface["tool:act"] == {capability: mode}
+    assert capability not in surface.get("unknown:unattributed", {})
 
 
 @pytest.mark.parametrize("define", ["def", "async def"])
@@ -201,9 +201,12 @@ def test_calls_outside_tools_stay_unattributed(tmp_path):
         subprocess.run(["make"], check=False)
         agent = AssistantAgent("agent", model_client=None, tools=[lookup])
     """)
-    # A helper called from a tool is not followed: its authority, and the
-    # module-level call's, are reported but not tied to a tool.
-    assert surface == {"unknown:unattributed": {"shell_execution": "execute"}}
+    # The helper called from lookup is attributed to lookup; the module-level
+    # call remains unattributed.
+    assert surface == {
+        "tool:lookup": {"shell_execution": "execute"},
+        "unknown:unattributed": {"shell_execution": "execute"},
+    }
 
 
 def test_model_client_is_not_file_access(tmp_path):
