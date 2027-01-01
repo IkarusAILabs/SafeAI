@@ -760,7 +760,7 @@ documentation and smaller fixes are just as welcome; all work is in the
 | [@moaedsamer](https://github.com/moaedsamer) | Shell access of a tool found by its calls instead of its text, S3 no longer reported for every use of `boto3` (PRs #528, #531) |
 | [@isMeeet](https://github.com/isMeeet) | Claude Agent SDK adapter, LangGraph and Haystack agents listed with and without a name (PRs #627, #628, #629) |
 | [@shubham17290](https://github.com/shubham17290) | Detection of commands run over SSH and of more database clients (PRs #608, #609) |
-| [@s1reyash](https://github.com/s1reyash) | `AGENTS.md` and Anthropic Python SDK adapters, tools passed directly to the Anthropic and OpenAI APIs, code executors of Google ADK and AutoGen reported as local or sandboxed, ready-made tools of the OpenAI Agents SDK, HTTP methods and AWS, Google and Azure storage access linked to the tool that uses them (PRs #654, #655, #656, #657, #658, #659, #660, #682, #683) |
+| [@s1reyash](https://github.com/s1reyash) | Tools followed into the helper functions they call, tools defined inside other functions, `AGENTS.md` and Anthropic Python SDK adapters, tools passed directly to the Anthropic and OpenAI APIs, code executors of Google ADK and AutoGen reported as local or sandboxed, ready-made tools of the OpenAI Agents SDK, LangChain and CrewAI, HTTP methods and AWS, Google and Azure storage access linked to the tool that uses them (PRs #654, #655, #656, #657, #658, #659, #660, #682, #683, #684, #685, #687) |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 
