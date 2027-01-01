@@ -42,6 +42,7 @@ from safeai.analysis.capabilities import (
     dedupe_capabilities,
     is_file_call,
     make_capability,
+    max_access_mode,
 )
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.analysis.tool_identity import make_tool_identity
@@ -103,12 +104,13 @@ _DATABASE_CALLS = frozenset({
 })
 #: Creating an S3 client or resource in a tool is cloud storage access.
 #: The service name must be the literal "s3", as in the CAP_s3 rule, so
-#: other AWS services and a name known only at run time do not count.
+#: a name known only at run time does not count. Other AWS services are
+#: in :data:`_AWS_SERVICE_MODES`.
 #: Resolved through imports, so a project's own boto3 module does not.
 #: The mode is ``read`` only when every use of the client is a direct
 #: call of a read method; anything else is ``write``, so a client that
 #: is returned, passed on or used through a resource counts as write.
-_CLOUD_STORAGE_CALLS = frozenset({
+_BOTO3_CLIENT_CALLS = frozenset({
     "boto3.client", "boto3.resource",
     "boto3.session.client", "boto3.session.resource",
     "boto3.session.session.client", "boto3.session.session.resource",
@@ -122,6 +124,22 @@ _CLOUD_STORAGE_CLIENT_CALLS = frozenset({
 _S3_READ_METHODS = frozenset({
     "download_file", "download_fileobj", "select_object_content",
 })
+#: The other AWS services whose clients are reported, with the access a
+#: client gives when the tool does not show how it uses it. A service
+#: that is not listed is not reported: most uses of ``boto3`` are noise.
+_AWS_SERVICE_MODES = {
+    "iam": "mutate", "sts": "mutate", "lambda": "execute", "ec2": "mutate",
+    "secretsmanager": "read", "ssm": "read",
+}
+#: Methods that run code: a Lambda function, or a command, session or
+#: runbook on a managed machine.
+_AWS_EXECUTE_METHODS = {
+    "lambda": frozenset({"invoke", "invoke_async", "invoke_with_response_stream"}),
+    "ssm": frozenset({"send_command", "start_session", "start_automation_execution"}),
+}
+_AWS_READ_PREFIXES = ("get_", "list_", "describe_", "batch_get_")
+#: Named like reads, but they hand out new credentials, as ``assume_role`` does.
+_AWS_CREDENTIAL_METHODS = frozenset({"get_session_token", "get_federation_token"})
 #: Calls that open a shared HTTP client, resolved through imports, so a
 #: project's own ``Session`` does not count. The client itself is not the
 #: access: the method a tool calls on it gives the mode, as it does for
@@ -874,15 +892,13 @@ def _boto3_session_bindings(content, doc, relative_imports=frozenset()):
     return bindings
 
 
-def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+def _boto3_service(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+    """The literal service name of a ``boto3`` client or resource creation, or ``None``."""
     name = call["name"]
     if name.split(".", 1)[0] in relative_imports:
-        return False
-    qualified = _qualified(doc, name)
-    if qualified in _CLOUD_STORAGE_CLIENT_CALLS:
-        return True
-    is_s3_factory = qualified in _CLOUD_STORAGE_CALLS
-    if not is_s3_factory and boto3_sessions:
+        return None
+    is_factory = _qualified(doc, name) in _BOTO3_CLIENT_CALLS
+    if not is_factory and boto3_sessions:
         base, dot, attr = name.rpartition(".")
         func_key = call.get("function")
         func_sessions = (
@@ -890,34 +906,46 @@ def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=No
             if func_key in boto3_sessions
             else boto3_sessions.get(None, ())
         )
-        is_s3_factory = bool(dot and attr in ("client", "resource") and base in func_sessions)
-    if not is_s3_factory:
-        return False
+        is_factory = bool(dot and attr in ("client", "resource") and base in func_sessions)
+    if not is_factory:
+        return None
     args = call.get("args") or []
     service = (call.get("kwargs") or {}).get(
         "service_name", args[0] if args else None)
-    return service == "s3"
+    return service if isinstance(service, str) else None
 
 
-def _is_s3_creation(node):
-    """True for a ``.client("s3")`` / ``.resource("s3")`` call in the AST.
+def _is_cloud_storage(doc, call, relative_imports=frozenset(), boto3_sessions=None):
+    name = call["name"]
+    if name.split(".", 1)[0] in relative_imports:
+        return False
+    return (_qualified(doc, name) in _CLOUD_STORAGE_CLIENT_CALLS
+            or _boto3_service(doc, call, relative_imports, boto3_sessions) == "s3")
+
+
+def _created_service(node):
+    """The service of a ``.client("s3")`` / ``.resource("s3")`` call in the AST, or ``None``.
 
     Import resolution is checked separately; this only finds the call so
     the uses of its result can set the access mode.
     """
     if not isinstance(node, ast.Call):
-        return False
+        return None
     func = node.func
     name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
     if name not in ("client", "resource"):
-        return False
+        return None
     service = None
     if node.args and isinstance(node.args[0], ast.Constant):
         service = node.args[0].value
     for keyword in node.keywords:
         if keyword.arg == "service_name" and isinstance(keyword.value, ast.Constant):
             service = keyword.value.value
-    return service == "s3"
+    return service if isinstance(service, str) else None
+
+
+def _is_s3_creation(node):
+    return _created_service(node) == "s3"
 
 
 def _s3_read_method(method):
@@ -963,9 +991,60 @@ def _cloud_access_modes(content):
     return modes
 
 
+def _aws_method_mode(service, method):
+    """The access one client method gives; a method that is not known to read is ``mutate``."""
+    if method in _AWS_EXECUTE_METHODS.get(service, ()):
+        return "execute"
+    if method.startswith(_AWS_READ_PREFIXES) and method not in _AWS_CREDENTIAL_METHODS:
+        return "read"
+    return "mutate"
+
+
+def _aws_access_modes(content):
+    """``{(line, service): mode}`` for clients of :data:`_AWS_SERVICE_MODES`.
+
+    The mode is the strongest one among the uses of the client in the
+    function. A method counts as what it does, and the client itself,
+    returned or passed on, as the access of its service.
+    """
+    modes = {}
+    for function in ast.walk(ast.parse(content)):
+        if not isinstance(function, _FUNCTION_NODES):
+            continue
+        nodes = list(ast.walk(function))
+        attributes = {id(n.value): n.attr for n in nodes if isinstance(n, ast.Attribute)}
+        names = {}
+        for node in nodes:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if all(isinstance(t, ast.Name) for t in targets):
+                    names[id(node.value)] = {t.id for t in targets}
+        for node in nodes:
+            service = _created_service(node)
+            if service not in _AWS_SERVICE_MODES:
+                continue
+            uses = [node]
+            if id(node) in names:
+                uses = [n for n in nodes if isinstance(n, ast.Name)
+                        and isinstance(n.ctx, ast.Load) and n.id in names[id(node)]]
+            used = []
+            for use in uses:
+                method = attributes.get(id(use))
+                if method is None:
+                    used.append(_AWS_SERVICE_MODES[service])
+                # ``except iam.exceptions.NoSuchEntityException`` uses no access.
+                elif method != "exceptions":
+                    used.append(_aws_method_mode(service, method))
+            key = (node.lineno, service)
+            modes[key] = max_access_mode(
+                [modes.get(key), *(used or [_AWS_SERVICE_MODES[service]])])
+    return modes
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
-                      cloud_modes=None, http_modes=None, boto3_sessions=None):
+                      cloud_modes=None, http_modes=None, boto3_sessions=None,
+                      aws_modes=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
     file and HTTP calls in bodies.
 
@@ -1007,6 +1086,14 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                 "cloud", "Cloud", framework, call["name"], confidence=0.9,
                 risk_weight=1.2,
                 access_mode=(cloud_modes or {}).get(call.get("line"), "write"),
+                **common))
+        elif (service := _boto3_service(doc, call, relative_imports,
+                                        boto3_sessions)) in _AWS_SERVICE_MODES:
+            caps.append(make_capability(
+                "cloud", "Cloud", framework, call["name"], confidence=0.9,
+                risk_weight=1.2,
+                access_mode=(aws_modes or {}).get(
+                    (call.get("line"), service), _AWS_SERVICE_MODES[service]),
                 **common))
         elif (call["name"].split(".", 1)[0] not in relative_imports
               and _qualified(doc, call["name"]) in _DATABASE_CALLS):
@@ -1079,7 +1166,7 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
                                  stripe_clients, relative_imports,
                                  _cloud_access_modes(content),
                                  _local_http_modes(content, doc, relative_imports),
-                                 boto3_sessions)
+                                 boto3_sessions, _aws_access_modes(content))
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))

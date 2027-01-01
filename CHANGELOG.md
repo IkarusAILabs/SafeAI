@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **IAM, STS, Lambda, EC2, Secrets Manager and Systems Manager are linked to
+  the tool that uses them**
+  ([#668](https://github.com/IkarusAILabs/SafeAI/issues/668)). A `boto3` client
+  or resource for one of these services that is created in a tool body, also
+  through `boto3.Session()`, is now reported as that tool's `cloud` access. The
+  methods called on the client set the mode: `list_users` is `read`,
+  `attach_user_policy` is `mutate`, and Lambda's `invoke` and Systems Manager's
+  `send_command` are `execute`. When the use is not visible, the service decides.
+  S3 results do not change. Other AWS services and a project's own `boto3`
+  module are not reported. Existing baselines can show new access once.
 - **SharePoint and OneDrive access detection**
   ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
   `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365
