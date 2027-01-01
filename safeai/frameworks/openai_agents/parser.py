@@ -11,6 +11,7 @@ import ast
 import re
 
 from safeai.analysis.agent_names import declared_name
+from safeai.analysis.api_dict_tools import extract_api_dict_tools
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.analysis.semantic import (
     build_semantic_document,
@@ -124,9 +125,11 @@ class OpenAIAgentsParser:
         if not path.endswith(".py"):
             return False
         module_name = ""
+        import_graph = None
         deps = set()
         if scan_ctx:
             module_name = scan_ctx.get("module_by_file", {}).get(path, "")
+            import_graph = scan_ctx.get("import_graph")
             deps = scan_ctx.get("dependencies", set())
         if ("openai-agents" in deps or "openai" in deps) and ("Agent(" in content or "agents" in content.lower()):
             return True
@@ -135,7 +138,10 @@ class OpenAIAgentsParser:
             if imported.startswith(("agents", "openai")) and "agent" in content.lower():
                 return True
         low = content.lower()
-        return "openai.agents" in low or "from agents import" in low or "import agents" in low
+        if "openai.agents" in low or "from agents import" in low or "import agents" in low:
+            return True
+        dict_tools, _, _ = extract_api_dict_tools("openai", path, content, doc, import_graph)
+        return bool(dict_tools)
 
     def parse(self, path, content, scan_ctx=None):
         module_name = ""
@@ -158,6 +164,12 @@ class OpenAIAgentsParser:
 
         tool_calls = ToolCalls(doc, content, scan_ctx)
         several_agents = _has_several_agents(content, doc)
+        dict_tools, dict_caps, dict_evidence = extract_api_dict_tools(
+            "openai", path, content, doc, import_graph
+        )
+        tools.extend(dict_tools)
+        capabilities.extend(dict_caps)
+        detection_evidence = ["imports:openai/agents", "ast:calls", *dict_evidence]
         for call in doc.calls:
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
@@ -236,5 +248,5 @@ class OpenAIAgentsParser:
             "capabilities": dedupe_capabilities(capabilities),
             "discovery_method": "ast+metadata+regex_fallback",
             "parser_confidence": 0.87,
-            "detection_evidence": ["imports:openai/agents", "ast:calls"],
+            "detection_evidence": detection_evidence,
         }

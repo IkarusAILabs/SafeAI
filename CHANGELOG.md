@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
+  reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
+  `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,
+  `text_editor_*`, `computer_*`, `code_execution_*`) in `messages.create`,
+  `beta.messages.create`, `messages.stream`, `beta.messages.stream`, and
+  `beta.messages.tool_runner` calls. `openai_agents` now reads OpenAI Responses
+  API built-in tool dicts (`shell`, `local_shell`, `code_interpreter`,
+  `file_search`, `mcp`) in `responses.create`, `responses.stream` and
+  `responses.parse` calls.
+  Inline lists and same-file variables (`TOOLS = [...]`) are supported. Calls
+  without tools, custom function schemas (`input_schema` / `parameters`), files
+  without the SDK import, and shadowed local packages are ignored.
 - **Local and sandboxed code executors are reported for Google ADK and AutoGen**
   ([#667](https://github.com/IkarusAILabs/SafeAI/issues/667)). `google_adk` now
   reports `code_exec: execute` when an `Agent` or `LlmAgent` receives a

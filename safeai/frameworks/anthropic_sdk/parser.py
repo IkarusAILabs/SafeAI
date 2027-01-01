@@ -9,6 +9,8 @@ calls without tools are not treated as agents, and a project's own
 
 import ast
 
+from safeai.analysis.api_dict_tools import extract_api_dict_tools
+from safeai.analysis.capabilities import dedupe_capabilities
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.frameworks import register_parser
 
@@ -89,20 +91,30 @@ class AnthropicSdkParser:
         if not path.endswith(".py"):
             return False
         module_name = ""
+        import_graph = None
         if scan_ctx:
             module_name = scan_ctx.get("module_by_file", {}).get(path, "")
+            import_graph = scan_ctx.get("import_graph")
         doc = build_semantic_document(path, content, module_name=module_name)
         if not _uses_anthropic(doc):
             return False
-        return bool(_anthropic_tool_units(doc, content)) or _has_tool_runner(doc)
+        if _anthropic_tool_units(doc, content) or _has_tool_runner(doc):
+            return True
+        dict_tools, _, _ = extract_api_dict_tools("anthropic", path, content, doc, import_graph)
+        return bool(dict_tools)
 
     def parse(self, path: str, content: str, scan_ctx=None) -> dict:
         module_name = ""
+        import_graph = None
         if scan_ctx:
             module_name = scan_ctx.get("module_by_file", {}).get(path, "")
+            import_graph = scan_ctx.get("import_graph")
         doc = build_semantic_document(path, content, module_name=module_name)
         units = _anthropic_tool_units(doc, content)
         has_runner = _has_tool_runner(doc)
+        dict_tools, dict_caps, dict_evidence = extract_api_dict_tools(
+            "anthropic", path, content, doc, import_graph
+        )
 
         evidence = ["imports:anthropic"]
         agents = []
@@ -111,14 +123,15 @@ class AnthropicSdkParser:
             evidence.append("call:beta.messages.tool_runner")
         for tool_name in units.values():
             evidence.append(f"beta_tool:{tool_name}")
+        evidence.extend(dict_evidence)
 
         return {
             "framework": self.name,
             "agents": agents,
-            "tools": list(units.values()),
+            "tools": list(dict.fromkeys([*units.values(), *dict_tools])),
             "workflows": [],
             "models": [],
-            "capabilities": [],
+            "capabilities": dedupe_capabilities(dict_caps),
             "relationships": [],
             "discovery_method": "ast",
             "parser_confidence": 0.85,
