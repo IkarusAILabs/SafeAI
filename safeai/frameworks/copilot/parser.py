@@ -24,6 +24,9 @@ _DATABASE_RE = re.compile(r"database|\bsql\b|postgres|mysql|mongodb", re.IGNOREC
 _MCP_RE = re.compile(r"\bmcp\b|mcp[_-]?servers?|model.context.protocol", re.IGNORECASE)
 _UNRESTRICTED_RE = re.compile(r"^(\*|all|any)$", re.IGNORECASE)
 _COPILOT_YAML_RE = re.compile(r"(^|/)\.copilot/[^/]+\.ya?ml$", re.IGNORECASE)
+_COPILOT_INSTRUCTIONS_RE = re.compile(
+    r"(^|/)\.github/instructions/[^/]+\.instructions\.md$", re.IGNORECASE
+)
 
 
 def _scan_capabilities(text, caps, evidence_prefix):
@@ -103,7 +106,9 @@ class CopilotParser:
         return normalized.endswith((
             "/.github/copilot-instructions.md",
             "/.copilot/instructions.md",
-        )) or bool(_COPILOT_YAML_RE.search(normalized))
+        )) or bool(_COPILOT_YAML_RE.search(normalized)) or bool(
+            _COPILOT_INSTRUCTIONS_RE.search(normalized)
+        )
 
     def parse(self, path, content, scan_ctx=None):
         source = _source_name(path)

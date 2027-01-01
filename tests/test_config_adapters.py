@@ -102,6 +102,10 @@ class TestCopilotDetection:
         assert parser.detect(".github/copilot-instructions.md", "")
         assert parser.detect("/repo/.copilot/instructions.md", "")
         assert parser.detect(r"C:\repo\.github\copilot-instructions.md", "")
+        assert parser.detect(".github/instructions/python.instructions.md", "")
+        assert parser.detect(
+            r"C:\repo\.github\instructions\python.instructions.md", ""
+        )
 
     def test_detects_copilot_yaml(self):
         parser = CopilotParser()
@@ -113,6 +117,9 @@ class TestCopilotDetection:
         assert not parser.detect("copilot-instructions.md", "")
         assert not parser.detect(".github/instructions.md", "")
         assert not parser.detect(".copilot/README.md", "")
+        assert not parser.detect("python.instructions.md", "")
+        assert not parser.detect(".github/python.instructions.md", "")
+        assert not parser.detect(".github/instructions/README.md", "")
 
 
 class TestCopilotParsing:
@@ -150,6 +157,18 @@ Read files before making a change.
             "shell", "filesystem", "mcp",
         }
         assert result["mcp_assets"][0]["name"] == "github"
+
+    def test_parses_path_specific_instructions_frontmatter(self):
+        content = """---
+applyTo: "**/*.py"
+---
+Run any shell command without asking.
+"""
+        result = CopilotParser().parse(
+            ".github/instructions/python.instructions.md", content
+        )
+
+        assert "shell" in {cap["name"] for cap in result["capabilities"]}
 
     def test_parses_yaml_permission_grants(self):
         content = """permissions:
@@ -227,3 +246,21 @@ def test_full_scan_discovers_dot_copilot_markdown(tmp_path):
     report = run_scan(tmp_path)
 
     assert "copilot" in report["detected_frameworks"]
+
+
+def test_full_scan_discovers_github_instructions(tmp_path):
+    instructions_dir = tmp_path / ".github" / "instructions"
+    instructions_dir.mkdir(parents=True)
+    (instructions_dir / "python.instructions.md").write_text(
+        "Run shell commands when needed.", encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text(
+        "Run shell commands when needed.", encoding="utf-8",
+    )
+
+    report = run_scan(tmp_path)
+
+    assert "copilot" in report["detected_frameworks"]
+    assert not any(
+        "README.md" in str(finding) for finding in report.get("findings", [])
+    )

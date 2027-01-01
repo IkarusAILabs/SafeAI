@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cursorrules` adapter (splitting leading `---` YAML frontmatter and scanning
   the instruction text for capabilities and MCP references), while unrelated
   Markdown files such as `README.md` remain skipped.
+- **Copilot `.github/instructions/*.instructions.md` files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  path-specific instruction files are discovered and parsed by the
+  `copilot` adapter (splitting `applyTo` YAML frontmatter and scanning the
+  instruction text), while unrelated Markdown such as `README.md` remains
+  skipped.
 - **OpenAI Agents SDK `ShellTool` and `ApplyPatchTool` are recognised**
   ([#669](https://github.com/IkarusAILabs/SafeAI/issues/669)). `ShellTool`
   (`shell_execution: execute`, the same capabilities as `LocalShellTool`) and
