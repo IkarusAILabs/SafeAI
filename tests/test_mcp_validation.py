@@ -98,6 +98,8 @@ def test_auth_evidence_names_the_server_but_not_the_auth_value():
     weak = next(f for f in findings if f["rule_id"] == "MCP_AUTH_WEAK")
     assert "server=a" in weak["evidence"]
     assert "anonymous" not in weak["evidence"]
+
+
 def test_vscode_mcp_jsonc_parses_comments_and_trailing_commas():
     jsonc = """// servers for this project
 {
