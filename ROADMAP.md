@@ -33,7 +33,7 @@ machine-readable evidence for policy and human review.
 
 Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
-is v2.25.0, 2026-12-31; the benchmark figures, the Credibility track
+is v2.26.0, 2027-01-01; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
 2026-12-07, and the Credibility track again on 2026-12-19; see
 *Repository status* below), not earlier milestone claims:
@@ -950,6 +950,13 @@ research foundation.
 
 ## Shipped release log (condensed; see CHANGELOG.md for detail)
 
+- **v2.26.0** — Same-file helper functions followed from a tool; tools defined
+  inside functions and methods; built-in tools of LangChain, CrewAI, the OpenAI
+  Agents SDK and the Anthropic and OpenAI APIs; local and sandboxed code
+  executors of Google ADK and AutoGen; `anthropic_sdk`, `agents_md` and
+  `gemini_cli` adapters; Cursor and Copilot rule folders; six AWS services,
+  Google Cloud Storage, Azure Blob Storage, Supabase, BigQuery and Redis per
+  tool; `CAP_sharepoint` and `CAP_onedrive`; HTTP modes of `request()`.
 - **v2.25.0** — Python cells of Jupyter notebooks; `claude_agent_sdk` adapter
   with subagents; payments, email, messaging and S3 access per tool; database
   connections and HTTP clients opened at the top of a file; imports below the

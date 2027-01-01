@@ -3,6 +3,90 @@
 > Releases v2.1–v2.6 are documented in `CHANGELOG.md` and on the
 > GitHub Releases page.
 
+## v2.26.0 (2027-01-01)
+
+**SafeAI now sees what a tool can do when the work happens in a helper function,
+in a tool built inside another function, or in a ready-made tool of a library.**
+
+### Upgrading: gates that can fail on unchanged code
+
+These gates can fail once with a v2.25.0 baseline, if your code has one of the
+following. Review the result, then write a new baseline.
+
+| In your code | `--fail-on high --fail-on-new` | `--fail-on medium --fail-on-new` | `--fail-on-escalation medium` | `--fail-on-escalation high` |
+|---|---|---|---|---|
+| A tool defined inside a function or method that runs commands or sends HTTP requests | fails | fails | fails | fails |
+| A tool that calls a helper in the same file, and the helper runs commands or sends data over HTTP | | | fails | fails |
+| A ready-made tool that runs commands or code: `ShellTool`, `PythonREPLTool`, `E2BExecTool`, `LocalShellTool`, `CodeInterpreterTool` | fails | fails | fails | fails |
+| A shell tool passed as a dictionary to the Anthropic or OpenAI API | fails | fails | fails | fails |
+| An `@beta_tool` of the Anthropic Python SDK that runs commands | fails | fails | fails | fails |
+| A Google ADK or AutoGen agent with a code executor | fails | fails | fails | fails |
+| `AGENTS.md` or `GEMINI.md` that allows any shell command, or a file in `.cursor/rules/` or `.github/instructions/` that mentions shell commands | fails | fails | fails | |
+| A ready-made tool that writes files, runs SQL, controls a computer, searches the web or reads websites | | fails | fails | fails |
+| `HostedMCPTool` of the OpenAI Agents SDK | | | fails | fails |
+| A tool that can change data in Google Cloud Storage, Azure Blob Storage, IAM, Supabase or Redis, or that runs a Lambda function | | fails | fails | fails |
+| A tool that writes to S3 through `boto3.Session()` | | fails | fails | fails |
+| LangChain's `ReadFileTool`, or a tool that only reads from IAM | | fails | | |
+| SharePoint or OneDrive access | | fails | | |
+| A tool that changes data with `requests.request("DELETE", ...)` or a session opened in the tool | | | fails | |
+
+**`--fail-on high` can fail without a baseline too** for code executors, shell
+tools passed as dictionaries, the instruction files in the table, and tools inside
+functions that send HTTP requests. SafeAI reported nothing at that
+level for them before. `--fail-on critical` gave the same result in all tests.
+
+We tested each row with a small file and a v2.25.0 baseline. We also compared both
+versions on 77 example, fixture and benchmark folders in this repository. Three
+differ, and all three are examples for the new adapters. These folders contain
+little of the above, so this does not show how often it matters. We did not
+compare the versions on public projects.
+
+### What's new
+
+**Tools show access that was missing**
+
+- **Helper functions in the same file are followed**, up to three calls deep. The
+  report points to the line in the helper. Before, this access was listed as
+  `unknown:unattributed`, so a second tool that started to use the helper went
+  unnoticed.
+- **Tools defined inside functions and methods** are listed.
+- **Ready-made tools** of LangChain, CrewAI and the OpenAI Agents SDK are listed
+  with what they can do. So are built-in tools passed as dictionaries to the
+  Anthropic and OpenAI APIs.
+- **Code executors** of Google ADK and AutoGen are reported, and the report says
+  whether the code runs locally or in a sandbox.
+- **Cloud and database access per tool:** IAM, STS, Lambda, EC2, Secrets Manager,
+  Systems Manager, Google Cloud Storage, Azure Blob Storage, Supabase, BigQuery
+  and Redis.
+- **`requests.request("DELETE", url)`** and similar calls are reported with the
+  right access instead of `read`.
+
+**More files are read**
+
+- Three new adapters, all experimental: the Anthropic Python SDK, `AGENTS.md` and
+  Gemini CLI (`GEMINI.md`). SafeAI now has 28.
+- Cursor rules in `.cursor/rules/*.mdc` and Copilot files in
+  `.github/instructions/`.
+- SharePoint and OneDrive access is detected.
+
+**Documentation**
+
+- A clearer README with a quick start, and a GitLab CI guide. The guide has not
+  been run on GitLab yet.
+
+### Known limits
+
+- **Cursor, Copilot and Claude Code instruction files can give false alarms.** A
+  sentence such as "Never run shell commands" is reported as shell access there
+  ([#663](https://github.com/IkarusAILabs/SafeAI/issues/663)). In `AGENTS.md` and
+  `GEMINI.md` it is not.
+- Helper functions that are methods, or are imported from another file, are not
+  followed.
+- A tool defined inside a function, and a helper function, are not linked to a
+  database connection or HTTP client that is opened at the top of the file.
+- Toolkits such as LangChain's `FileManagementToolkit(...).get_tools()` and the
+  ready-made tools of Strands Agents are not listed with their access.
+
 ## v2.25.0 (2026-12-31)
 
 **SafeAI reads Jupyter notebooks, supports the Claude Agent SDK, and shows which
