@@ -75,8 +75,8 @@ def _is_scannable_file(filename):
     if lower.endswith((".py", ".ipynb", ".json", ".yaml", ".yml", ".prompt")):
         return True
     return lower in {
-        "claude.md", "prompt.md", "system_prompt.md", ".cursorrules", ".windsurfrules",
-        "copilot-instructions.md",
+        "claude.md", "gemini.md", "prompt.md", "system_prompt.md",
+        ".cursorrules", ".windsurfrules", "copilot-instructions.md",
     } or lower.endswith((".prompt.md", ".prompt.txt"))
 
 

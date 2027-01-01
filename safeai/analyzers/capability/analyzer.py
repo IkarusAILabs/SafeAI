@@ -19,6 +19,10 @@ from safeai.analysis.capabilities import (
 from safeai.analysis.file_mentions import uses_no_file
 from safeai.analysis.shell_mentions import starts_no_process
 from safeai.analyzers import register_analyzer
+from safeai.frameworks.gemini_cli.instructions import (
+    is_gemini_instruction_file,
+    shell_ignored_lines,
+)
 
 CAP_PATTERNS = {
     # An import of ``pexpect`` counts too: in ``import pexpect as px`` it is the
@@ -445,6 +449,9 @@ class CapabilityAnalyzer:
         for path, content in file_cache.items():
             try:
                 lines = content.splitlines()
+                # Gemini instructions can quote Python process calls as examples
+                # or name them in a prohibition. Keep the other fallback rules.
+                ignored_shell_lines = shell_ignored_lines(lines) if is_gemini_instruction_file(path) else set()
                 mentions = {}
                 if path.endswith(".py"):
                     for cap, find_mentions in (("shell", starts_no_process),
@@ -454,7 +461,7 @@ class CapabilityAnalyzer:
                     mentions["onedrive"] = _graph_imports_without_drive(content)
                 for i, line in enumerate(lines, 1):
                     # Escalated variant: subprocess invoked with shell=True.
-                    if SUBPROCESS_SHELL_RE.search(line):
+                    if i not in ignored_shell_lines and SUBPROCESS_SHELL_RE.search(line):
                         key = (path, "subprocess_shell", i)
                         if key not in seen:
                             seen.add(key)
@@ -490,6 +497,8 @@ class CapabilityAnalyzer:
                             ))
 
                     for cap, pattern in CAP_PATTERNS.items():
+                        if cap == "shell" and i in ignored_shell_lines:
+                            continue
                         if not pattern.search(line) or i in mentions.get(cap, ()):
                             continue
                         key = (path, cap, i)

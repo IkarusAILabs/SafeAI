@@ -82,6 +82,7 @@ def discover_parsers(include_external=True):
     from safeai.frameworks.crewai.parser import CrewAIParser  # noqa: F401
     from safeai.frameworks.cursorrules.parser import CursorRulesParser  # noqa: F401
     from safeai.frameworks.dify.parser import DifyParser  # noqa: F401
+    from safeai.frameworks.gemini_cli.parser import GeminiCLIParser  # noqa: F401
     from safeai.frameworks.google_adk.parser import GoogleADKParser  # noqa: F401
     from safeai.frameworks.haystack.parser import HaystackParser  # noqa: F401
     from safeai.frameworks.langchain.parser import LangChainParser  # noqa: F401
