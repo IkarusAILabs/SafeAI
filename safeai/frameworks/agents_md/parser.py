@@ -27,11 +27,21 @@ _SHELL_PERMISSION_RE = re.compile(
     r"(?:\s+(?:access|execution|commands?))?\b"
     r"|\b(?:allow(?:ed)?|enable(?:d)?|grant(?:ed)?)\s+(?:unrestricted\s+|full\s+)?"
     r"(?:shell|command)\s+(?:access|execution)\b"
+    r"|\b(?:feel\s+free\s+to|always|(?:do\s+not|don't|never)\s+hesitate\s+to)\s+"
+    r"(?:run|exec(?:ute)?|invoke|use)\s+(?:any\s+|all\s+)?"
+    r"(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
+    r"|\b(?:allowed\s+to|can|may)\s+use\s+(?:the\s+|a\s+)?(?:shell|bash|zsh|terminal)\b"
+    r"|\b(?:run|exec(?:ute)?)\s+whatever\s+(?:\w+\s+)?commands?\b"
+    # A ban on asking first is a permission, not a prohibition.
+    r"|\b(?:do\s+not|don't|never|no\s+need\s+to)\s+(?:stop\s+to\s+)?(?:ask|wait|prompt|confirm)\b"
+    r"[^.;!?\n]*\b(?:before|when|to)\s+(?:you\s+)?(?:run|exec(?:ut(?:e|ing))?|running|invok(?:e|ing))\s+"
+    r"(?:any\s+|a\s+)?(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
     r")",
     re.IGNORECASE,
 )
 _NEGATION_PREFIX_RE = re.compile(
-    r"\b(?:do\s+not|don't|never|must\s+not|cannot|can't|not\s+allowed\s+to|prohibited\s+from|forbidden\s+to)\b",
+    r"\b(?:do\s+not|don't|never|must\s+not|cannot|can't|not\s+allowed\s+to|"
+    r"prohibited\s+from|forbidden\s+to|ask(?:\s+\w+){0,3}\s+before)\b",
     re.IGNORECASE,
 )
 
@@ -47,6 +57,8 @@ def _has_shell_permission(text: str) -> bool:
                 continue
             return True
     return False
+
+
 _FILESYSTEM_RE = re.compile(r"\b(?:file|filesystem)\b|read.*file|write.*file", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\bhttp\b|\bapi\b|\bfetch\b|\brequest\b", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"\bdatabase\b|\bsql\b|\bpostgres\b|\bmysql\b|\bmongodb\b", re.IGNORECASE)

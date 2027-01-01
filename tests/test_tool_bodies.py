@@ -1205,7 +1205,7 @@ def test_other_or_lookalike_azure_is_not_cloud_storage(tmp_path, imports, call):
     ("import boto3", "boto3.client('dynamodb')"),
     ("import boto3", "boto3.client(service)"),
     ("from app import boto3", "boto3.client('s3')"),
-    ("import boto3", "boto3.Session().client('ec2')"),
+    ("import boto3", "boto3.Session().client('sqs')"),
     ("import boto3", "boto3.Session().client(service)"),
     ("from app import boto3", "boto3.Session().client('s3')"),
     ("from app.boto3 import Session", "Session().client('s3')"),
@@ -1231,9 +1231,9 @@ def test_boto3_session_variable_non_s3_and_shadowing(tmp_path):
         sess = boto3.Session()
 
         @tool
-        def list_instances():
+        def list_queues():
             s = boto3.Session()
-            return s.client("ec2").describe_instances()
+            return s.client("sqs").list_queues()
 
         @tool
         def local_shadow(sess):
@@ -1270,6 +1270,188 @@ def test_s3_access_mode_comes_from_the_methods_used(tmp_path, body, mode):
             {body}
     """)
     assert _attributed(report) == {"tool:fetch": {"cloud": mode}}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("import boto3", "boto3.client('iam')"),
+    ("import boto3 as aws", "aws.client('iam')"),
+    ("import boto3", "boto3.client(service_name='iam')"),
+    ("import boto3", "boto3.client(region_name='us-east-1', service_name='iam')"),
+    ("from boto3 import client", "client('iam')"),
+    ("import boto3", "boto3.resource('iam')"),
+    ("import boto3", "boto3.Session().client('iam')"),
+    ("from boto3.session import Session", "Session().client(service_name='iam')"),
+])
+def test_iam_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def grant(user):
+            {call}.attach_user_policy(
+                UserName=user, PolicyArn="arn:aws:iam::aws:policy/AdministratorAccess")
+    """)
+    assert _attributed(report) == {"tool:grant": {"cloud": "mutate"}}
+
+
+@pytest.mark.parametrize(("service", "mode"), [
+    ("iam", "mutate"), ("sts", "mutate"), ("lambda", "execute"), ("ec2", "mutate"),
+    ("secretsmanager", "read"), ("ssm", "read"),
+])
+def test_aws_client_with_unknown_use_gets_the_access_of_its_service(tmp_path, service, mode):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def connect():
+            return boto3.client("{service}")
+    """)
+    assert _attributed(report) == {"tool:connect": {"cloud": mode}}
+
+
+@pytest.mark.parametrize(("service", "method", "mode"), [
+    ("iam", "list_users", "read"),
+    ("iam", "get_paginator", "read"),
+    ("iam", "delete_user", "mutate"),
+    ("sts", "get_caller_identity", "read"),
+    ("sts", "assume_role", "mutate"),
+    ("sts", "get_session_token", "mutate"),
+    ("sts", "get_federation_token", "mutate"),
+    ("lambda", "invoke", "execute"),
+    ("lambda", "list_functions", "read"),
+    ("lambda", "update_function_code", "mutate"),
+    ("ec2", "describe_instances", "read"),
+    ("ec2", "stop_instances", "mutate"),
+    ("secretsmanager", "get_secret_value", "read"),
+    ("secretsmanager", "batch_get_secret_value", "read"),
+    ("secretsmanager", "put_secret_value", "mutate"),
+    ("ssm", "get_parameter", "read"),
+    ("ssm", "put_parameter", "mutate"),
+    ("ssm", "send_command", "execute"),
+])
+def test_aws_access_mode_comes_from_the_methods_used(tmp_path, service, method, mode):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def act():
+            return boto3.client("{service}").{method}()
+    """)
+    assert _attributed(report) == {"tool:act": {"cloud": mode}}
+
+
+@pytest.mark.parametrize("client", [
+    "sm = boto3.client('secretsmanager')",
+    "sm: object = boto3.client('secretsmanager')",
+    "sess = boto3.Session()\n            sm = sess.client('secretsmanager')",
+    "sm = aws = boto3.client('secretsmanager')",
+])
+def test_aws_access_mode_follows_a_client_variable(tmp_path, client):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def forget(name):
+            {client}
+            return sm.delete_secret(SecretId=name)
+    """)
+    assert _attributed(report) == {"tool:forget": {"cloud": "mutate"}}
+
+
+@pytest.mark.parametrize(("body", "mode"), [
+    # The strongest use counts, in any order.
+    ("iam.list_users()\n            iam.delete_user(UserName=user)", "mutate"),
+    ("iam.delete_user(UserName=user)\n            iam.list_users()", "mutate"),
+    # Passed on: the access of the service.
+    ("iam.list_users()\n            return helper(iam)", "mutate"),
+    # A method counts even when it is not called on the spot.
+    ("act = iam.attach_user_policy\n            return act(UserName=user)", "mutate"),
+    ("act = iam.list_users\n            return act()", "read"),
+    # Naming an exception class of the client is not a use of its access.
+    (("try:\n                return iam.get_user(UserName=user)\n"
+      "            except iam.exceptions.NoSuchEntityException:\n"
+      "                return None"), "read"),
+])
+def test_aws_access_mode_covers_every_use_of_the_client(tmp_path, body, mode):
+    report = _scan(tmp_path, f"""
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def manage(user):
+            iam = boto3.client("iam")
+            {body}
+    """)
+    assert _attributed(report) == {"tool:manage": {"cloud": mode}}
+
+
+def test_aws_services_on_one_line_keep_their_own_access(tmp_path):
+    report = _scan(tmp_path, """
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def audit():
+            return boto3.client("s3").list_buckets(), boto3.client("iam").list_users()
+
+        @tool
+        def copy_and_run():
+            return boto3.client("s3").list_buckets(), boto3.client("lambda").invoke()
+    """)
+    assert _attributed(report) == {
+        "tool:audit": {"cloud": "read"},
+        "tool:copy-and-run": {"cloud": "execute"},
+    }
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from app import boto3", "boto3.client('iam')"),
+    ("from . import boto3", "boto3.client('iam')"),
+    ("from app.boto3 import Session", "Session().client('iam')"),
+    ("import boto3", "boto3.client(iam)"),
+    ("import boto3", "boto3.client(['iam'])"),
+    ("import boto3", "boto3.client('bedrock-runtime')"),
+])
+def test_other_or_lookalike_aws_service_is_not_reported(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def grant(iam):
+            return {call}
+    """)
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_iam_write_fails_escalation_gate(tmp_path):
+    import json
+
+    from safeai.cmd.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    baseline = tmp_path / "baseline.json"
+    source = """
+        import boto3
+        from langchain.tools import tool
+
+        @tool
+        def users(name):
+            return boto3.client("iam").{method}
+    """
+    baseline.write_text(json.dumps(
+        _scan(project, source.format(method="list_users()"))), encoding="utf-8")
+    gate = ["scan", str(project), "--no-registry", "--baseline", str(baseline),
+            "--fail-on-escalation", "high"]
+    assert main(gate) == 0
+
+    _scan(project, source.format(method="delete_user(UserName=name)"))
+    assert main(gate) == 1
 
 
 def test_relative_boto3_module_is_not_cloud_storage(tmp_path):
