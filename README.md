@@ -1,4 +1,4 @@
-# SafeAI — Agent Authority Security for the Software Supply Chain
+# SafeAI — Know your agent's authority before you deploy it
 
 [![CI](https://github.com/IkarusAILabs/SafeAI/actions/workflows/ci.yml/badge.svg)](https://github.com/IkarusAILabs/SafeAI/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
@@ -11,27 +11,104 @@ Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps
 
 **Know what your AI agent can do before you deploy it.**
 
-**SafeAI** statically maps agent capabilities, tools, MCP integrations, and authority changes, then turns material changes into explainable CI/CD security decisions and portable evidence. Technically, SafeAI is a *Static AI Capability & Risk Analyzer*: it scans AI application source code for security risks, capability exposure, and governance gaps. It is offline and source-private by default — it never executes agents or calls LLMs, and network activity occurs only through explicitly enabled integration commands (currently only `--pr-comment-post`). It integrates into CI/CD pipelines.
+**SafeAI is a static AI capability and authority security analyzer.** An AI agent can act through its tools: read files, run commands, call APIs, write to a database. That reach is spread over source code, MCP configuration, skills and instruction files, and it grows one small change at a time. SafeAI reads those files, builds a model of what the agent could do, and shows what changed since the version you approved.
 
-**Three pillars — DISCOVER / COMPARE / GOVERN:**
+It answers three questions:
 
-| Pillar | Question | What SafeAI does |
+| | Question | What SafeAI does |
 |---|---|---|
-| **DISCOVER** | What can the agent access? | Builds an evidence-backed model of agent authority: tools, MCP servers, filesystem, shell, databases, APIs, destinations, memory, delegation, autonomy, approval controls |
-| **COMPARE** | What changed? | Diffs authority against the approved baseline: new tools, `read → write` widening, new destinations, removed approval gates |
-| **GOVERN** | Should that change be allowed? | Deterministic CI/CD decisions — `pass`, `warn`, `review-required`, `block`, `accepted-exception`, `insufficient-evidence` — with evidence, never an opaque score |
+| **DISCOVER** | What capabilities and authority does the AI application declare or expose? | Finds frameworks, agents, tools, MCP servers, skills and workflows, and maps what each can reach: files, shell, databases, APIs, memory, other agents, and whether approval is required |
+| **COMPARE** | How has the agent's authority changed between versions? | Diffs it against your approved baseline: new tools, `read → write` widening, new destinations, removed approval gates |
+| **GOVERN** | Should the change pass, warn, require review or be blocked? | Deterministic CI/CD decisions from your policy: `pass`, `warn`, `review-required`, `block`, `accepted-exception` or `insufficient-evidence`, each with its evidence |
 
-> SafeAI is not a runtime guardrail and does not certify an agent as safe. It provides source-first, evidence-backed visibility into agent authority and meaningful changes *before deployment*.
+SafeAI is offline and source-private by default: it never executes agents or calls LLMs, and network activity occurs only through explicitly enabled integration commands (currently only `--pr-comment-post`).
 
-> 🌐 [Ikarus AI Labs Research Hub](https://ikaruslabs.net) — SafeAI: [ikaruslabs.net/safeai](https://ikaruslabs.net/safeai) | OpenPulse: [ikaruslabs.net/openpulse](https://ikaruslabs.net/openpulse) | Research: [ikaruslabs.net/research](https://ikaruslabs.net/research)
+> SafeAI is not a runtime guardrail and does not certify an agent as safe. It shows what source code and configuration say an agent can do, *before deployment*. See [What a result means](#what-a-result-means).
+
+**Maturity:** early preview, released on [PyPI](https://pypi.org/project/SafeAI-Static-Analyzer/) and as a [GitHub Action](https://github.com/marketplace/actions/safeai-static-analysis). No framework adapter is rated fully supported yet ([Supported Frameworks](#supported-frameworks)).
+
+**On this page:** [Quick start](#quick-start) · [What a result means](#what-a-result-means) · [Authority model](#agent-authority-model) · [Features](#key-features) · [Frameworks](#supported-frameworks) · [KYA registry](#know-your-agent-kya--shared-registry) · [CLI](#cli-usage) · [CI/CD](#cicd-integration) · [Documentation](#documentation)
+
+> 🌐 Project page: [ikaruslabs.net/safeai](https://ikaruslabs.net/safeai) | Research: [ikaruslabs.net/research](https://ikaruslabs.net/research) | Other projects: [SafeAI within Ikarus AI Labs](#safeai-within-ikarus-ai-labs)
+
+---
+
+## Quick start
+
+You need Python 3.11 or newer. This example runs as shown with SafeAI v2.25.0.
+
+**1. Install SafeAI.**
+
+```bash
+pip install SafeAI-Static-Analyzer
+```
+
+**2. Scan a project and keep the result as the baseline.** Use your own project, or save this small agent tool as `support_agent.py` in an empty folder:
+
+```python
+from langchain.tools import tool
+
+@tool
+def customer_notes(customer_id: int) -> str:
+    """Read the notes on a customer."""
+    with open(f"notes/{customer_id}.txt") as f:
+        return f.read()
+```
+
+```bash
+safeai scan . --manifest safeai-manifest.json
+```
+
+The terminal lists what was found. `safeai-manifest.json` records it, so that you can review it and compare against it later.
+
+**3. Change what the tool can do.** Open the file for writing instead of reading:
+
+```python
+    with open(f"notes/{customer_id}.txt", "w") as f:
+        f.write("updated")
+```
+
+**4. Compare with the baseline, and fail on a material authority change.**
+
+```bash
+safeai scan . --baseline safeai-manifest.json \
+  --fail-on-authority-change material --pr-comment comment.md
+```
+
+The command exits with `1`, and `comment.md` says why:
+
+> **`tool:customer-notes`** — read → write  ⚠️ high<br>
+> Filesystem access widened to write/mutate (filesystem_access) · `support_agent.py:6`<br>
+> → Restrict writes to explicit directories.
+
+Without the gate option, the same scan reports the change and exits with `0`.
+
+**Next:** run it on every pull request ([CI/CD Integration](#cicd-integration)), set your own rules with `safeai init` and [policy-as-code](./docs/guides/USER_GUIDE.md#policy-as-code), and read [Understanding Decisions](./docs/guides/UNDERSTANDING_DECISIONS.md).
+
+---
+
+## What a result means
+
+SafeAI gives you evidence for a decision. These limits apply to every scan:
+
+| Limit | What it means for you |
+|---|---|
+| Static analysis is not runtime enforcement | SafeAI reports and can fail a build. It does not stop, sandbox or monitor a running agent |
+| A detected capability is not proof of deployed authority | The code may be able to write to a database that the deployed identity cannot reach, or the reverse. Live permissions are outside what a static scan can see |
+| Kinds of evidence stay apart | Each authority statement is labelled declared, detected, inferred, repository/IaC-observed or unknown ([definitions](#agent-authority-model)) |
+| Unknown is not safe | It means that the evidence does not settle the question |
+| A policy pass is not a safety certificate | It means that none of the gates you configured was triggered |
+| Control mappings are not compliance | The links to OWASP and NIST AI RMF help you sort and filter findings. They certify nothing |
+
+More detail: [Limitations](./docs/reference/LIMITATIONS.md).
 
 <img width="1024" height="1024" alt="SafeAI_Agent_Software_Static_Analyzer" src="https://github.com/user-attachments/assets/de40f40b-14b9-4cd6-bc2c-27e81e8253fe" />
 
 ---
 
-Know Your Agent (KYA)
+## Know Your Agent (KYA)
 
-SafeAI now turns static scan results into a private, historical inventory of AI agents and their findings.
+SafeAI turns static scan results into a private, historical inventory of AI agents and their findings. See [the shared registry](#know-your-agent-kya--shared-registry).
 
 <img width="1024" height="1024" alt="SafeAI_Know_Your_Agent" src="https://github.com/user-attachments/assets/47923b8d-f7c3-44c7-8890-ddb82d04838d" />
 
@@ -59,7 +136,9 @@ SafeAI sits before runtime guardrails and red-teaming tools in the security life
 
 ## Example: authority-change report
 
-*SafeAI's most important security event is not simply that a finding exists. It is that an agent's effective authority materially changes.*
+*SafeAI's most important security event is not simply that a finding exists. It is that what an agent is able to do has materially changed.*
+
+This is an illustration of the idea, not literal output. For real output, see the [Quick start](#quick-start).
 
 ```
 Agent: customer-support-agent            Baseline: release v2.4.0 (approved)
@@ -128,7 +207,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 28 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 28 AI agent frameworks on `main`, 25 of them in v2.25.0 (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 22 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -137,7 +216,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 | **Governance Signal Detection** | Detects missing operational controls: timeout, retry, approval, audit, rate limiting, circuit breaker, backpressure, health check, iteration and recursion limits (10 `GOV_*` rules) |
 | **Component-Level Analysis** | Skills, prompt files, tool definitions, model configurations, workflow templates |
 | **Data-Flow Analysis** | Tracks untrusted input propagation into sensitive sinks (prompts, tool calls, shell, file writes, HTTP, database); placeholder-aware confidence |
-| **Control Mappings** | OWASP LLM / Agentic + NIST AI RMF mapping layer for framework-based filtering and grouping |
+| **Control Mappings** | OWASP LLM / Agentic + NIST AI RMF mapping layer for framework-based filtering and grouping; not a compliance assessment |
 | **Deep Claude Code Analysis** | Structural analysis of `.claude/settings.json`, permissions, slash commands, subagents, hooks, `.mcp.json` |
 | **MCP Analysis** | Discovers MCP servers, clients, tools, resources, and validates configuration |
 | **Data Leakage Detection** | Flags hardcoded secrets, tokens, and API keys (redacted in all outputs) |
@@ -219,6 +298,18 @@ Registry & Reports — shared SQLite registry; terminal, JSON, SARIF 2.1.0, HTML
 | OpenClaw config | ✔ | Minimal | Minimal | Minimal | Experimental |
 | GitHub Copilot instructions | ✔ | Minimal | Minimal | Minimal | Experimental |
 
+Newer adapters, all **Experimental**:
+
+| Framework | What is read | Released |
+|-----------|--------------|----------|
+| MCP Server (Python) | Servers and tools of `mcp.server` and `fastmcp` | Yes |
+| Pydantic AI | Agents, models, tools and toolsets | Yes |
+| smolagents | Agents, `@tool` and `Tool` tools, models | Yes |
+| Strands Agents | Agents, registered and ready-made tools | Yes |
+| Claude Agent SDK | `ClaudeAgentOptions`, subagents, `@tool` tools | Yes |
+| Anthropic Python SDK | `@beta_tool` tools, the tool runner, built-in tools passed as dictionaries | Not yet, on `main` |
+| `AGENTS.md` | Coding-agent instruction files | Not yet, on `main` |
+| Gemini CLI (`GEMINI.md`) | Instruction files | Not yet, on `main` |
 
 ### Framework Support Details
 
@@ -290,6 +381,7 @@ SafeAI fingerprints capabilities at the framework object level and via fallback 
 | GitHub Integration | GitHub | Repository access, secret leakage |
 | Slack Integration | Slack | Channel monitoring, message injection |
 | Email Integration | Email | Phishing, data exfiltration |
+| Messaging Integration | Messaging | Messages sent in your name (Discord, Telegram, Twilio) |
 | Database Access | Databases | SQL injection, data breach |
 | Cloud Services | Cloud | Cloud resource abuse, cost escalation |
 | External APIs | External APIs | Third-party data exfiltration |
@@ -299,6 +391,8 @@ SafeAI fingerprints capabilities at the framework object level and via fallback 
 | Container | Container | Container orchestration abuse (Docker, Kubernetes) |
 | Collaboration | Collaboration | Cross-system coordination risk |
 | Untrusted Input | Untrusted Input | Injection surface into agent pipelines |
+| Package Manager | Package Manager | Dependencies changed or untrusted code installed |
+| Payments | Payments | Money moved or refunded |
 
 > **Note:** A capability is detected wherever the evidence lives — through a
 > framework adapter, a direct pattern detector (for example Docker,
@@ -613,6 +707,26 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 
 <img width="1024" height="1024" alt="SafeAI_Roadmap" src="https://github.com/user-attachments/assets/de21b305-9e17-4390-a745-e00f9427f8e4" />
 
+
+---
+
+## SafeAI within Ikarus AI Labs
+
+[Ikarus AI Labs](https://ikaruslabs.net/) is an independent research and open-source engineering initiative focused on understanding, securing and controlling increasingly autonomous AI and robotic systems. Three of its projects look at different moments in the life of an AI agent:
+
+| Stage | Project | What it is for | State |
+|---|---|---|---|
+| **Prevent** | **SafeAI** | Understand an agent's capabilities and authority before deployment | Early preview, released |
+| **Detect** | [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Notice suspicious or unauthorised AI activity, by placing decoys that no legitimate work needs | Early (0.1.0). Works on Linux. Source is public, no licence yet |
+| **Contain** | [HaltAI](https://github.com/IkarusAILabs/HaltAI) ([page](https://ikaruslabs.net/haltai)) | Prepare, rehearse and verify containment at infrastructure level | Research prototype. Drills are simulated; the emergency commands are planned |
+
+[OpenPulse](https://github.com/IkarusAILabs/OpenPulse) ([page](https://ikaruslabs.net/openpulse)) gives evidence for decisions about software dependencies. [RobotID](https://github.com/IkarusAILabs/RobotID) ([page](https://ikaruslabs.net/robotid)) works on evidence about robotics solutions.
+
+**These are separate tools, not one platform.** None of them needs another, and they share no runtime. What exists today is an exchange of files, and both cases are early:
+
+- **OpenPulse:** SafeAI can write which agent could change which dependency in a pull request, and OpenPulse can read that file ([experimental](./docs/exports/agent-dependency-routes.md)).
+- **TrapAI:** an optional adapter in TrapAI reads a SafeAI manifest and compares it with what its decoys record. It matches agents by file name only. Nothing flows back to SafeAI.
+- **HaltAI:** there is no integration.
 
 ---
 
