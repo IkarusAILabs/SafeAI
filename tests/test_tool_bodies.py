@@ -174,7 +174,8 @@ def test_outside_tool_bodies_nothing_changes(tmp_path):
         agent = Agent(role="r", tools=[tool], llm=None)
     """)
     surface = _surface(report)
-    assert "tool:run" not in surface  # str.replace is not file access; helper not followed
+    assert surface["tool:run"] == {"shell_execution": "execute"}
+    # Module-level subprocess.run(["make"]) remains unattributed.
     assert surface["unknown:unattributed"]["shell_execution"] == "execute"
 
 
@@ -218,8 +219,8 @@ def _helper_project(framework, helper_body, tool_body="_helper()"):
 def test_authority_in_a_helper_is_unattributed_never_dropped(
         tmp_path, framework, call, capability, mode):
     surface = _surface(_scan(tmp_path, _helper_project(framework, call)))
-    assert surface["unknown:unattributed"][capability] == mode
-    assert capability not in surface.get("tool:act", {})  # not followed: whose it is stays unknown
+    assert surface["tool:act"][capability] == mode
+    assert capability not in surface.get("unknown:unattributed", {})
 
 
 def test_direct_calls_leave_no_unattributed_copy(tmp_path):

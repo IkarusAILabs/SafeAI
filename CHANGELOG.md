@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Same-file helper functions called by a tool are followed**
+  ([#646](https://github.com/IkarusAILabs/SafeAI/issues/646)). Direct bare-name
+  calls from a Python tool to unambiguous module-level helpers in the same file
+  (up to 3 hops deep, with cycle handling) are now attributed to each calling
+  tool with the helper's line number. Names shadowed by parameters, locals, or
+  redefinitions are skipped. Capabilities attributed to a calling tool are
+  removed from `unknown:unattributed` to avoid duplicate entries, while helpers
+  not called by any tool remain in `unknown:unattributed`. Existing baselines
+  can show new tool access and fewer unattributed entries once.
+
 - **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
   reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
   `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,

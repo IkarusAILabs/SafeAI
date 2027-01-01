@@ -1041,15 +1041,126 @@ def _aws_access_modes(content):
     return modes
 
 
+MAX_HELPER_DEPTH = 3
+
+
+def _local_bindings(fn_node):
+    """Names bound locally inside ``fn_node`` (params, locals, nested defs, imports)."""
+    names = set()
+    args = fn_node.args
+    for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
+        names.add(arg.arg)
+    if args.vararg:
+        names.add(args.vararg.arg)
+    if args.kwarg:
+        names.add(args.kwarg.arg)
+
+    def _target_names(target):
+        if isinstance(target, ast.Name):
+            names.add(target.id)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for elt in target.elts:
+                _target_names(elt)
+        elif isinstance(target, ast.Starred):
+            _target_names(target.value)
+
+    for node in ast.walk(fn_node):
+        if node is fn_node:
+            continue
+        if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                _target_names(t)
+        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor)):
+            _target_names(node.target)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    _target_names(item.optional_vars)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                names.add(alias.asname or alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                names.add(alias.asname or alias.name)
+    return names
+
+
+def _helper_to_tools(content, units, max_depth=MAX_HELPER_DEPTH):
+    """Map ``helper_fn_name -> sorted tool names`` reachable within ``max_depth`` calls.
+
+    Follows direct bare-name calls to unambiguous module-level functions in the
+    same file. Names redefined at module level or shadowed by parameters/locals
+    are ignored. Cycles terminate cleanly via a visited set.
+    """
+    if not units:
+        return {}
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+
+    module_funcs = {}
+    redefined = set()
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            if node.name in module_funcs:
+                redefined.add(node.name)
+            else:
+                module_funcs[node.name] = node
+        elif isinstance(node, ast.ClassDef):
+            redefined.add(node.name)
+
+    def _direct_callees(fn_node):
+        shadowed = _local_bindings(fn_node)
+        callees = []
+        for node in ast.walk(fn_node):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in module_funcs
+                and node.func.id not in redefined
+                and node.func.id not in shadowed
+            ):
+                callees.append(node.func.id)
+        return callees
+
+    edges = {name: _direct_callees(node) for name, node in module_funcs.items()}
+    helper_map = {}
+    for unit, tool_name in units.items():
+        if unit not in module_funcs or unit in redefined:
+            continue
+        visited = {unit}
+        queue = [(callee, 1) for callee in edges.get(unit, ())]
+        while queue:
+            callee, depth = queue.pop(0)
+            if depth > max_depth or callee in visited:
+                continue
+            visited.add(callee)
+            if callee not in units:
+                helper_map.setdefault(callee, set()).add(tool_name)
+            if depth < max_depth:
+                for nxt in edges.get(callee, ()):
+                    if nxt not in visited:
+                        queue.append((nxt, depth + 1))
+
+    return {helper: sorted(names) for helper, names in helper_map.items()}
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
                       cloud_modes=None, http_modes=None, boto3_sessions=None,
-                      aws_modes=None):
+                      aws_modes=None, helper_tools=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
     file and HTTP calls in bodies.
 
-    A call in a tool's body carries that tool's identity. A call in any
-    other function or lambda carries none, so it is unattributed.
+    A call in a tool's body carries that tool's identity. A call in a
+    same-file helper reachable from one or more tools carries each calling
+    tool's identity (with the helper's line). Any other function or lambda
+    carries none, so it stays unattributed.
     """
     caps = []
     ssh_imported = any(
@@ -1062,10 +1173,15 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
         tool = owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
             continue
+        owner_tools = (
+            [tool] if tool is not None
+            else (helper_tools.get(call.get("function")) if helper_tools else None) or [None]
+        )
         name = (resolve_symbol(doc, call["name"]) or call["name"]).lower()
-        identity = (make_tool_identity("tool", tool, framework, source_path=path)
-                    if tool is not None else None)
+        identity = (make_tool_identity("tool", owner_tools[0], framework, source_path=path)
+                    if owner_tools[0] is not None else None)
         common = {"tool_identity": identity, "line": call.get("line")}
+        start = len(caps)
         if name in _CODE_EXEC or _is_unsafe_load(doc, call):
             caps.append(make_capability("code_exec", "Shell", framework, call["name"],
                                         confidence=0.9, risk_weight=1.6,
@@ -1125,6 +1241,14 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("external_apis", "External APIs", framework,
                                         call["name"], confidence=0.85,
                                         access_mode=mode, **common))
+        if len(owner_tools) > 1:
+            base = caps[start:]
+            for extra_tool in owner_tools[1:]:
+                extra_id = make_tool_identity("tool", extra_tool, framework, source_path=path)
+                for cap in base:
+                    clone = dict(cap)
+                    clone["tool_identity"] = extra_id
+                    caps.append(clone)
     return caps
 
 
@@ -1161,12 +1285,14 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     boto3_sessions = _boto3_session_bindings(content, doc, relative_imports)
+    helper_tools = _helper_to_tools(content, units)
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
                                  stripe_clients, relative_imports,
                                  _cloud_access_modes(content),
                                  _local_http_modes(content, doc, relative_imports),
-                                 boto3_sessions, _aws_access_modes(content))
+                                 boto3_sessions, _aws_access_modes(content),
+                                 helper_tools=helper_tools)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))
