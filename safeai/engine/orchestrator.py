@@ -554,7 +554,8 @@ class ScanOrchestrator:
                             and (path.endswith(".py") or _is_notebook(path))
                             and getattr(parser, "attributes_tool_bodies", False)):
                         attach_tool_bodies(parsed, parser_path, content, parsed["framework"],
-                                           as_names=getattr(parser, "tool_entries_are_names", False))
+                                           as_names=getattr(parser, "tool_entries_are_names", False),
+                                           import_graph=self.import_graph)
                     if parsed:
                         attach_own_tools(parsed, content)
                         parsed = _restore_notebook_path(parsed, parser_path, path)

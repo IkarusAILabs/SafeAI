@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Selenium and Playwright are linked to the tool that uses them**
+  ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
+  started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,
+  `Safari()` or `Remote()`, or with `sync_playwright()` or
+  `async_playwright()`, is now reported as that tool's `browser` execute
+  access. A project's own module with the same name is not reported. Existing
+  baselines can show new access once.
+
 ### Fixed
 
 - **MCP configs with JSONC comments and trailing commas are parsed** ([#690](https://github.com/IkarusAILabs/SafeAI/issues/690)). `MCPAnalyzer` now falls back to stripping `//` and `/* */` comments and trailing commas when standard JSON parsing fails (such as in VS Code's `.vscode/mcp.json`), while preserving comment-like sequences inside quoted strings and keeping broken JSON files handled as before.

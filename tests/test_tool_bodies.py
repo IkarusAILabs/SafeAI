@@ -1077,6 +1077,137 @@ def test_tool_gaining_messaging_fails_escalation_gate(tmp_path):
 
 
 @pytest.mark.parametrize(("imports", "call"), [
+    *[("from selenium import webdriver", f"webdriver.{name}()")
+      for name in ("Chrome", "Firefox", "Edge", "Safari", "Remote")],
+    ("import selenium.webdriver as wd", "wd.Chrome()"),
+    ("from selenium.webdriver import Chrome as Browser", "Browser()"),
+    ("from playwright.sync_api import sync_playwright", "sync_playwright().start()"),
+    ("import playwright.sync_api as pw", "pw.sync_playwright().start()"),
+    ("from playwright.async_api import async_playwright as ap", "ap().start()"),
+])
+def test_browser_started_in_a_tool_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from agents import function_tool
+
+        @function_tool
+        def open_page(url: str) -> str:
+            return {call}
+
+        @function_tool
+        def add(a: int, b: int) -> int:
+            return a + b
+    """)
+    assert _attributed(report) == {"tool:open-page": {"browser": "execute"}}
+
+
+@pytest.mark.parametrize("source", [
+    """
+        from agents import function_tool
+        from selenium import webdriver
+
+        @function_tool
+        async def open_page(url: str) -> str:
+            driver = webdriver.Chrome()
+            driver.get(url)
+            return driver.page_source
+    """,
+    """
+        from agents import function_tool
+        from playwright.sync_api import sync_playwright
+
+        @function_tool
+        def open_page(url: str) -> str:
+            with sync_playwright() as p:
+                return p.chromium.launch().new_page().goto(url).text()
+    """,
+    """
+        from agents import function_tool
+        from playwright.async_api import async_playwright
+
+        @function_tool
+        async def open_page(url: str) -> str:
+            async with async_playwright() as p:
+                browser = await p.chromium.launch()
+                return await (await browser.new_page()).content()
+    """,
+])
+def test_browser_in_async_tools_and_with_statements(tmp_path, source):
+    assert _attributed(_scan(tmp_path, source)) == {"tool:open-page": {"browser": "execute"}}
+
+
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from . import webdriver", "webdriver.Chrome()"),
+    ("from .playwright import sync_playwright", "sync_playwright()"),
+    ("from app.selenium import webdriver", "webdriver.Chrome()"),
+    ("from selenium import webdriver", "webdriver.Chrome()"),
+    ("import selenium", "selenium.webdriver.Chrome()"),
+    ("from playwright.sync_api import sync_playwright", "sync_playwright()"),
+])
+def test_a_projects_own_browser_module_is_not_browser_access(tmp_path, imports, call):
+    (tmp_path / "selenium.py").write_text("webdriver = None\n", encoding="utf-8")
+    (tmp_path / "playwright").mkdir()
+    (tmp_path / "playwright" / "__init__.py").write_text("", encoding="utf-8")
+    report = _scan(tmp_path, f"""
+        {imports}
+        from agents import function_tool
+
+        @function_tool
+        def open_page(url: str) -> str:
+            return {call}
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize("own_module", [False, True])
+def test_browser_in_an_autogen_tool(tmp_path, own_module):
+    if own_module:
+        (tmp_path / "selenium.py").write_text("webdriver = None\n", encoding="utf-8")
+    report = _scan(tmp_path, """
+        from autogen import AssistantAgent
+        from selenium import webdriver
+
+        assistant = AssistantAgent("assistant")
+
+        @assistant.register_for_llm(description="Open a page")
+        def open_page(url: str) -> str:
+            return webdriver.Chrome().get(url)
+    """)
+    expected = {} if own_module else {"tool:open-page": {"browser": "execute"}}
+    assert _attributed(report) == expected
+
+
+def test_a_browser_import_without_a_call_gives_the_tool_no_access(tmp_path):
+    report = _scan(tmp_path, """
+        from agents import function_tool
+        from playwright.sync_api import sync_playwright
+        from selenium import webdriver
+
+        @function_tool
+        def describe(driver: webdriver.Chrome) -> str:
+            return driver.title
+    """)
+    assert _attributed(report) == {}
+
+
+def test_tool_gaining_a_browser_is_an_escalation(tmp_path):
+    source = """
+        from agents import function_tool
+        from selenium import webdriver
+
+        @function_tool
+        def open_page(url: str) -> str:
+            return {}
+    """
+    before = _scan(tmp_path, source.format("url"))
+    (tmp_path / "agent.py").write_text(
+        textwrap.dedent(source.format("webdriver.Chrome().get(url)")), encoding="utf-8")
+    after = run_scan(str(tmp_path), baseline_report=before)
+    gained = next(t for t in after["capability_diff"]["tools"] if t["tool_key"] == "tool:open-page")
+    assert gained["escalations"]
+
+
+@pytest.mark.parametrize(("imports", "call"), [
     ("import boto3", "boto3.client('s3')"),
     ("import boto3 as aws", "aws.resource('s3')"),
     ("from boto3 import client", "client(service_name='s3')"),
