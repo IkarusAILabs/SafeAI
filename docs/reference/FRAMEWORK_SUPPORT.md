@@ -27,9 +27,9 @@ we deliberately do not overclaim coverage.
 | Framework | Detection Method | Discovery Depth | Capability Analysis | Risk Analysis | Maturity |
 |-----------|-----------------|----------------|---------------------|---------------|----------|
 | LangGraph | AST + regex | Nodes, edges, tools, models, memory | Shell, filesystem, memory, planner | Partial | Partial |
-| CrewAI | AST + regex | Agents, tasks, tools, models, memory | Shell, memory, delegations | Partial | Partial |
+| CrewAI | AST + regex | Agents, tasks, tools, built-in tools (`FileWriterTool`, `FileReadTool`, `NL2SQLTool`, `ScrapeWebsiteTool`, `E2BExecTool`), models, memory | Shell, code execution, filesystem, databases, external APIs, memory, delegations | Partial | Partial |
 | AutoGen | AST + regex fallback | Agents (`AssistantAgent`, `UserProxyAgent`, `CodeExecutorAgent`), registered tools, code executors, models | External APIs, shell, code execution, filesystem | Minimal | Experimental |
-| LangChain | AST + metadata + regex | Agents, chains, tools, memory, models | Shell, memory, planner | Partial | Partial |
+| LangChain | AST + metadata + regex | Agents, chains, tools, built-in tools (`ShellTool`, `PythonREPLTool`, `WriteFileTool`, `ReadFileTool`, `DeleteFileTool`, `QuerySQLDatabaseTool`, `RequestsPostTool`, `RequestsDeleteTool`, `ShellToolMiddleware`), memory, models | Shell, code execution, filesystem, databases, external APIs, memory, planner | Partial | Partial |
 | Semantic Kernel | AST + metadata + regex | Workflows, plugins, memory, models, skills | Shell, memory, planner | Partial | Partial |
 | smolagents | AST + imports | Agents (`CodeAgent`, `ToolCallingAgent`, `MultiStepAgent`), `@tool` / `Tool` tools, models | Code execution (Shell), browser, external APIs | Minimal | Experimental |
 | OpenAI Agents SDK | AST + metadata + regex | Agents, tools, ready-made tools (`LocalShellTool`, `ShellTool`, `ApplyPatchTool`, `CodeInterpreterTool`, `ComputerTool`, `WebSearchTool`, `FileSearchTool`, `HostedMCPTool`), Responses API dict tools (`shell`, `local_shell`, `code_interpreter`, `file_search`, `mcp`), handoffs, MCP | Multi-agent, delegation, MCP, shell, code execution, browser, external APIs, RAG, filesystem write | Partial | Partial |
