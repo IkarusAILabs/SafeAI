@@ -12,6 +12,12 @@ from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.frameworks import register_parser
 from safeai.frameworks._instruction_intent import grants_shell_access
 
+
+def _has_shell_permission(text: str) -> bool:
+    """Return True when *text* grants or ambiguously mentions shell access."""
+    return grants_shell_access(text, include_terminal=True)
+
+
 _FILESYSTEM_RE = re.compile(r"\b(?:file|filesystem)\b|read.*file|write.*file", re.IGNORECASE)
 _HTTP_RE = re.compile(r"\bhttp\b|\bapi\b|\bfetch\b|\brequest\b", re.IGNORECASE)
 _DATABASE_RE = re.compile(r"\bdatabase\b|\bsql\b|\bpostgres\b|\bmysql\b|\bmongodb\b", re.IGNORECASE)
@@ -34,7 +40,7 @@ class AgentsMdParser:
     def parse(self, path, content, scan_ctx=None):
         caps = []
         text = content or ""
-        if grants_shell_access(text, include_terminal=True):
+        if _has_shell_permission(text):
             caps.append(make_capability(
                 "shell", "Shell", self.name,
                 f"{path}: shell command permission", confidence=0.7, source="config",
