@@ -103,6 +103,7 @@ class TestCopilotDetection:
         assert parser.detect("/repo/.copilot/instructions.md", "")
         assert parser.detect(r"C:\repo\.github\copilot-instructions.md", "")
         assert parser.detect(".github/instructions/python.instructions.md", "")
+        assert parser.detect(".github/instructions/api/python.instructions.md", "")
         assert parser.detect(
             r"C:\repo\.github\instructions\python.instructions.md", ""
         )

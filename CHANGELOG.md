@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Copilot `.github/instructions/*.instructions.md` files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  path-specific instruction files are discovered and parsed by the
+  `copilot` adapter (splitting `applyTo` YAML frontmatter and scanning the
+  instruction text), while unrelated Markdown such as `README.md` remains
+  skipped.
+- **IAM, STS, Lambda, EC2, Secrets Manager and Systems Manager are linked to
+  the tool that uses them**
+  ([#668](https://github.com/IkarusAILabs/SafeAI/issues/668)). A `boto3` client
+  or resource for one of these services that is created in a tool body, also
+  through `boto3.Session()`, is now reported as that tool's `cloud` access. The
+  methods called on the client set the mode: `list_users` is `read`,
+  `attach_user_policy` is `mutate`, and Lambda's `invoke` and Systems Manager's
+  `send_command` are `execute`. When the use is not visible, the service decides.
+  S3 results do not change. Other AWS services and a project's own `boto3`
+  module are not reported. Existing baselines can show new access once.
 - **SharePoint and OneDrive access detection**
   ([#670](https://github.com/IkarusAILabs/SafeAI/issues/670)). Added
   `CAP_sharepoint` and `CAP_onedrive` capability rules for the Office365
@@ -22,12 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cursorrules` adapter (splitting leading `---` YAML frontmatter and scanning
   the instruction text for capabilities and MCP references), while unrelated
   Markdown files such as `README.md` remain skipped.
-- **Copilot `.github/instructions/*.instructions.md` files are scanned**
-  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
-  path-specific instruction files are discovered and parsed by the
-  `copilot` adapter (splitting `applyTo` YAML frontmatter and scanning the
-  instruction text), while unrelated Markdown such as `README.md` remains
-  skipped.
 - **OpenAI Agents SDK `ShellTool` and `ApplyPatchTool` are recognised**
   ([#669](https://github.com/IkarusAILabs/SafeAI/issues/669)). `ShellTool`
   (`shell_execution: execute`, the same capabilities as `LocalShellTool`) and

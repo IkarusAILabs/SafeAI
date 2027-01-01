@@ -25,7 +25,7 @@ _MCP_RE = re.compile(r"\bmcp\b|mcp[_-]?servers?|model.context.protocol", re.IGNO
 _UNRESTRICTED_RE = re.compile(r"^(\*|all|any)$", re.IGNORECASE)
 _COPILOT_YAML_RE = re.compile(r"(^|/)\.copilot/[^/]+\.ya?ml$", re.IGNORECASE)
 _COPILOT_INSTRUCTIONS_RE = re.compile(
-    r"(^|/)\.github/instructions/[^/]+\.instructions\.md$", re.IGNORECASE
+    r"(^|/)\.github/instructions/(?:[^/]+/)*[^/]+\.instructions\.md$", re.IGNORECASE
 )
 
 
