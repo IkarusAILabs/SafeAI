@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Copilot `.github/instructions/*.instructions.md` files are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)):
+  path-specific instruction files are discovered and parsed by the
+  `copilot` adapter (splitting `applyTo` YAML frontmatter and scanning the
+  instruction text), while unrelated Markdown such as `README.md` remains
+  skipped.
 - **IAM, STS, Lambda, EC2, Secrets Manager and Systems Manager are linked to
   the tool that uses them**
   ([#668](https://github.com/IkarusAILabs/SafeAI/issues/668)). A `boto3` client
