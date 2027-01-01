@@ -46,6 +46,7 @@ _ANTHROPIC_CALL_SUFFIXES = (
 _OPENAI_CALL_SUFFIXES = (
     ".responses.create",
     ".responses.stream",
+    ".responses.parse",
 )
 
 
@@ -84,12 +85,23 @@ def _is_sdk_import_real(doc, pkg_name, import_graph):
     return True
 
 
-def _extract_dict_tools(node):
-    """Return list of ``(tool_type, tool_name, line)`` from an AST list/tuple of dicts."""
+def _extract_dict_tools(node, resolve, seen=None):
+    """Return list of ``(tool_type, tool_name, line)`` from an AST list/tuple of dicts.
+
+    *resolve* follows a variable to its value, for ``[BASH]`` and ``TOOLS + [...]``.
+    Each expression is read once, so a list that refers to itself ends.
+    """
+    seen = set() if seen is None else seen
+    if node is None or id(node) in seen:
+        return []
+    seen.add(id(node))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return [tool for side in (node.left, node.right)
+                for tool in _extract_dict_tools(resolve(side), resolve, seen)]
     if not isinstance(node, (ast.List, ast.Tuple)):
         return []
     out = []
-    for elt in node.elts:
+    for elt in map(resolve, node.elts):
         if not isinstance(elt, ast.Dict):
             continue
         kv = {}
@@ -113,13 +125,23 @@ def _extract_dict_tools(node):
 
 
 def _collect_tools_vars(nodes):
-    """Map variable name -> AST expression node assigned in ``nodes``."""
+    """Map variable name -> AST expression node assigned in ``nodes`` and their blocks."""
     out = {}
     for node in nodes:
+        if not isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            for block in ("body", "orelse", "finalbody", "handlers"):
+                inner = getattr(node, block, None)
+                if isinstance(inner, list):
+                    out.update(_collect_tools_vars(inner))
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
-                    out[target.id] = node.value
+                    value = node.value
+                    if (isinstance(value, ast.BinOp) and isinstance(value.left, ast.Name)
+                            and value.left.id == target.id and target.id in out):
+                        # ``TOOLS = TOOLS + [...]`` keeps what the list held before.
+                        value = ast.BinOp(out[target.id], value.op, value.right)
+                    out[target.id] = value
         elif (
             isinstance(node, ast.AnnAssign)
             and isinstance(node.target, ast.Name)
@@ -177,8 +199,11 @@ def _scan_dict_tools(content, call_suffixes, exact_map, prefix_map):
         tools_kw = next((kw.value for kw in call.keywords if kw.arg == "tools"), None)
         if tools_kw is None:
             continue
-        resolved_node = _resolve_tools_node(tools_kw, local_vars, module_vars)
-        for tool_type, tool_name, line in _extract_dict_tools(resolved_node):
+
+        def resolve(node, local_vars=local_vars):
+            return _resolve_tools_node(node, local_vars, module_vars)
+
+        for tool_type, tool_name, line in _extract_dict_tools(resolve(tools_kw), resolve):
             spec = _match_spec(tool_type, exact_map, prefix_map)
             if spec is not None:
                 found.append((tool_type, tool_name, line, spec))

@@ -215,3 +215,38 @@ def test_openai_own_package_shadowed_ignored(tmp_path):
     """, name="main.py")
     assert "openai_agents" not in report["detected_frameworks"]
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize("body", [
+    "TOOLS = [BASH]\nclient.messages.create(tools=TOOLS + [{'name': 'x', 'input_schema': {}}])",
+    "client.messages.create(tools=[BASH])",
+    "TOOLS = [BASH]\nTOOLS = TOOLS + [{'name': 'x', 'input_schema': {}}]\nclient.messages.create(tools=TOOLS)",
+    "def run(ready):\n    if ready:\n        tools = [BASH]\n        client.messages.create(tools=tools)",
+], ids=["joined", "stored-dict", "extended", "nested-block"])
+def test_anthropic_common_ways_to_build_the_list(tmp_path, body):
+    report = _scan(tmp_path, (
+        "import anthropic\n"
+        "client = anthropic.Anthropic()\n"
+        "BASH = {'type': 'bash_20250124', 'name': 'bash'}\n"
+        f"{body}\n"))
+    assert _attributed(report) == {"tool:bash": {"shell_execution": "execute"}}
+
+
+def test_list_that_only_refers_to_itself_is_not_followed_forever(tmp_path):
+    report = _scan(tmp_path, """
+        import anthropic
+
+        TOOLS = TOOLS + OTHER
+        OTHER = TOOLS + OTHER
+        anthropic.Anthropic().messages.create(tools=TOOLS)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_openai_responses_parse_is_read(tmp_path):
+    report = _scan(tmp_path, """
+        from openai import OpenAI
+
+        OpenAI().responses.parse(model="m", tools=[{"type": "local_shell"}])
+    """)
+    assert _attributed(report) == {"tool:local_shell": {"shell_execution": "execute"}}
