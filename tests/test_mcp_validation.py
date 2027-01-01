@@ -98,3 +98,64 @@ def test_auth_evidence_names_the_server_but_not_the_auth_value():
     weak = next(f for f in findings if f["rule_id"] == "MCP_AUTH_WEAK")
     assert "server=a" in weak["evidence"]
     assert "anonymous" not in weak["evidence"]
+def test_vscode_mcp_jsonc_parses_comments_and_trailing_commas():
+    jsonc = """// servers for this project
+{
+  "servers": {
+    /* local filesystem server */
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/"],
+    },
+  }
+}
+"""
+    plain = """{
+  "servers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/"]
+    }
+  }
+}
+"""
+    jsonc_findings = MCPAnalyzer().run({".vscode/mcp.json": jsonc}, rules=[], agent_models=[])
+    plain_findings = MCPAnalyzer().run({".vscode/mcp.json": plain}, rules=[], agent_models=[])
+
+    jsonc_summary = next(f for f in jsonc_findings if f["rule_id"] == "MCP_ASSETS_DISCOVERED")
+    plain_summary = next(f for f in plain_findings if f["rule_id"] == "MCP_ASSETS_DISCOVERED")
+
+    assert jsonc_summary["mcp_assets"][0]["kind"] == "mcp_config"
+    assert jsonc_summary["mcp_assets"][0]["servers"] == plain_summary["mcp_assets"][0]["servers"]
+    assert [f["line"] for f in jsonc_findings] == [f["line"] for f in plain_findings]
+
+
+def test_mcp_jsonc_preserves_comment_sequences_inside_quoted_strings():
+    jsonc = """{
+  // comment before servers
+  "servers": {
+    "remote": {
+      "url": "https://example.com/mcp", // inline comment
+      "description": "keep /* block */ and // line markers inside strings",
+    },
+  }
+}
+"""
+    findings = MCPAnalyzer().run({".vscode/mcp.json": jsonc}, rules=[], agent_models=[])
+    summary = next(f for f in findings if f["rule_id"] == "MCP_ASSETS_DISCOVERED")
+    asset = summary["mcp_assets"][0]
+    assert asset["kind"] == "mcp_config"
+    assert asset["servers"][0]["url"] == "https://example.com/mcp"
+    assert asset["servers"][0]["description"] == "keep /* block */ and // line markers inside strings"
+
+
+@pytest.mark.parametrize("broken", [
+    '{"servers": {',
+    '/* unterminated comment\n{"servers": {}}',
+    '{"servers": [,]}',
+    '{"servers": [1, ,]}',
+])
+def test_mcp_broken_json_still_falls_back_to_reference(broken):
+    findings = MCPAnalyzer().run({".vscode/mcp.json": broken}, rules=[], agent_models=[])
+    summary = next(f for f in findings if f["rule_id"] == "MCP_ASSETS_DISCOVERED")
+    assert summary["mcp_assets"][0]["kind"] == "mcp_reference"

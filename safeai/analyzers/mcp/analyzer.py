@@ -128,6 +128,101 @@ _MCP_CONFIG_KEYS = {"mcp", "mcpservers", "servers"}
 _MCP_CONFIG_NAMES = ("mcp.json", "mcp.yaml", "mcp.yml")
 
 
+def _strip_jsonc(content: str) -> str:
+    """Strip ``//`` and ``/* */`` comments and trailing commas from JSONC text.
+
+    Quoted strings (including escaped quotes and comment-like sequences such as
+    ``"https://example.com"``) are preserved verbatim. Raises ``ValueError`` on
+    unterminated block comments.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(content)
+    in_string = False
+    escaped = False
+
+    while i < n:
+        ch = content[i]
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and i + 1 < n and content[i + 1] == "/":
+            i += 2
+            while i < n and content[i] not in ("\r", "\n"):
+                i += 1
+        elif ch == "/" and i + 1 < n and content[i + 1] == "*":
+            i += 2
+            closed = False
+            while i + 1 < n:
+                if content[i] == "*" and content[i + 1] == "/":
+                    i += 2
+                    closed = True
+                    break
+                if content[i] == "\n":
+                    out.append("\n")
+                i += 1
+            if not closed:
+                raise ValueError("Unterminated block comment")
+        else:
+            out.append(ch)
+            i += 1
+
+    no_comments = "".join(out)
+    cleaned: list[str] = []
+    i = 0
+    m = len(no_comments)
+    in_string = False
+    escaped = False
+    last_non_ws = ""
+
+    while i < m:
+        ch = no_comments[i]
+        if in_string:
+            cleaned.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+                last_non_ws = '"'
+            i += 1
+            continue
+
+        if ch == '"':
+            in_string = True
+            cleaned.append(ch)
+            i += 1
+            continue
+
+        if ch == "," and last_non_ws not in ("", "{", "[", ","):
+            j = i + 1
+            while j < m and no_comments[j] in (" ", "\t", "\r", "\n"):
+                j += 1
+            if j < m and no_comments[j] in ("}", "]"):
+                i += 1
+                continue
+
+        cleaned.append(ch)
+        if ch not in (" ", "\t", "\r", "\n"):
+            last_non_ws = ch
+        i += 1
+
+    return "".join(cleaned)
+
+
 def _is_ci_workflow(path):
     """Whether a file is a GitHub Actions workflow."""
     return "/.github/workflows/" in "/" + str(path).replace("\\", "/").lower()
@@ -202,7 +297,10 @@ class MCPAnalyzer:
             try:
                 return json.loads(content)
             except Exception:
-                return None
+                try:
+                    return json.loads(_strip_jsonc(content))
+                except Exception:
+                    return None
         if path.endswith((".yaml", ".yml")):
             try:
                 return yaml.safe_load(content)
