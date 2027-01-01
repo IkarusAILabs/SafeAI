@@ -8,6 +8,11 @@ workflows, and model references.
 import re
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
+from safeai.analysis.code_executors import (
+    GOOGLE_ADK_CODE_EXECUTOR_PREFIXES,
+    GOOGLE_ADK_CODE_EXECUTORS,
+    CodeExecutorResolver,
+)
 from safeai.analysis.semantic import build_semantic_document, resolve_symbol
 from safeai.frameworks import register_parser
 
@@ -33,8 +38,10 @@ class GoogleADKParser:
 
     def parse(self, path, content, scan_ctx=None):
         module_name = ""
+        import_graph = None
         if scan_ctx:
             module_name = scan_ctx.get("module_by_file", {}).get(path, "")
+            import_graph = scan_ctx.get("import_graph")
         doc = build_semantic_document(path, content, module_name=module_name)
 
         result = {
@@ -51,6 +58,14 @@ class GoogleADKParser:
         }
 
         caps = []
+        executor_resolver = CodeExecutorResolver(
+            self.name,
+            content,
+            doc,
+            import_graph,
+            GOOGLE_ADK_CODE_EXECUTOR_PREFIXES,
+            GOOGLE_ADK_CODE_EXECUTORS,
+        )
 
         # Agent definitions
         for call in doc.calls:
@@ -68,6 +83,14 @@ class GoogleADKParser:
                 if agent_name:
                     result["agents"].append(str(agent_name))
                     result["workflows"].append({"type": base, "name": str(agent_name)})
+
+            if base in ("Agent", "LlmAgent"):
+                exec_match = executor_resolver.resolve(call, path)
+                if exec_match:
+                    exec_cap, exec_name, exec_evidence = exec_match
+                    caps.append(exec_cap)
+                    result["tools"].append(exec_name)
+                    result["detection_evidence"].append(f"code_executor:{exec_evidence}")
 
             if base in ("FunctionTool", "Tool", "GoogleSearchTool", "VertexAISearchTool"):
                 tool_name = call.get("kwargs", {}).get("name") or (call.get("args") or [None])[0]

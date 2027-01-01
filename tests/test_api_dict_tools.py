@@ -249,4 +249,4 @@ def test_openai_responses_parse_is_read(tmp_path):
 
         OpenAI().responses.parse(model="m", tools=[{"type": "local_shell"}])
     """)
-    assert _attributed(report) == {"tool:local_shell": {"shell_execution": "execute"}}
+    assert _attributed(report) == {"tool:local-shell": {"shell_execution": "execute"}}

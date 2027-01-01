@@ -28,7 +28,7 @@ we deliberately do not overclaim coverage.
 |-----------|-----------------|----------------|---------------------|---------------|----------|
 | LangGraph | AST + regex | Nodes, edges, tools, models, memory | Shell, filesystem, memory, planner | Partial | Partial |
 | CrewAI | AST + regex | Agents, tasks, tools, models, memory | Shell, memory, delegations | Partial | Partial |
-| AutoGen | AST + regex fallback | Agents, registered tools, models | External APIs, shell, filesystem | Minimal | Experimental |
+| AutoGen | AST + regex fallback | Agents (`AssistantAgent`, `UserProxyAgent`, `CodeExecutorAgent`), registered tools, code executors, models | External APIs, shell, code execution, filesystem | Minimal | Experimental |
 | LangChain | AST + metadata + regex | Agents, chains, tools, memory, models | Shell, memory, planner | Partial | Partial |
 | Semantic Kernel | AST + metadata + regex | Workflows, plugins, memory, models, skills | Shell, memory, planner | Partial | Partial |
 | smolagents | AST + imports | Agents (`CodeAgent`, `ToolCallingAgent`, `MultiStepAgent`), `@tool` / `Tool` tools, models | Code execution (Shell), browser, external APIs | Minimal | Experimental |
@@ -42,7 +42,7 @@ we deliberately do not overclaim coverage.
 | Anthropic Python SDK | AST + imports (`anthropic`) | `@beta_tool`, `@beta_async_tool`, `beta.messages.tool_runner`, and built-in dict tools passed to `messages.create` / `beta.messages.create` (`bash_*`, `text_editor_*`, `computer_*`, `code_execution_*`; plain calls without tools are ignored) | Shell, filesystem, browser, code execution, external APIs, etc. | Minimal | Experimental |
 | Claude Agent SDK | AST + imports (`claude_agent_sdk`) | `ClaudeAgentOptions` (`allowed_tools`, `permission_mode`), subagents (`AgentDefinition`, named by their key in `agents`), `@tool` tools | Shell, filesystem, external APIs, MCP (via Claude Code tool model and tool bodies) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
-| Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
+| Google ADK | AST + imports | Agents, workflows, tools, code executors, models | External APIs, code execution | Minimal | Experimental |
 | Gemini CLI (`GEMINI.md`) | Filename + Markdown text | Instruction files | Shell, filesystem, external APIs, databases | Minimal | Experimental |
 | Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
 | MCP Server (Python) | AST imports (`mcp.server*`, `fastmcp*`) | Servers (`FastMCP`, `Server`), tools (`@mcp.tool`, `add_tool`, `Tool.from_function`, `@server.call_tool`) | Shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
@@ -172,12 +172,14 @@ Detection evidence recorded on a successful parse: `imports:autogen`, `ast:calls
 
 | Artifact | Detection | Confidence | Description |
 |----------|-----------|-----------|-------------|
-| Agents | AST `AssistantAgent()`, `UserProxyAgent()` | 0.85 | AutoGen agent definitions |
+| Agents | AST `AssistantAgent()`, `UserProxyAgent()`, `CodeExecutorAgent()` (AutoGen 0.4+) | 0.85 | AutoGen agent definitions |
+| Code Executors | AST `code_executor=` on recognized agents (`autogen_ext.code_executors.*`) | 0.95 | Local unsandboxed (`LocalCommandLineCodeExecutor`) and sandboxed (`DockerCommandLineCodeExecutor`, `DockerJupyterCodeExecutor`, `ACADynamicSessionsCodeExecutor`, `JupyterCodeExecutor`, `create_default_code_executor`) |
 | Tools | AST `register_for_llm()`, `register_function()`; functions passed as `AssistantAgent(tools=[...])`, `FunctionTool(f)`, `register_function(f, ...)` or decorated with `register_for_llm` / `register_for_execution` | 0.80 | Tool registrations |
 | Models | AST calls whose names include `openai`, `azure`, `bedrock`, or `anthropic` | 0.80 | LLM provider references |
 
 ### Capabilities Discovered
 
+- **Code execution** — `code_executor=` arguments resolved to `autogen_ext.code_executors.*` report `code_exec: execute` with evidence showing whether code runs locally without a sandbox (`local, unsandboxed`) or in a sandbox (`sandboxed: docker`, `sandboxed: remote`), distinguishing `JupyterCodeExecutor` and `create_default_code_executor` as well (`confidence=0.95`). Unused imports and project-defined classes or packages with the same name are ignored.
 - **External APIs** — model constructor calls matching OpenAI, Azure, Bedrock, or Anthropic (`confidence=0.8`)
 - **Shell** — resolved call names containing `subprocess`, `os.system`, or `popen` (`confidence=0.9`)
 - **Filesystem** — calls to `open` itself (`open`, `io.open`) or names containing `pathlib`, `os.remove`, or `os.write` (`confidence=0.85`). `OpenAI…` and `urlopen` are not file access.
@@ -193,7 +195,7 @@ a tool (any of the forms under *Tools*). Calls at module level, and
 calls in a helper that a tool calls, stay unattributed: SafeAI does not
 follow calls between functions.
 
-The adapter does not emit first-class Multi-Agent or Delegation capabilities. `GroupChat` / `GroupChatManager`, `code_execution_config`, and AutoGen 0.4+ `autogen-agentchat` APIs are not extracted as dedicated artifacts.
+The adapter does not emit first-class Multi-Agent or Delegation capabilities. `GroupChat` / `GroupChatManager` and AutoGen 0.2 `code_execution_config` are not extracted as dedicated artifacts.
 
 ### Detection Example
 
@@ -212,8 +214,8 @@ SafeAI detects:
 
 - Detection is Python-only and does not read `requirements.txt` / `pyproject.toml` for an `autogen` dependency
 - A file that only imports AutoGen (no agent instantiation or tool registration) is not reported as an AutoGen project
-- `ConversableAgent`, `GroupChat`, `GroupChatManager`, Swarm, and `autogen_agentchat` AgentChat 0.4+ types have no dedicated matchers (a class still named `AssistantAgent` / `UserProxyAgent` will match)
-- `code_execution_config` is not interpreted; code-execution risk is only inferred if shell or filesystem call names appear
+- `ConversableAgent`, `GroupChat`, `GroupChatManager`, Swarm, and other `autogen_agentchat` AgentChat 0.4+ types besides `AssistantAgent`, `UserProxyAgent`, and `CodeExecutorAgent` have no dedicated matchers
+- AutoGen 0.2 `code_execution_config` is not interpreted (use AutoGen 0.4+ `code_executor=` with `autogen_ext.code_executors.*` for dedicated code-execution reporting)
 - Shell and filesystem capabilities are heuristic name matches on resolved call identifiers, not AutoGen tool-schema analysis
 - `register_for_llm` / `register_function` detection uses a content substring and can fire on comments or unrelated identifiers
 - Framework-specific risk analysis is minimal (Experimental maturity), consistent with the README Supported Frameworks table

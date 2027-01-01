@@ -16,11 +16,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `beta.messages.create`, `messages.stream`, `beta.messages.stream`, and
   `beta.messages.tool_runner` calls. `openai_agents` now reads OpenAI Responses
   API built-in tool dicts (`shell`, `local_shell`, `code_interpreter`,
-  `file_search`, `mcp`) in `responses.create` and `responses.stream` calls.
+  `file_search`, `mcp`) in `responses.create`, `responses.stream` and
+  `responses.parse` calls.
   Inline lists and same-file variables (`TOOLS = [...]`) are supported. Calls
   without tools, custom function schemas (`input_schema` / `parameters`), files
   without the SDK import, and shadowed local packages are ignored.
-
+- **Local and sandboxed code executors are reported for Google ADK and AutoGen**
+  ([#667](https://github.com/IkarusAILabs/SafeAI/issues/667)). `google_adk` now
+  reports `code_exec: execute` when an `Agent` or `LlmAgent` receives a
+  `google.adk.code_executors.*` executor (`UnsafeLocalCodeExecutor`,
+  `ContainerCodeExecutor`, `BuiltInCodeExecutor`, `VertexAiCodeExecutor`,
+  `AgentEngineSandboxCodeExecutor`). `autogen` now recognises AutoGen 0.4+
+  `CodeExecutorAgent` from `autogen_agentchat.agents` and reports
+  `code_exec: execute` for `autogen_ext.code_executors.*` executors
+  (`LocalCommandLineCodeExecutor`, `DockerCommandLineCodeExecutor`,
+  `DockerJupyterCodeExecutor`, `ACADynamicSessionsCodeExecutor`,
+  `JupyterCodeExecutor`, `create_default_code_executor`). Evidence clearly
+  distinguishes unsandboxed local execution (`local, unsandboxed`) from
+  sandboxed execution (`sandboxed: docker`, `sandboxed: remote`). Unused
+  imports, unattached executors, `code_executor=None`, and project-defined
+  classes or packages with the same name are ignored.
 - **Gemini CLI instructions are scanned**
   ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)). The `gemini_cli`
   adapter reads root and nested `GEMINI.md` files and detects capability
