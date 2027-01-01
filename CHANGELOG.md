@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tools defined inside functions and methods are recognised**
+  ([#664](https://github.com/IkarusAILabs/SafeAI/issues/664)). Decorated tool
+  functions nested inside functions or class methods (OpenAI Agents SDK,
+  LangChain, FastMCP, Pydantic AI, and other frameworks using
+  `tool_bodies`) are now discovered with their body capabilities. Plain inner
+  helpers are not listed as tools, calls in the outer function stay
+  unattributed, and duplicate nested tool names in one file are disambiguated
+  as `<outer>.<tool>` so neither tool is dropped. Existing baselines can show
+  new access once.
 - **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
   reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
   `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,

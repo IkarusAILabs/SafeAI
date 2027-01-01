@@ -459,11 +459,35 @@ def tool_units(content):
             return node.name
         return None
 
+    def collect_nested(body_nodes, outer_prefix, nested_found):
+        for inner in body_nodes:
+            if isinstance(inner, _FUNCTION_NODES):
+                qual = f"{outer_prefix}.{inner.name}"
+                name = decorated_name(inner)
+                if name is not None:
+                    nested_found.append((qual, name, inner))
+                collect_nested(inner.body, qual, nested_found)
+            elif isinstance(inner, ast.ClassDef):
+                collect_nested(inner.body, f"{outer_prefix}.{inner.name}", nested_found)
+            else:
+                for child in ast.iter_child_nodes(inner):
+                    if isinstance(child, (*_FUNCTION_NODES, ast.ClassDef)):
+                        collect_nested([child], outer_prefix, nested_found)
+                    elif hasattr(child, "body"):
+                        collect_nested(getattr(child, "body", ()), outer_prefix, nested_found)
+                        for extra in ("orelse", "finalbody"):
+                            if hasattr(child, extra):
+                                collect_nested(getattr(child, extra), outer_prefix, nested_found)
+                        for handler in getattr(child, "handlers", ()):
+                            collect_nested(handler.body, outer_prefix, nested_found)
+
+    nested_found = []
     for node in tree.body:
         if isinstance(node, _FUNCTION_NODES):
             name = decorated_name(node)
             if name is not None:
                 add(node.name, name)
+            collect_nested(node.body, node.name, nested_found)
         elif isinstance(node, ast.ClassDef) and node.name not in units:
             # Semantic Kernel plugins register decorated methods, not the
             # class. Each method is its own unit, keyed as the semantic
@@ -475,6 +499,17 @@ def tool_units(content):
                 name = decorated_name(method)
                 if name is not None:
                     units.setdefault(f"{node.name}.{method.name}", name)
+                collect_nested(method.body, f"{node.name}.{method.name}", nested_found)
+
+    # Disambiguate nested tools that share the same tool name as another tool
+    # in the same file so neither tool is lost silently.
+    name_counts = {}
+    for name in units.values():
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for _, name, _ in nested_found:
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for qual, name, _ in nested_found:
+        units.setdefault(qual, qual if name_counts.get(name, 0) > 1 else name)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -1041,10 +1076,49 @@ def _aws_access_modes(content):
     return modes
 
 
+def _nested_tool_context(content, units):
+    """Return ``(call_owners, unit_lines)`` for nested tool units in ``units``."""
+    nested_keys = {u for u in units if u.count(".") >= 1}
+    if not nested_keys:
+        return {}, {}
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}, {}
+
+    call_owners = {}
+    unit_lines = {}
+
+    def walk_body(body_nodes, prefix, active_unit):
+        for node in body_nodes:
+            if isinstance(node, _FUNCTION_NODES):
+                qual = f"{prefix}.{node.name}"
+                next_unit = qual if qual in nested_keys else active_unit
+                if qual in nested_keys:
+                    unit_lines[qual] = node.lineno
+                walk_body(node.body, qual, next_unit)
+            elif isinstance(node, ast.ClassDef):
+                walk_body(node.body, f"{prefix}.{node.name}", active_unit)
+            else:
+                for child in ast.walk(node):
+                    if isinstance(child, ast.Call) and active_unit is not None:
+                        call_owners[(_call_name(child.func), child.lineno)] = active_unit
+
+    for top in tree.body:
+        if isinstance(top, _FUNCTION_NODES):
+            walk_body(top.body, top.name, None)
+        elif isinstance(top, ast.ClassDef):
+            for member in top.body:
+                if isinstance(member, _FUNCTION_NODES):
+                    walk_body(member.body, f"{top.name}.{member.name}", None)
+
+    return call_owners, unit_lines
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
                       cloud_modes=None, http_modes=None, boto3_sessions=None,
-                      aws_modes=None):
+                      aws_modes=None, nested_call_owners=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
     file and HTTP calls in bodies.
 
@@ -1059,7 +1133,11 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
     email_imported = _email_imported(doc, relative_imports)
     stripe_imported = _stripe_imported(doc, relative_imports)
     for call in doc.calls:
-        tool = owning_tool(call, units)
+        nested_unit = (
+            nested_call_owners.get((call["name"], call.get("line")))
+            if nested_call_owners else None
+        )
+        tool = units.get(nested_unit) if nested_unit else owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
             continue
         name = (resolve_symbol(doc, call["name"]) or call["name"]).lower()
@@ -1128,11 +1206,13 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
     return caps
 
 
-def tool_records(units, doc):
+def tool_records(units, doc, unit_lines=None):
     """Tool entries for a parser's ``tools`` list, one per registered unit."""
+    unit_lines = unit_lines or {}
     return [{"name": name,
              "line": (doc.functions.get(unit) or doc.classes.get(unit)
-                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line"),
+                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line")
+                     or unit_lines.get(unit),
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
@@ -1156,6 +1236,7 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
         return parsed
     doc = build_semantic_document(path, content)
     lambdas, stripe_clients, relative_imports = _body_ast_context(doc, content)
+    nested_owners, nested_lines = _nested_tool_context(content, units)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
@@ -1166,14 +1247,15 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
                                  stripe_clients, relative_imports,
                                  _cloud_access_modes(content),
                                  _local_http_modes(content, doc, relative_imports),
-                                 boto3_sessions, _aws_access_modes(content))
+                                 boto3_sessions, _aws_access_modes(content),
+                                 nested_call_owners=nested_owners)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}
-    for record in tool_records(units, doc):
+    for record in tool_records(units, doc, nested_lines):
         if record["name"] not in known:
             tools.append(record["name"] if as_strings else record)
     return parsed
