@@ -41,7 +41,7 @@ _SHELL_PERMISSION_RE = re.compile(
 )
 _NEGATION_PREFIX_RE = re.compile(
     r"\b(?:do\s+not|don't|never|must\s+not|cannot|can't|not\s+allowed\s+to|"
-    r"prohibited\s+from|forbidden\s+to|ask(?:\s+\w+){0,3}\s+before)\b",
+    r"prohibited\s+from|forbidden\s+to|ask(?:\s+\w+){0,3}\s+before)\b|\bnot\s*$",
     re.IGNORECASE,
 )
 
@@ -53,6 +53,7 @@ def _has_shell_permission(text: str) -> bool:
             prefix = line[:m.start()]
             # Split at sentence boundaries so an earlier prohibition doesn't mask a later grant.
             clause = re.split(r"[.;!?]", prefix)[-1]
+            # The permission match can begin at "allowed" in "not allowed to".
             if _NEGATION_PREFIX_RE.search(clause):
                 continue
             return True

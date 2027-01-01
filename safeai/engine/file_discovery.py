@@ -41,7 +41,7 @@ _SCANNABLE_EXTENSIONS = {".py", ".ipynb", ".json", ".yaml", ".yml", ".prompt"}
 
 # Files that are scannable by name (not extension).
 _SCANNABLE_NAMES = {
-    "claude.md", "agents.md", "prompt.md", "system_prompt.md",
+    "claude.md", "agents.md", "gemini.md", "prompt.md", "system_prompt.md",
     ".cursorrules", ".windsurfrules", "copilot-instructions.md",
 }
 

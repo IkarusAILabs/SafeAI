@@ -45,6 +45,7 @@ def test_nested_agents_md_in_subfolder_is_read(tmp_path):
         "Never use `subprocess.run(..., shell=True)` in helper modules.\n",
         "Ask before you run any shell command.\n",
         "You may not use the terminal.\n",
+        "You are not allowed to use the terminal.\n",
         "Always run `npm test` before you commit.\n",
     ],
 )

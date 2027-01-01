@@ -39,6 +39,7 @@
 | CrewAI | `crewai` | CrewAI framework | Python imports |
 | Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules`, `.cursor/rules/*.mdc` |
 | Dify | `dify` | Dify workflow | Python imports |
+| Gemini CLI | `gemini_cli` | Gemini CLI Markdown instructions | `GEMINI.md` at the scan root or in nested directories |
 | Google ADK | `google_adk` | Google ADK framework | Python imports |
 | Haystack | `haystack` | Haystack framework | Python imports |
 | LangChain | `langchain` | LangChain framework | Python imports |

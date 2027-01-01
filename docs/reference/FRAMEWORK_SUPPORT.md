@@ -43,6 +43,7 @@ we deliberately do not overclaim coverage.
 | Claude Agent SDK | AST + imports (`claude_agent_sdk`) | `ClaudeAgentOptions` (`allowed_tools`, `permission_mode`), subagents (`AgentDefinition`, named by their key in `agents`), `@tool` tools | Shell, filesystem, external APIs, MCP (via Claude Code tool model and tool bodies) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
 | Google ADK | AST + imports | Agents, workflows, tools, models | External APIs | Minimal | Experimental |
+| Gemini CLI (`GEMINI.md`) | Filename + Markdown text | Instruction files | Shell, filesystem, external APIs, databases | Minimal | Experimental |
 | Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
 | MCP Server (Python) | AST imports (`mcp.server*`, `fastmcp*`) | Servers (`FastMCP`, `Server`), tools (`@mcp.tool`, `add_tool`, `Tool.from_function`, `@server.call_tool`) | Shell, filesystem, HTTP (via tool bodies) | Minimal | Experimental |
 | Haystack | AST + imports | Pipelines, agents, tools, generators | RAG, external APIs, browser | Minimal | Experimental |
@@ -552,6 +553,24 @@ SafeAI detects:
 
 ---
 
+## Gemini CLI
+
+SafeAI scans `GEMINI.md` at the root of the scanned directory and in nested
+directories. The `gemini_cli` adapter looks for shell directives and mentions
+of filesystem, API, or database access. For example, `Run any shell command
+without asking.` produces a high-severity `CAP_shell` finding. The adapter
+analyzes the text in each file independently and reports static evidence of
+potential capabilities.
+
+Shell checks recognize explicit grants such as `The agent is allowed to run
+any shell command`. They skip clearly worded prohibitions and fenced blocks
+introduced by explicit labels such as `Forbidden instruction example:` or
+`Illustrative example:`. Fences without such a label are still checked. These
+heuristics depend on wording and simple Markdown structure, so complex
+sentences or nested Markdown can be misclassified.
+
+---
+
 ## Test Fixtures (v1.8.0+)
 
 Representative test fixtures and validation tests verify that SafeAI correctly
@@ -564,6 +583,7 @@ the community and cover the most common patterns for each framework.
 | LlamaIndex | `tests/test_llamaindex_framework.py` | `tests/fixtures/llamaindex/representative/agent.py` | Agent, tool, index, and model detection |
 | CrewAI | `tests/test_crewai_framework.py` | `tests/fixtures/crewai/representative/crew.py` | `Agent`, `Task`, tool, and model detection |
 | Claude Code | `tests/test_claude_code_deep.py` | `tests/fixtures/claude_code/` (`minimal`, `permissive`, `slash_injection`, `subagent_escalation`, `malformed`, `compatibility`) | Deep settings permissions, wildcards, bypass flags, shadowed denies, slash command shell/arg injection, subagent escalation, lifecycle hooks, and lenient JSON parsing |
+| Gemini CLI | `tests/test_gemini_cli_framework.py` | `tests/fixtures/gemini_cli/representative/GEMINI.md` | Root and nested discovery, shell findings, benign instructions, and exclusion of ordinary Markdown |
 | Cursor (.cursorrules, .cursor/rules/*.mdc) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/frontmatter/free-text config parsing, `.cursor/rules/*.mdc` support, tool/model extraction, capability scanning, unrestricted grants, MCP references |
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |
 | GitHub Copilot instructions | `tests/test_config_adapters.py` | `tests/fixtures/copilot/representative/.github/copilot-instructions.md` | Markdown/frontmatter/YAML parsing (including path-specific `.github/instructions/*.instructions.md`), tool grants, capability scanning, and MCP references |

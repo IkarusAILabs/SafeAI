@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Gemini CLI instructions are scanned**
+  ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)). The `gemini_cli`
+  adapter reads root and nested `GEMINI.md` files and detects capability
+  signals such as permission to run arbitrary shell commands.
 - **AGENTS.md coding-agent instructions adapter (`agents_md`)**
   ([#647](https://github.com/IkarusAILabs/SafeAI/issues/647)). Reads root
   and nested `AGENTS.md` instruction files, discovers capabilities when shell
