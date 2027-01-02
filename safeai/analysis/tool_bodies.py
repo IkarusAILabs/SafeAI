@@ -101,6 +101,8 @@ _DATABASE_CALLS = frozenset({
     "google.cloud.bigquery.client",
     "redis.redis", "redis.from_url", "redis.redis.from_url",
     "redis.asyncio.redis", "redis.asyncio.from_url", "redis.asyncio.redis.from_url",
+    "elasticsearch.elasticsearch", "elasticsearch.asyncelasticsearch",
+    "clickhouse_connect.get_client", "clickhouse_connect.get_async_client",
 })
 #: Creating an S3 client or resource in a tool is cloud storage access.
 #: The service name must be the literal "s3", as in the CAP_s3 rule, so
@@ -146,6 +148,7 @@ _AWS_CREDENTIAL_METHODS = frozenset({"get_session_token", "get_federation_token"
 #: ``requests.post(...)``. A client passed in from outside is not followed.
 _HTTP_CLIENT_CALLS = frozenset({
     "requests.session", "httpx.client", "httpx.asyncclient",
+    "aiohttp.clientsession",
 })
 #: Clients that can send messages, resolved through imports, so a
 #: project's own ``telegram`` module does not count. Creating the
@@ -178,9 +181,10 @@ _EMAIL_CALLS = frozenset({
 })
 
 
-_MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
-_WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "shutil.copy",
-               "shutil.move", ".rename")
+_MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "os.chmod", "os.chown", "os.truncate",
+                "shutil.rmtree", ".unlink", ".rmdir")
+_WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "os.makedirs",
+               "os.replace", "os.symlink", "os.link", "shutil.copy", "shutil.move", ".rename")
 _HTTP_MODES = {"get": "read", "head": "read", "options": "read", "post": "write", "put": "write",
                "patch": "write", "delete": "mutate"}
 _STRIPE_CALLS = frozenset(
@@ -190,11 +194,16 @@ _STRIPE_CALLS = frozenset(
 )
 
 
+def _is_file_change(name, calls):
+    """Whether *name* is one of *calls*: ``photos.remove`` is not ``os.remove``."""
+    return any(s in name if s.startswith(".") else "." + s in "." + name for s in calls)
+
+
 def _file_mode(name, call):
     """``mutate``, ``write`` or ``read`` for a file call, from its name and open mode."""
-    if any(s in name for s in _MUTATE_FILE):
+    if _is_file_change(name, _MUTATE_FILE):
         return "mutate"
-    if any(s in name for s in _WRITE_FILE):
+    if _is_file_change(name, _WRITE_FILE):
         return "write"
     if _last(name) == "open":
         args = call.get("args") or []
@@ -1340,7 +1349,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("browser", "Browser", framework,
                                         call["name"], confidence=0.9, risk_weight=1.5,
                                         access_mode="execute", **common))
-        elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
+        elif is_file_call(name) or _is_file_change(name, _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
                                         access_mode=_file_mode(name, call), **common))

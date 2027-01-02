@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ClickHouse connections are recognised as database access**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)).
+  `clickhouse_connect.get_client()` and `clickhouse_connect.get_async_client()`
+  (both inside a tool body and via a module-level client used by a tool) now
+  report `databases: write`, while unused imports and local modules with a
+  similar name are ignored. Existing baselines can show new access once.
+- **More file-changing calls count as a tool's filesystem access**
+  ([#701](https://github.com/IkarusAILabs/SafeAI/issues/701)). `os.replace`,
+  `os.makedirs`, `os.symlink` and `os.link` are now reported as `write`, and
+  `os.chmod`, `os.chown` and `os.truncate` as `mutate`, including when they
+  are imported with `from os import ...`. `str.replace(...)` is still not
+  file access. Existing baselines can show new access once. A variable whose
+  name ends in "os", as in `photos.remove(...)`, is no longer taken for `os`.
+
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,
@@ -29,8 +43,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   access. A project's own module with the same name is not reported. Existing
   baselines can show new access once.
 
+- **Elasticsearch is linked to the tool that uses it**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)). A client
+  opened in a tool body (or at the top of the file and used in a tool) with
+  `elasticsearch.Elasticsearch(...)` or `AsyncElasticsearch(...)` is now
+  reported as that tool's `databases: write` access. A project's own module
+  with the same name is not reported. Existing baselines can show new
+  access once.
+
 ### Fixed
 
+- **aiohttp requests that send data are reported as write access**
+  ([#700](https://github.com/IkarusAILabs/SafeAI/issues/700)). Calls on an
+  `aiohttp.ClientSession()` opened in a tool body or at the top of the file now
+  get the access mode of their method, as for httpx and requests: `post` is
+  `write` and `delete` is `mutate`, where both were `read` before. Existing
+  baselines can show more access once.
 - **MCP configs with JSONC comments and trailing commas are parsed** ([#690](https://github.com/IkarusAILabs/SafeAI/issues/690)). `MCPAnalyzer` now falls back to stripping `//` and `/* */` comments and trailing commas when standard JSON parsing fails (such as in VS Code's `.vscode/mcp.json`), while preserving comment-like sequences inside quoted strings and keeping broken JSON files handled as before.
 
 ## [2.26.0] - 2027-01-01
