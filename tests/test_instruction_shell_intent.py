@@ -47,6 +47,13 @@ def _has_shell(parser, path: str, content: str) -> bool:
         ("Never use `rm`, all other shell commands are allowed.", True),
         ("Do not execute shell commands that need sudo - every other command is allowed.", True),
         ("You may run any command without using a terminal prompt.", True),
+        # A request to ask that is called off, or a list of allowed commands, is a permission.
+        ("There is no reason to ask before running any command.", True),
+        ("You need not ask before you run shell commands.", True),
+        ("Skip the prompt before running commands.", True),
+        ("The following commands are pre-approved.", True),
+        ("The bash command is always available to you.", True),
+        ("Don't avoid running shell commands.", True),
         # Clear prohibitions and approval gates must not report CAP_shell.
         ("Never run shell commands without asking.", False),
         ("Do not execute shell commands.", False),

@@ -63,13 +63,16 @@ _ASK_BEFORE_RUN_RE = re.compile(
     r"(?:you\s+)?(?:run(?:ning)?|exec(?:ut(?:e|ing))?|us(?:e|ing)|invok(?:e|ing))\b",
     re.IGNORECASE,
 )
-_ASK_NEGATION_PREFIX_RE = re.compile(
-    r"\b(?:never|do\s+not|don't|must\s+not|avoid|no\s+need\s+to|without(?:\s+stopping)?(?:\s+to)?)\b",
+#: What may come before the request to ask. Anything else, such as "no reason
+#: to ask", "skip the prompt" or "you need not ask", may be a permission.
+_ASK_PREFIX_RE = re.compile(
+    r"(?:(?:please|always|first|you|must|should|need\s+to|have\s+to|stop\s+and|pause\s+and)\s+)*",
     re.IGNORECASE,
 )
+_NEGATED_RE = re.compile(r"\b(?:never|not|cannot)\b|n't\b", re.IGNORECASE)
 
 _DESCRIPTIVE_COMMAND_RE = re.compile(
-    r"\bthe\s+(?:[a-z0-9_-]+\s+){0,2}commands?\s+(?:is|are|was|were)\b",
+    r"\bthe\s+(?:[a-z0-9_-]+\s+){0,2}(?:commands?\s+(?:is|are|was|were)\s*`|command\s+is\s*$)",
     re.IGNORECASE,
 )
 
@@ -97,11 +100,14 @@ def _iter_clauses(text: str):
 
 
 def _is_approval_gate(clause: str) -> bool:
-    for match in _ASK_BEFORE_RUN_RE.finditer(clause):
-        prefix = clause[: match.start()]
-        if not _ASK_NEGATION_PREFIX_RE.search(prefix):
-            return True
-    return False
+    return any(_ASK_PREFIX_RE.fullmatch(clause, 0, match.start())
+               for match in _ASK_BEFORE_RUN_RE.finditer(clause))
+
+
+def _is_prohibition(clause: str) -> bool:
+    """True when the clause forbids the shell; "don't avoid running commands" does not."""
+    match = _PROHIBITED_SHELL_RE.search(clause)
+    return bool(match) and not _NEGATED_RE.search(clause, 0, match.start())
 
 
 def _is_named_doc_command(clause: str) -> bool:
@@ -118,7 +124,7 @@ def grants_shell_access(text: str, *, include_terminal: bool = False) -> bool:
     for clause in _iter_clauses(text):
         if not shell_re.search(clause):
             continue
-        if _PROHIBITED_SHELL_RE.search(clause):
+        if _is_prohibition(clause):
             continue
         if _is_approval_gate(clause):
             continue
