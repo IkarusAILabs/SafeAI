@@ -23,8 +23,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   access. A project's own module with the same name is not reported. Existing
   baselines can show new access once.
 
+- **Elasticsearch is linked to the tool that uses it**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)). A client
+  opened in a tool body (or at the top of the file and used in a tool) with
+  `elasticsearch.Elasticsearch(...)` or `AsyncElasticsearch(...)` is now
+  reported as that tool's `databases: write` access. A project's own module
+  with the same name is not reported. Existing baselines can show new
+  access once.
+
 ### Fixed
 
+- **aiohttp requests that send data are reported as write access**
+  ([#700](https://github.com/IkarusAILabs/SafeAI/issues/700)). Calls on an
+  `aiohttp.ClientSession()` opened in a tool body or at the top of the file now
+  get the access mode of their method, as for httpx and requests: `post` is
+  `write` and `delete` is `mutate`, where both were `read` before. Existing
+  baselines can show more access once.
 - **MCP configs with JSONC comments and trailing commas are parsed** ([#690](https://github.com/IkarusAILabs/SafeAI/issues/690)). `MCPAnalyzer` now falls back to stripping `//` and `/* */` comments and trailing commas when standard JSON parsing fails (such as in VS Code's `.vscode/mcp.json`), while preserving comment-like sequences inside quoted strings and keeping broken JSON files handled as before.
 
 ## [2.26.0] - 2027-01-01
