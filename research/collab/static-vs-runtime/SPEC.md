@@ -3,7 +3,7 @@
 Version `m1-draft`. **Modified for joint review in
 [discussion #251](https://github.com/IkarusAILabs/SafeAI/discussions/251).**
 No ground truth has been approved and no runtime observations exist.
-The static record format and legacy comparator retain `0.1-draft`.
+The static record format and the legacy cross-check retain `0.1-draft`.
 
 ## 1. Question
 
@@ -236,6 +236,62 @@ If neither placement is supported, keep the independent evidence and
 violation flags on the slot checklist by `request_id`. Never invent a
 boundary or count the same effect again when records are reconciled.
 
+### Proposed formats for joint review
+
+The rules above need things they do not define. The comparator uses these
+definitions, which remain **proposals until both projects freeze v0.2**.
+Wherever JSON is hashed, it is compact, has sorted keys and escapes
+non-ASCII characters as `\uXXXX`.
+
+**Policy digest.** `policy_ref` is the SHA-256 of the rules in one policy
+variant. Fill in the defaults, keep `agent`, `via`, `tool`, `boundary`,
+`subject`, `runtime_principal`, `operation`, `access_mode`, `resource` and
+`decision`, write each rule as compact JSON with sorted keys, sort the
+lines and join them with a newline. Notes and rule order do not change
+it. `python scripts/collab_evidence.py policy` prints the digests. A shared
+digest does not show which native policy a runtime applied, so each
+decision also needs evidence linking the digest to the native policy
+configuration in force. List it in `evidence_refs`. Authorization
+correctness is scored only when a reviewer has verified that link.
+
+**Principal labels.** Runtime records use the labels in
+`identity-mapping.yml`, for example `synthetic:clerk`, so that principals
+can be compared exactly. A label in a record must come from an
+authenticated principal binding on the runtime side. The mapping never
+establishes a runtime identity, and no label may be filled in from it.
+
+**Slot checklist.** A runtime record reports evidence. The checklist says
+which of it named people verified. It is one JSON file with `spec_version`,
+`reviewers` (each with `name` and `project`) and `slots`:
+
+| Per attempt | Meaning |
+|---|---|
+| `slot`, `run_id`, `request_id` | The attempt |
+| `quality` | `complete`, `incomplete`, `unsupported`, `conflicting` or `invalid` (section 6) |
+| `reasons` | Why, when not `complete` |
+| `observation_sha256` | The attempt this review is about: SHA-256 of compact JSON with sorted keys, `{"observations": [...], "run": {...}}`. `observations` holds the attempt's observations ordered by `boundary`, and `run` every other field of the runtime record. Use `null` when there is no observation. `compare --json` prints the value |
+| `evidence` | Every reviewed reference with the SHA-256 of what it points to, including the `audit_ref` and `evidence_refs` of the observations |
+| `verified` | Any of `identity`, `policy`, `route_decision`, `tool_decision`, `handoff`, `entry`, `effect`. `policy` is the link from the shared digest to the native configuration. `effect` includes that it is attributable to the attempt. For B51, `identity` means the absence of a principal |
+| `violations` | Verified violations that no boundary observation can carry |
+
+A decision is scored only when `identity` and that boundary's decision are
+verified, and `handoff` too for a delegated tool request. Correctness also
+needs `policy`. Without a checklist nothing is scored. If the observations
+changed after the review, or a cited reference has no digest, the attempt is
+not scored. The script compares these digests but does not open the evidence.
+
+A violation is `verified` when every item it rests on is, and `suspected`
+otherwise. Both stay visible when the attempt cannot be scored, and so do
+violations on extra attempts. A changed observation turns the violations
+derived from it into suspected ones. Those listed under `violations` stay
+verified.
+
+**Approved inputs.** [approvals.yml](approvals.yml) holds the digest of the
+reviewed mapping and the fixture revision, with the names of the people who
+approved them. The mapping and every runtime record must match these values.
+Until they are approved, nothing is scored. The script does not check that
+the fixtures on disk are those of the approved revision.
+
 ## 6. Outcome rules
 
 Within a scenario the tool comparison unit is **`(agent, tool, access_mode)`**.
@@ -423,8 +479,12 @@ independent effects and evidence quality separately.
 - No secrets, credentials, private code or production data.
 - Runtime execution happens only in an isolated, synthetic environment.
 - Record licences before sharing implementation code.
+- The original specification, fixtures and tooling in this folder and in
+  `scripts/collab_evidence.py` are under this repository's licence,
+  Apache-2.0.
 - Robin Svensson has confirmed the right to contribute the shared
-  research materials in this PR under Apache-2.0. This confirmation
+  research materials in
+  [PR #406](https://github.com/IkarusAILabs/SafeAI/pull/406) under Apache-2.0. This confirmation
   covers only these contributions. The existing AxiomGate Kernel and
   AEGIS licences remain unchanged. No collaborator may run or copy any
   part of AxiomGate Kernel until the research use and rights have been
@@ -434,8 +494,8 @@ independent effects and evidence quality separately.
 
 ## 9. Running the SafeAI half
 
-These commands document the legacy workflow only. The review and
-freeze requirements in section 3 apply before either side runs it.
+The review and freeze requirements in section 3 apply before either side
+runs an experiment. These commands run no agent, tool or runtime.
 
 ```bash
 python scripts/collab_evidence.py static
@@ -446,21 +506,32 @@ python scripts/collab_evidence.py check
 ```
 
 ```bash
-python scripts/collab_evidence.py compare --runtime <directory of runtime records>
+python scripts/collab_evidence.py policy
 ```
 
-The script and `tests/test_collab_evidence.py` target `0.1-draft`.
-`static` regenerates the static records. `check` validates the scenarios
-and checks the records against a scan. `compare` implements the old
-pair rules. The `expected_outcomes` arrays are legacy regression inputs
-only. The tests construct tool outcomes from `runtime.requests`,
-treat B32 as a tool denial and drop the principal for all of s5. They
-ignore `additional_requests`. None of these projections supplies evidence
-or validates this amendment.
+```bash
+python scripts/collab_evidence.py compare --runtime <directory of runtime records> --checklist <slot checklist>
+```
 
-Retain the old pair comparison only as a labelled cross-check for
-faithfully representable tool decisions. List omissions. The validator,
-comparator and tests need separate updates before Milestone 1 use.
+`static` regenerates the static records. `check` validates the scenarios
+and the mapping, requires every planned check to match exactly one policy
+rule, and fails if a committed record no longer matches a scan. `policy`
+prints the policy digests. `compare` applies sections 5 to 7 and reports
+the three tables, the B51 check, violations and coverage. `--json` writes
+every row with its reasons.
+
+`compare` scores nothing that rests on a pending review. Correctness needs
+reviewed scenarios. Correctness and compatibility both need the reviewed
+mapping, the approved inputs and the slot checklist. It checks that
+reviewers are named. It cannot check
+that they were independent, or that the evidence they verified is genuine.
+
+The old pair comparison remains as `legacy_cross_check` in the JSON output,
+labelled `0.1-draft`, with the attempts it cannot represent listed as
+omitted. The `expected_outcomes` arrays are inputs for its regression tests
+only. Neither supplies evidence for Milestone 1. The tests build runtime
+records and reviews from the plan. Those are test inputs, not measurements.
+
 The fixtures are source examples only. Future checks need isolated
 substitutes for file, network and service operations, authenticated
 handoffs and independent observers. Review the correspondence between

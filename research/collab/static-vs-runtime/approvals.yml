@@ -1,0 +1,9 @@
+# Approved inputs for the comparison. Nothing is approved yet.
+# Filled in by hand after the mapping review, never by a script. Kept apart from
+# identity-mapping.yml and the runtime records, which cannot vouch for themselves.
+annotation:
+  status: pending_human_review
+  reviewers: []
+
+identity_mapping_sha256: null
+fixture_revision: null
