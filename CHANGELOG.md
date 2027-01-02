@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ClickHouse connections are recognised as database access**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)).
+  `clickhouse_connect.get_client()` and `clickhouse_connect.get_async_client()`
+  (both inside a tool body and via a module-level client used by a tool) now
+  report `databases: write`, while unused imports and local modules with a
+  similar name are ignored. Existing baselines can show new access once.
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,

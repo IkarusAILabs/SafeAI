@@ -101,6 +101,7 @@ _DATABASE_CALLS = frozenset({
     "google.cloud.bigquery.client",
     "redis.redis", "redis.from_url", "redis.redis.from_url",
     "redis.asyncio.redis", "redis.asyncio.from_url", "redis.asyncio.redis.from_url",
+    "clickhouse_connect.get_client", "clickhouse_connect.get_async_client",
 })
 #: Creating an S3 client or resource in a tool is cloud storage access.
 #: The service name must be the literal "s3", as in the CAP_s3 rule, so
