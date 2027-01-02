@@ -59,8 +59,8 @@ cannot tell you is essential to using its results responsibly.
   that uses it. A connection passed in as an argument, set on `self`, or
   imported from another file is not followed.
 - **Clients opened outside a tool are only partly followed** — a
-  `requests.Session()`, `httpx.Client()` or `httpx.AsyncClient()` opened
-  at the top of the same file is followed to a tool that calls a method
+  `requests.Session()`, `httpx.Client()`, `httpx.AsyncClient()` or
+  `aiohttp.ClientSession()` opened at the top of the same file is followed to a tool that calls a method
   on it, with the mode that method implies. A client passed in as an
   argument, set on `self`, or imported from another file is not followed.
 - **Unattributed authority is one bucket** — a second helper that gains a

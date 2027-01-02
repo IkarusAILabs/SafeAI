@@ -945,6 +945,9 @@ def test_tool_gaining_payments_fails_escalation_gate(tmp_path):
     ("import httpx", "httpx.Client()", "session.put(url)", "write"),
     ("import httpx", "httpx.AsyncClient()", "session.patch(url)", "write"),
     ("from httpx import Client", "Client()", "session.request('POST', url)", "write"),
+    ("import aiohttp", "aiohttp.ClientSession()", "session.get(url)", "read"),
+    ("import aiohttp", "aiohttp.ClientSession()", "session.post(url)", "write"),
+    ("from aiohttp import ClientSession", "ClientSession()", "session.delete(url)", "mutate"),
 ])
 def test_shared_http_client_belongs_to_the_tool(tmp_path, imports, opening, call, mode):
     report = _scan(tmp_path, f"""
@@ -1751,6 +1754,52 @@ def test_http_request_and_local_client_modes(tmp_path, imports, body, mode):
             {body}
     """)
     assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+@pytest.mark.parametrize(("imports", "opening"), [
+    ("import aiohttp", "aiohttp.ClientSession()"),
+    ("from aiohttp import ClientSession", "ClientSession()"),
+])
+@pytest.mark.parametrize(("call", "mode"), [
+    ("session.get(url)", "read"),
+    ("session.post(url, json={})", "write"),
+    ("session.delete(url)", "mutate"),
+    ("session.request('POST', url)", "write"),
+])
+@pytest.mark.parametrize("body", [
+    "async with {opening} as session:\n                return await {call}",
+    "session = {opening}\n            return await {call}",
+])
+def test_aiohttp_session_modes(tmp_path, imports, opening, call, mode, body):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        async def fetch(url):
+            {body.format(opening=opening, call=call)}
+    """)
+    assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
+
+
+@pytest.mark.parametrize("definition", [
+    "from app.sessions import ClientSession",
+    "class ClientSession:\n            pass",
+])
+def test_a_project_class_called_client_session_is_not_aiohttp(tmp_path, definition):
+    report = _scan(tmp_path, f"""
+        {definition}
+        from langchain.tools import tool
+
+        shared = ClientSession()
+
+        @tool
+        async def send(url):
+            async with ClientSession() as session:
+                await session.post(url)
+            return await shared.post(url)
+    """)
+    assert _attributed(report) == {}
 
 
 def test_shared_http_client_request_keyword_method(tmp_path):

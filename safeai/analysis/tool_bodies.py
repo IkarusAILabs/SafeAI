@@ -147,6 +147,7 @@ _AWS_CREDENTIAL_METHODS = frozenset({"get_session_token", "get_federation_token"
 #: ``requests.post(...)``. A client passed in from outside is not followed.
 _HTTP_CLIENT_CALLS = frozenset({
     "requests.session", "httpx.client", "httpx.asyncclient",
+    "aiohttp.clientsession",
 })
 #: Clients that can send messages, resolved through imports, so a
 #: project's own ``telegram`` module does not count. Creating the
