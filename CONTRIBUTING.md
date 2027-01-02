@@ -171,6 +171,7 @@ documentation and smaller fixes are just as welcome; all work is in the
 | [@isMeeet](https://github.com/isMeeet) | Claude Agent SDK adapter, LangGraph and Haystack agents listed with and without a name (PRs #627, #628, #629) |
 | [@shubham17290](https://github.com/shubham17290) | Detection of commands run over SSH and of more database clients (PRs #608, #609) |
 | [@s1reyash](https://github.com/s1reyash) | Tools followed into the helper functions they call, tools defined inside other functions, `AGENTS.md` and Anthropic Python SDK adapters, tools passed directly to the Anthropic and OpenAI APIs, code executors of Google ADK and AutoGen reported as local or sandboxed, ready-made tools of the OpenAI Agents SDK, LangChain and CrewAI, HTTP methods and AWS, Google and Azure storage access linked to the tool that uses them (PRs #654, #655, #656, #657, #658, #659, #660, #682, #683, #684, #685, #687) |
+| [@zok213](https://github.com/zok213) | smolagents adapter, shell access no longer reported for instruction files that forbid it (PRs #500, #678) |
 
 Your contributions help make AI safer for everyone. Thank you!
 
