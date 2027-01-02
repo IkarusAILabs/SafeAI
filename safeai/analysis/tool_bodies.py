@@ -158,6 +158,14 @@ _MESSAGING_CALLS = frozenset({
     "discord.ext.commands.bot", "discord.webhook.from_url",
     "discord.syncwebhook.from_url",
 })
+#: Calls that start a browser the tool then controls, resolved through
+#: imports, so a project's own ``selenium`` module does not count. The mode
+#: is ``execute``, as for the OpenAI Agents SDK's ``ComputerTool``: a tool
+#: with a browser can click, type and run scripts in any page it opens.
+_BROWSER_CALLS = frozenset({
+    *(f"selenium.webdriver.{name}" for name in ("chrome", "firefox", "edge", "safari", "remote")),
+    "playwright.sync_api.sync_playwright", "playwright.async_api.async_playwright",
+})
 #: Calls that open an email transport or send email, resolved through imports.
 #: Only outbound email libraries count; reading mailboxes (``imaplib``) or
 #: building messages (``email``) do not.
@@ -583,6 +591,15 @@ def _qualified(doc, name):
     elif not module:
         name = resolve_symbol(doc, name) or name
     return name.lower()
+
+
+def _is_browser_call(doc, call_name, relative_imports=frozenset(), import_graph=None):
+    """True for a Selenium or Playwright start, not one from the project's own module."""
+    if call_name.split(".", 1)[0] in relative_imports:
+        return False
+    qualified = _qualified(doc, call_name)
+    return qualified in _BROWSER_CALLS and not (
+        import_graph and import_graph.resolve_symbol(qualified))
 
 
 def _is_unsafe_load(doc, call):
@@ -1236,9 +1253,10 @@ def _helper_to_tools(content, units, max_depth=MAX_HELPER_DEPTH):
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
                       cloud_modes=None, http_modes=None, boto3_sessions=None,
-                      aws_modes=None, nested_call_owners=None, helper_tools=None):
+                      aws_modes=None, nested_call_owners=None, helper_tools=None,
+                      import_graph=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
-    file and HTTP calls in bodies.
+    browser, file and HTTP calls in bodies.
 
     A call in a tool's body carries that tool's identity. A call in a
     same-file helper that tools reach carries the identity of each of them,
@@ -1318,6 +1336,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("messaging", "Messaging", framework,
                                         call["name"], confidence=0.9, risk_weight=1.0,
                                         access_mode="write", **common))
+        elif _is_browser_call(doc, call["name"], relative_imports, import_graph):
+            caps.append(make_capability("browser", "Browser", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.5,
+                                        access_mode="execute", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -1352,10 +1374,12 @@ BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_acces
                                "package_manager", "external_apis"})
 
 
-def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):
+def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None,
+                       import_graph=None):
     """Add function-body capabilities and tool entries to one parser result, in place.
 
     ``units`` replaces :func:`tool_units` for a parser that finds its own.
+    ``import_graph`` tells a project's own ``selenium.py`` from the package.
     """
     if units is None:
         units = tool_units(content)
@@ -1376,7 +1400,8 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
                                  _local_http_modes(content, doc, relative_imports),
                                  boto3_sessions, _aws_access_modes(content),
                                  nested_call_owners=nested_owners,
-                                 helper_tools=_helper_to_tools(content, units))
+                                 helper_tools=_helper_to_tools(content, units),
+                                 import_graph=import_graph)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))

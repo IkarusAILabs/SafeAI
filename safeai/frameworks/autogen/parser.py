@@ -260,4 +260,5 @@ class AutoGenParser:
         # The shell and file calls above are reported without their tool; this
         # replaces those in function bodies with attributed ones, and adds
         # HTTP calls and access modes, as for every other framework.
-        return attach_tool_bodies(result, path, content, self.name, units=units)
+        return attach_tool_bodies(result, path, content, self.name, units=units,
+                                  import_graph=(scan_ctx or {}).get("import_graph"))

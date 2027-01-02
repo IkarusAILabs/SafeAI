@@ -661,7 +661,7 @@ The methods used on the client make this more precise, and the strongest one cou
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import playwright`, `from playwright`, `Playwright` |
+| **Detection** | Regex: `import playwright`, `from playwright`, `Playwright`. `sync_playwright()` or `async_playwright()` in a tool body, resolved through imports, is also reported as that tool's `browser` execute access |
 
 **Evidence example:**
 ```python
@@ -686,7 +686,7 @@ page.goto(agent_supplied_url)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import selenium`, `from selenium`, `webdriver`, `WebDriver` |
+| **Detection** | Regex: `import selenium`, `from selenium`, `webdriver`, `WebDriver`. A browser started in a tool body (`webdriver.Chrome`, `Firefox`, `Edge`, `Safari` or `Remote`, resolved through imports) is also reported as that tool's `browser` execute access |
 
 **Evidence example:**
 ```python
