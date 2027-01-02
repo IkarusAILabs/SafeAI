@@ -1778,7 +1778,7 @@ def test_os_file_write_and_mutate_calls(tmp_path, body, mode):
         def change_file(src: str, dst: str = ""):
             {body}
     """)
-    assert _attributed(report) == {"tool:change_file": {"filesystem_access": mode}}
+    assert _attributed(report) == {"tool:change-file": {"filesystem_access": mode}}
 
 
 def test_from_os_import_chmod_reports_mutate(tmp_path):
@@ -1790,7 +1790,7 @@ def test_from_os_import_chmod_reports_mutate(tmp_path):
         def open_up(path: str):
             chmod(path, 0o777)
     """)
-    assert _attributed(report) == {"tool:open_up": {"filesystem_access": "mutate"}}
+    assert _attributed(report) == {"tool:open-up": {"filesystem_access": "mutate"}}
 
 
 def test_str_replace_does_not_report_filesystem_access(tmp_path):
