@@ -2,20 +2,23 @@
 
 Welcome, and thank you for considering contributing to SafeAI!
 
-This document indexes **beginner-friendly issues** designed for first-time
-contributors (12 currently open, 76 completed on GitHub). Each issue includes the files you'll need to modify, the tests you should write, and
-the acceptance criteria.
+**Looking for a task that is open now?** Start with
+[issue #1](https://github.com/IkarusAILabs/SafeAI/issues/1), the maintained list,
+or the [`good first issue` label](https://github.com/IkarusAILabs/SafeAI/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
-> **For maintainers:** Issues are opened directly in the [GitHub issue tracker](https://github.com/IkarusAILabs/SafeAI/issues?q=is%3Aissue+label%3A%22good+first+issue%22) with the `good first issue` label. Once created, this document serves as a curated index.
+This page is a record of earlier starter tasks and who completed them. Entries
+marked ✅ are done. An entry without a status may no longer be needed, so please
+open an issue and ask before you start on it.
 
-> **76 issues have already been completed** by community and internal
-contributors. See the [Completed Issues](#-completed-issues) section at the bottom.
+> **For maintainers:** open new starter tasks in the issue tracker with the
+> `good first issue` label and list them in issue #1, not here.
 
 ---
 
 ## Framework Adapters
 
 ### 1. Add AutoGen detector
+- **Status:** ✅ Complete — `safeai/frameworks/autogen/parser.py` detects AutoGen agents, tools and models
 - **Difficulty:** Easy | **Effort:** 2–3 hours
 - **Suggested files:** `safeai/frameworks/autogen/parser.py`
 - **Suggested tests:** `tests/test_autogen.py`
@@ -24,7 +27,7 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 ### 2. Improve LangGraph parser — detect conditional edges
 - **Difficulty:** Medium | **Effort:** 3–4 hours
 - **Suggested files:** `safeai/frameworks/langgraph/parser.py`
-- **Status:** Partially done — regular `add_edge` calls are detected; `add_conditional_edges` is not yet handled
+- **Status:** ✅ Complete — `add_conditional_edges` is handled in the AST detection and the regex fallback
 - **Description:** Extend the LangGraph parser to detect `add_conditional_edges()` calls. Currently the `endswith("add_edge")` check misses the conditional variant (`add_conditional_edges`). Update both the AST detection and regex fallback to capture conditional routing edges.
 
 ---
@@ -38,14 +41,17 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 - **Status:** ✅ Complete — `CAP_ms_teams` rule, detector and tests (@therealestbenji, PR #219)
 
 ### 4. Detect SharePoint access
+- **Status:** ✅ Complete — `CAP_sharepoint` rule and detector (@Beehtrix, PR #677)
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Description:** Add a regex pattern for SharePoint Python SDK (`office365`, `sharepoint`, `ClientContext`). This is deferred from the initial capability detection batch and requires MCP-based detection consideration.
 
 ### 5. Detect OneDrive access
+- **Status:** ✅ Complete — `CAP_onedrive` rule and detector (@Beehtrix, PR #677)
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Description:** Similar to SharePoint — detect OneDrive SDK references (`onedrive`, `OneDriveClient`). May share detection logic with the SharePoint detector.
 
 ### 6. Split browser automation into separate rules
+- **Status:** ✅ Complete — `CAP_browser_playwright`, `CAP_browser_selenium` and `CAP_browser_use` are separate rules; `CAP_browser` remains for the general case
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Suggested files:** `safeai/analyzers/capability/analyzer.py`, `safeai/rules/base_rules.yaml`
 - **Description:** The current `CAP_browser` pattern groups Playwright, Selenium, Puppeteer, and `browser_use` under one rule. Split into separate rules (`CAP_browser_playwright`, `CAP_browser_selenium`, etc.) for finer granularity. Community feedback suggests this would improve rule specificity.
@@ -101,15 +107,17 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 - **Suggested files:** `safeai/report/html.py`, `safeai/report/html_kit.py`
 
 ### 18. Improve SARIF output — add code flow
+- **Status:** ✅ Complete — findings with a data-flow path carry SARIF `codeFlows` (@npgamesbazar-sudo, PR #640)
 - **Difficulty:** Medium | **Effort:** 3–4 hours
 - **Suggested files:** `safeai/report/sarif.py`
 
 ### 19. Add Markdown report generator
-- **Status:** 🔄 Partial — a Markdown reviewer summary ships via `--pr-comment` (`safeai/report/pr_comment.py`); a standalone `--format markdown` report generator is still open
+- **Status:** ✅ Complete — `--markdown` writes a standalone report (@npgamesbazar-sudo, PR #639); `--pr-comment` writes the reviewer summary
 - **Difficulty:** Easy | **Effort:** 3–4 hours
 - **Suggested files:** `safeai/report/markdown.py`
 
 ### 20. Improve JSON schema — add versioning
+- **Status:** ✅ Complete — the JSON report has its own version, `REPORT_SCHEMA_VERSION` in `safeai/report/json_report.py`
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Suggested files:** `safeai/report/json_report.py`
 
@@ -118,6 +126,7 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 - **Suggested files:** `safeai/report/html.py`
 
 ### 22. Add CSV report generator
+- **Status:** ✅ Complete — `--csv` writes one row per finding (@qianeric-backup, PR #462)
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Suggested files:** `safeai/report/csv_report.py`
 
@@ -148,10 +157,12 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 - **Suggested files:** `USER_GUIDE.md`
 
 ### 27. Add FAQ with common troubleshooting scenarios
+- **Status:** ✅ Complete — standalone troubleshooting FAQ (@zigma51, PR #407)
 - **Difficulty:** Easy | **Effort:** 2–3 hours
 - **Suggested files:** `USER_GUIDE.md`
 
 ### 28. Add glossary of terms
+- **Status:** ✅ Complete — `GLOSSARY.md` (@Arxiel, PR #454)
 - **Difficulty:** Easy | **Effort:** 2 hours
 - **Suggested files:** `GLOSSARY.md`
 
@@ -163,6 +174,7 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 ## Config-File Adapters
 
 ### 30. Add Windsurf config-file adapter
+- **Status:** ✅ Complete (v2.0.0) — `safeai/frameworks/windsurf/`, with tests in `tests/test_windsurf_framework.py`
 - **Difficulty:** Easy-Medium | **Effort:** 3–4 hours
 - **Suggested files:** `safeai/frameworks/windsurf/__init__.py` (new), `safeai/frameworks/windsurf/parser.py` (new), `safeai/frameworks/__init__.py` (register), `safeai/engine/orchestrator.py` (add `.windsurfrules` to `_is_scannable_file`), `tests/test_windsurf_framework.py` (new), `tests/fixtures/windsurf/representative/.windsurfrules` (new)
 - **Description:** Add a framework adapter for the Windsurf IDE config file (`.windsurfrules`). Follow the exact pattern of the `.cursorrules` adapter (PR [#113](https://github.com/IkarusAILabs/SafeAI/pull/113)): filename-based detection, JSON/YAML/free-text structured-first parsing, capability keyword scanning (`shell`, `filesystem`, `external_apis`, `databases`), tool/model extraction, unrestricted grant detection, MCP reference detection. Register via `@register_parser`. Write tests covering JSON parsing, YAML parsing, free-text fallback, detection by filename, and integration with `run_scan()`. Maps to v2.0.0 config-file coverage in `ROADMAP.md`.
@@ -172,6 +184,7 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 ## Governance Depth
 
 ### 31. Detect runaway-loop / recursion-guard governance signals
+- **Status:** ✅ Complete (v2.0.0) — `GOV_MAX_ITERATIONS_MISSING` and `GOV_RECURSION_GUARD_MISSING` rules
 - **Difficulty:** Medium | **Effort:** 4–5 hours
 - **Suggested files:** `safeai/analyzers/governance/analyzer.py`, `safeai/rules/base_rules.yaml`, `tests/test_governance_analyzer.py`
 - **Description:** Add two new `GOV_*` rules to the `GovernanceAnalyzer`: `GOV_MAX_ITERATIONS_MISSING` (detects agent loops with no max-iteration bound — e.g. `while True`, recursive agent-to-agent calls without depth limit) and `GOV_RECURSION_GUARD_MISSING` (detects recursive tool calls without a recursion depth guard). Follow the existing pattern in `GovernanceAnalyzer`: regex detection over Python source, per-tool dedup, ±10-line source confirmation. Add rules to `base_rules.yaml` with appropriate severity (`high` for unbounded loops, `medium` for missing recursion guards). Map both to OWASP LLM06 and OWASP Agentic in `RULE_MAPPINGS`. Write tests covering detection, dedup, and rule mapping. Maps to v2.0.0 governance depth in `ROADMAP.md`.
@@ -181,6 +194,7 @@ contributors. See the [Completed Issues](#-completed-issues) section at the bott
 ## Registry
 
 ### 32. Add `safeai registry import` command
+- **Status:** ✅ Complete — `safeai registry import` (#123)
 - **Difficulty:** Medium | **Effort:** 4–5 hours
 - **Suggested files:** `safeai/cmd/cli.py`, `safeai/kya/exporter.py`, `tests/test_registry_cli.py`
 - **Description:** Implement `safeai registry import <file>` to complete the portable registry export/import cycle. `registry export` already produces a portable, source-safe JSON inventory (`safeai/kya/exporter.py`); `import` should read that JSON and merge agent records into the local SQLite registry (`SAFEAI_REGISTRY` or `~/.safeai/registry.db`). Import must: skip duplicate agents (match on `agent_id`), merge `agent_metadata` fields (business owner, technical owner, environment), merge `component_snapshots` (dedup by component identity), merge `finding_lifecycle` events (dedup by finding fingerprint), merge `agent_tool_snapshots` (dedup by tool identity), and record the import in the scan history. Add `--dry-run` flag to preview what would be imported without writing. Add `--force` flag to overwrite existing metadata. Write tests covering: import of a valid export, idempotent re-import (no duplicates), metadata merge, dry-run output, and error handling for corrupt/invalid JSON. Maps to CE 2.0 portable registry in `ROADMAP.md`.
