@@ -22,6 +22,7 @@ import yaml
 from safeai.analysis.capabilities import make_capability
 from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
+from safeai.frameworks._instruction_intent import grants_shell_access
 from safeai.frameworks.claude_code import commands as cc_commands
 from safeai.frameworks.claude_code import permissions as cc_permissions
 from safeai.frameworks.claude_code import settings as cc_settings
@@ -222,7 +223,7 @@ class ClaudeCodeParser:
             result["mcp_assets"].append({"type": "reference", "source": "claude.md"})
 
         low = content.lower()
-        if re.search(r"shell|exec|command|subprocess", low):
+        if grants_shell_access(content):
             result["capabilities"].append(
                 make_capability("shell", "Shell", "claude_code", "CLAUDE.md shell reference", confidence=0.75, source="config")
             )
