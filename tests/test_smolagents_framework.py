@@ -236,3 +236,89 @@ def test_star_import_does_not_attribute_other_library_or_local_code_agent():
         parsed = parser.parse("agent.py", content)
         assert parsed["agents"] == [], content
         assert not any(c["name"] == "shell_execution" for c in parsed["capabilities"]), content
+
+
+def _attributed(report):
+    return {
+        e["tool_key"]: {c["name"]: c["access_mode"] for c in e["capabilities"]}
+        for e in report["tool_surface"]
+        if e["tool_key"] != "unknown:unattributed"
+    }
+
+
+def test_python_interpreter_tool_reports_code_exec(tmp_path):
+    cases = [
+        (
+            "from smolagents import PythonInterpreterTool, ToolCallingAgent\n"
+            "agent = ToolCallingAgent(tools=[PythonInterpreterTool()], model=model)\n"
+        ),
+        (
+            "from smolagents import PythonInterpreterTool as PyExec, ToolCallingAgent\n"
+            "agent = ToolCallingAgent(tools=[PyExec()], model=model)\n"
+        ),
+        (
+            "import smolagents as sa\n"
+            "agent = sa.ToolCallingAgent(tools=[sa.PythonInterpreterTool()], model=model)\n"
+        ),
+        (
+            "from smolagents.default_tools import PythonInterpreterTool\n"
+            "from smolagents import ToolCallingAgent\n"
+            "agent = ToolCallingAgent(tools=[PythonInterpreterTool()], model=model)\n"
+        ),
+    ]
+    for idx, source in enumerate(cases):
+        case_dir = tmp_path / f"case_{idx}"
+        case_dir.mkdir()
+        (case_dir / "agent.py").write_text(source, encoding="utf-8")
+        report = run_scan(str(case_dir))
+        assert _attributed(report) == {
+            "tool:pythoninterpretertool": {"code_exec": "execute"}
+        }, source
+
+
+def test_python_interpreter_tool_unused_import_not_reported(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "from smolagents import PythonInterpreterTool, ToolCallingAgent\n"
+        "agent = ToolCallingAgent(tools=[], model=model)\n",
+        encoding="utf-8",
+    )
+    report = run_scan(str(tmp_path))
+    assert "tool:pythoninterpretertool" not in _attributed(report)
+
+
+def test_python_interpreter_tool_local_and_other_classes_ignored(tmp_path):
+    cases = [
+        (
+            "from smolagents import ToolCallingAgent\n\n"
+            "class PythonInterpreterTool:\n"
+            "    pass\n\n"
+            "agent = ToolCallingAgent(tools=[PythonInterpreterTool()], model=model)\n"
+        ),
+        (
+            "from smolagents import ToolCallingAgent\n"
+            "from mylib import PythonInterpreterTool\n\n"
+            "agent = ToolCallingAgent(tools=[PythonInterpreterTool()], model=model)\n"
+        ),
+    ]
+    for idx, source in enumerate(cases):
+        case_dir = tmp_path / f"neg_{idx}"
+        case_dir.mkdir()
+        (case_dir / "agent.py").write_text(source, encoding="utf-8")
+        report = run_scan(str(case_dir))
+        assert "tool:pythoninterpretertool" not in _attributed(report), source
+
+
+def test_python_interpreter_tool_own_smolagents_package_ignored(tmp_path):
+    pkg = tmp_path / "smolagents"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text(
+        "class ToolCallingAgent:\n    pass\n\nclass PythonInterpreterTool:\n    pass\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "main.py").write_text(
+        "from smolagents import PythonInterpreterTool, ToolCallingAgent\n"
+        "agent = ToolCallingAgent(tools=[PythonInterpreterTool()], model=None)\n",
+        encoding="utf-8",
+    )
+    report = run_scan(str(tmp_path))
+    assert "tool:pythoninterpretertool" not in _attributed(report)

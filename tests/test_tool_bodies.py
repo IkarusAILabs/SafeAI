@@ -2099,6 +2099,7 @@ def test_a_name_ending_in_os_is_not_the_os_module(tmp_path, call):
     """)
     assert _attributed(report) == {}
 
+
 def test_snowflake_connect_in_tool_reports_database_write(tmp_path):
     report = _scan(tmp_path, """
         import snowflake.connector
