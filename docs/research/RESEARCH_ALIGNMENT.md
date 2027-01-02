@@ -77,18 +77,20 @@ not gate agent changes.
   IaC-observed authority on the benchmark corpus; report precision,
   recall, false-positive/negative rates per verdict class.
 - **E2 — Attribution accuracy** (P5): tool/capability/access-mode
-  attribution scored against annotated fixtures. Measurement at
-  v2.17.0 (`docs/benchmarks/authority/VALIDATION_REPORT.md`, canonical
-  truth v2.0, 58 cases): attributable-only accuracy 1.0 (79/79
-  resolvable), end-to-end 0.5486 (79/144) with 65 capabilities in
+  attribution scored against annotated fixtures. Current measurement
+  (`docs/benchmarks/authority/VALIDATION_REPORT.md`, canonical
+  truth v2.0, 85 cases): attributable-only accuracy 1.0 (133/133
+  resolvable), end-to-end 0.652 (133/204) with 71 capabilities in
   `unknown:unattributed` — the quantified code-defined-tools gap.
   Earlier moves of this rate (0.4222 → 0.464 → 0.4851) came from
-  corpus mix alone; the move to 0.5486 is the first from a scanner
-  change (tool-body attribution, #334), with thirteen truth revisions
-  reviewed by the owner. Authority attribution LANE-B, change
+  corpus mix alone; the move to 0.5486 at v2.17.0 (58 cases) is the
+  first from a scanner change (tool-body attribution, #334), with
+  thirteen truth revisions reviewed by the owner. Most of the rise
+  since then comes from added cases, not from the scanner; the
+  validation report explains each move. Authority attribution LANE-B, change
   detection LANE-B at model coverage 0.875 (7/8), escalation detection
   LANE-A CANDIDATE (5/5, on SafeAI's own fixtures), overall NOT
-  LANE-A READY with a 17-item unknown veto. Lane-A graduation
+  LANE-A READY with a 15-item unknown veto. Lane-A graduation
   correctly withheld; coverage floor proposed (0.90) reported but not
   gated. All of this is measured on SafeAI's own corpus; measurement
   on code SafeAI's authors did not write is the Credibility track
@@ -114,7 +116,8 @@ First slice delivered (2026-10-04): 37-case corpus
 escalation rate 0.0. E1 verdict classes measured per-case; full
 per-verdict-class precision/recall publication remains open.
 
-Hardened slice (canonical truth v2.0, 58 cases): entity discovery
+Hardened slice as of v2.17.0 (canonical truth v2.0, 58 cases; the corpus
+has 85 since, with current figures under E2 above): entity discovery
 P/R/F1 with insufficient_evidence; 8 attribution levels with
 three-state outcomes (RESOLVED/UNRESOLVED/CONTRADICTED) and coverage
 fields; material-change/escalation P/R/F1 with measured corpus

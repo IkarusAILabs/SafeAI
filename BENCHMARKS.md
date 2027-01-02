@@ -58,6 +58,7 @@ Runner: `scripts/run_benchmarks.py`. Per-fixture docs: `benchmarks/README.md`.
 
 | SafeAI | Corpus | Pass | Fail | Notes |
 |---|---|---|---|---|
+| 2.26.0 | v1.0 (21) | 19 | 0 | 2 limitation notes, the same as in 2.3.0. Versions between 2.3.0 and 2.26.0 are not listed here |
 | 2.3.0 | v1.0 (21) | 19 | 0 | 2 limitation notes (mcp-attribution-limitation, benign-static-subprocess-limitation) |
 | 2.2.1 | v1.0 (20) | 19 | 0 | 1 limitation note (mcp-attribution-limitation); full corpus ~1s |
 | 2.2.0 | v1.0 (20) | 19 | 0 | 1 limitation note (mcp-attribution-limitation); full corpus ~1s |
