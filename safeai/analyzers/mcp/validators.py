@@ -18,11 +18,13 @@ def _type_ok(value, expected):
     return True
 
 
-def validate_mcp_schema(mcp_data, version):
+def validate_mcp_schema(mcp_data, version, *, required_exempt=()):
     findings = []
     spec = SCHEMA_VERSIONS.get(version) or SCHEMA_VERSIONS["1.1"]
 
     for required in spec.get("required", []):
+        if required in required_exempt:
+            continue
         if required == "auth" and every_server_declares_auth(mcp_data.get("servers")):
             continue
         if required not in mcp_data:

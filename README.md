@@ -207,7 +207,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 28 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 29 AI agent frameworks (AST + config + regex) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 22 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -244,7 +244,7 @@ File Collection — Python, YAML, JSON, .prompt, and .claude configs;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
-Framework Detection — 28 parsers (AST + config + regex), all run on all files;
+Framework Detection — 29 parsers (AST + config + regex);
                      import graph and dependency manifests
     │
     ▼
@@ -310,6 +310,7 @@ Newer adapters, all **Experimental**:
 | Anthropic Python SDK | `@beta_tool` tools, the tool runner, built-in tools passed as dictionaries |
 | `AGENTS.md` | Coding-agent instruction files |
 | Gemini CLI (`GEMINI.md`) | Instruction files |
+| OpenAI Codex | Project TOML approval, sandbox, and MCP server declarations |
 
 ### Framework Support Details
 

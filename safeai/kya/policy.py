@@ -325,11 +325,19 @@ def _matches_when(when, finding, report):
                     continue
             auth_req = mcp.get("authentication_evidence")
             if auth_req:
-                has_auth = bool(asset.get("authentication") or asset.get("auth") or asset.get("auth_evidence"))
-                if auth_req == "absent" and has_auth:
-                    continue
-                if auth_req == "present" and not has_auth:
-                    continue
+                if asset.get("framework") == "codex":
+                    evidence = {"present" if server.get("auth") else "absent"
+                                for server in asset.get("servers") or []
+                                if isinstance(server, dict) and server.get("url")
+                                and server.get("auth_status") != "unknown"}
+                    if auth_req not in evidence:
+                        continue
+                else:
+                    has_auth = bool(asset.get("authentication") or asset.get("auth") or asset.get("auth_evidence"))
+                    if auth_req == "absent" and has_auth:
+                        continue
+                    if auth_req == "present" and not has_auth:
+                        continue
             matched_asset = asset
             break
         if matched_asset is None:

@@ -2043,6 +2043,16 @@ tools: Read, Bash, Write
 
 ---
 
+## Codex Configuration Rules
+
+| Rule ID | Severity | Evidence | Recommendation |
+|---------|----------|----------|----------------|
+| `CODEX_APPROVAL_DISABLED` | High | `approval_policy = "never"` disables command approval prompts. The active sandbox still applies. | Use `on-request` when commands need an approval path. |
+| `CODEX_SANDBOX_DISABLED` | High | `sandbox_mode = "danger-full-access"` gives commands the filesystem and network access available to the Codex process. | Use `read-only` or `workspace-write` for sandboxed execution. |
+
+These findings apply independently to explicit settings in a project file.
+See the [Codex configuration reference](https://developers.openai.com/codex/config-reference).
+
 ## MCP-Specific Rules
 
 MCP-related rules are generated dynamically by the MCP analyzer and are documented in [MCP_SECURITY.md](MCP_SECURITY.md). The following MCP rule IDs are used:

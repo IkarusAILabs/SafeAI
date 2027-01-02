@@ -272,6 +272,26 @@ def _base_finding(
     }
 
 
+def _hardcoded_secret_finding(path, secret_paths, schema_version):
+    shown = ", ".join(secret_paths[:5])
+    more = f" (+{len(secret_paths) - 5} more)" if len(secret_paths) > 5 else ""
+    return _base_finding(
+        "MCP_HARDCODED_SECRET",
+        "critical",
+        "Potential hardcoded secret in MCP configuration",
+        path,
+        1,
+        capability="Identity",
+        evidence=f"literal credential value at {shown}{more}",
+        reason="Embedded credentials can be exfiltrated and reused.",
+        remediation="Move secrets to environment variables or secret manager.",
+        score_contribution=20,
+        schema_version=schema_version,
+        validation_rule="secret_handling",
+        affected_object="auth",
+    )
+
+
 @register_analyzer
 class MCPAnalyzer:
     name = "mcp"
@@ -404,7 +424,7 @@ class MCPAnalyzer:
                 return scope
         return None
 
-    def _auth_findings(self, servers, file_auth, path, schema_version):
+    def _auth_findings(self, servers, file_auth, path, schema_version, *, allow_unknown=False):
         """Findings for missing or disabled authentication in one config.
 
         A server uses its own auth if it declares one, and otherwise the
@@ -449,6 +469,8 @@ class MCPAnalyzer:
         inheriting = []
         for index, server in enumerate(servers, start=1):
             entry = server if isinstance(server, dict) else {"name": server}
+            if allow_unknown and entry.get("auth_status") == "unknown":
+                continue
             label = str(entry.get("name") or entry.get("id") or entry.get("server") or f"#{index}")
             own_auth = server_own_auth(server)
             if own_auth is None:
@@ -479,9 +501,25 @@ class MCPAnalyzer:
         assets = []
         discovered_caps = []
 
-        for path, content in file_cache.items():
-            data = self._parse_config(path, content)
-            if not self._looks_like_mcp(path, content, data):
+        codex_configs = {
+            model["file"]: model["data"]
+            for model in agent_models or []
+            if model.get("framework") == "codex"
+        }
+        for path in dict.fromkeys((*file_cache, *codex_configs)):
+            content = file_cache.get(path, "")
+            codex = codex_configs.get(path)
+            if codex is not None:
+                data = codex.get("mcp_config") or {}
+                if secret_paths := codex.get("mcp_secret_paths"):
+                    findings.append(_hardcoded_secret_finding(
+                        path, secret_paths, resolve_mcp_schema_version(data),
+                    ))
+                if not data.get("mcpServers"):
+                    continue
+            else:
+                data = self._parse_config(path, content)
+            if codex is None and not self._looks_like_mcp(path, content, data):
                 if path.endswith(".py") and re.search(r"\bmcp\b", content, flags=re.IGNORECASE):
                     findings.append(_base_finding(
                         "MCP_PY_REFERENCE",
@@ -498,7 +536,7 @@ class MCPAnalyzer:
                     ))
                 continue
 
-            ide_scope = self._detect_ide_scope(path)
+            ide_scope = None if codex is not None else self._detect_ide_scope(path)
 
             asset = {
                 "file": path,
@@ -525,7 +563,15 @@ class MCPAnalyzer:
                 schema_version = resolve_mcp_schema_version(mcp_data)
                 asset["schema_version"] = schema_version
 
-                for issue in validate_mcp_schema(mcp_data, schema_version):
+                if codex is not None:
+                    # Codex declares transports and restrictions per server. It
+                    # does not carry a runtime tool/resource catalog or file auth.
+                    schema_exempt = {"tools", "resources", "transports", "auth", "permissions"}
+                else:
+                    schema_exempt = ()
+                for issue in validate_mcp_schema(
+                    mcp_data, schema_version, required_exempt=schema_exempt,
+                ):
                     findings.append(_base_finding(
                         issue["rule"],
                         issue["severity"],
@@ -564,7 +610,10 @@ class MCPAnalyzer:
                     if isinstance(server, dict):
                         command = server.get("command") or server.get("cmd")
                         args = server.get("args") or server.get("arguments") or []
-                        assurance = self._resolve_command(command, args, file_cache)
+                        assurance = (
+                            "remote-endpoint" if codex is not None and server.get("url")
+                            else self._resolve_command(command, args, file_cache)
+                        )
                         server["assurance"] = assurance
                         if assurance == "unresolved-command" and command:
                             findings.append(_base_finding(
@@ -583,9 +632,19 @@ class MCPAnalyzer:
                                 affected_object="servers",
                             ))
 
-                findings.extend(self._auth_findings(asset["servers"], auth, path, schema_version))
+                if codex is not None:
+                    remote_servers = [server for server in asset["servers"] if server.get("url")]
+                    asset["framework"] = "codex"
+                    asset["remote"] = bool(remote_servers)
+                    if remote_servers:
+                        findings.extend(self._auth_findings(
+                            remote_servers, auth, path, schema_version, allow_unknown=True,
+                        ))
+                    asset["endpoints"] = sorted({server["url"] for server in remote_servers})
+                else:
+                    findings.extend(self._auth_findings(asset["servers"], auth, path, schema_version))
 
-                if not permissions:
+                if codex is None and not permissions:
                     findings.append(_base_finding(
                         "MCP_PERMISSIONS_MISSING",
                         "high",
@@ -619,31 +678,10 @@ class MCPAnalyzer:
                         affected_object="endpoints",
                     ))
 
-                # Walk the parsed file, not a serialisation of it: the old
-                # regex over json.dumps could never match a key/value pair
-                # (#391). Only key paths are kept; values never reach evidence.
-                # Only in files whose name or top-level keys are an MCP
-                # configuration: _looks_like_mcp also accepts a definition
-                # nested inside a file that is mostly about something else.
-                secret_paths = find_hardcoded_secrets(data) if _is_mcp_config(path, data) else []
-                if secret_paths:
-                    shown = ", ".join(secret_paths[:5])
-                    more = f" (+{len(secret_paths) - 5} more)" if len(secret_paths) > 5 else ""
-                    findings.append(_base_finding(
-                        "MCP_HARDCODED_SECRET",
-                        "critical",
-                        "Potential hardcoded secret in MCP configuration",
-                        path,
-                        1,
-                        capability="Identity",
-                        evidence=f"literal credential value at {shown}{more}",
-                        reason="Embedded credentials can be exfiltrated and reused.",
-                        remediation="Move secrets to environment variables or secret manager.",
-                        score_contribution=20,
-                        schema_version=schema_version,
-                        validation_rule="secret_handling",
-                        affected_object="auth",
-                    ))
+                if codex is None and _is_mcp_config(path, data):
+                    secret_paths = find_hardcoded_secrets(data)
+                    if secret_paths:
+                        findings.append(_hardcoded_secret_finding(path, secret_paths, schema_version))
 
                 tool_text = " ".join(str(t) for t in asset["tools"])
                 if re.search(r"exec|shell|command|subprocess", tool_text, flags=re.IGNORECASE):

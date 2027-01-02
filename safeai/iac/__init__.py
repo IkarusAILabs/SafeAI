@@ -131,7 +131,7 @@ def _read_capped(root, rel_path):
         return None
 
 
-def scan_iac(root, excluded_paths=None):
+def scan_iac(root, excluded_paths=None, *, skip_file=None):
     """Scan IaC sources under ``root`` into an authority graph.
 
     Returns ``(graph, meta)`` where ``graph`` holds ``identities``,
@@ -141,7 +141,8 @@ def scan_iac(root, excluded_paths=None):
     grant, so it must not count as a link in grant correlation), and
     ``meta`` holds ``files`` (terraform,
     kubernetes_rbac, unparsed lists), ``has_modules``, and link
-    metadata. Never raises; deterministic ordering.
+    metadata. ``skip_file``, when provided, excludes matching absolute paths
+    before collection reads their contents. Never raises; deterministic ordering.
     """
     identities, grants, bindings, workloads = [], [], [], []
     meta = {"files": {"terraform": [], "kubernetes_rbac": [], "cloudformation": [],
@@ -150,6 +151,11 @@ def scan_iac(root, excluded_paths=None):
     try:
         tf_files, yaml_files = collect_iac_files(root, excluded_paths)
         json_files, chart_dirs = collect_more_iac_files(root, excluded_paths)
+        if skip_file is not None:
+            tf_files, yaml_files, json_files = (
+                [rel for rel in paths if not skip_file(os.path.join(root, rel))]
+                for paths in (tf_files, yaml_files, json_files)
+            )
     except Exception:
         return empty_graph(), meta
     meta["files"]["terraform"] = tf_files
@@ -244,8 +250,7 @@ def scan_iac(root, excluded_paths=None):
         bindings.extend(file_bindings)
         workloads.extend(file_workloads)
     try:
-        links, link_meta = resolve_links(root, identities, workloads,
-                                         excluded_paths)
+        links, link_meta = resolve_links(root, identities, workloads, excluded_paths, skip_file=skip_file)
     except Exception:
         links, link_meta = [], {"workload_files": [], "config_files": [],
                                 "links": 0}

@@ -15,6 +15,8 @@ import json
 import logging
 import os
 
+from safeai.frameworks.codex import is_codex_config_file
+
 logger = logging.getLogger("safeai")
 
 # Directories that are never scanned (version control, dependency caches,
@@ -256,6 +258,7 @@ def discover_files(root, excluded_paths=None):
                 or _is_claude_config_file(full)
                 or _is_copilot_config_file(full)
                 or _is_cursor_rules_file(full)
+                or is_codex_config_file(full)
             ):
                 extension = os.path.splitext(f)[1].lower() or "(no extension)"
                 note(f"unsupported file type {extension}")

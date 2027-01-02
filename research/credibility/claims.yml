@@ -84,21 +84,21 @@ claims:
 
 - id: readme-frameworks-count
   source: README.md
-  quote: Detects and parses 28 AI agent frameworks
+  quote: Detects and parses 29 AI agent frameworks
   kind: count
   count: frameworks
-  claimed: 28
+  claimed: 29
   status: counted
-  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650); 27 with AGENTS.md (#647); 28 with Gemini CLI (#671).
+  note: Read 19 until 2026-11-08 (parsers registered then, 20); 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650); 27 with AGENTS.md (#647); 28 with Gemini CLI (#671); 29 with Codex configuration (#648).
 
 - id: readme-parsers-count
   source: README.md
-  quote: Framework Detection — 28 parsers
+  quote: Framework Detection — 29 parsers
   kind: count
   count: frameworks
-  claimed: 28
+  claimed: 29
   status: counted
-  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650); 27 with AGENTS.md (#647); 28 with Gemini CLI (#671).
+  note: Read 16 until 2026-11-08; 21 with the MCP Server (Python) adapter (#484); 22 with the Pydantic AI adapter (#485); 23 with the smolagents adapter (#486); 24 with Strands (#496); 25 with Claude Agent SDK (#603); 26 with the Anthropic Python SDK (#650); 27 with AGENTS.md (#647); 28 with Gemini CLI (#671); 29 with Codex configuration (#648).
 
 - id: readme-capability-categories
   source: README.md

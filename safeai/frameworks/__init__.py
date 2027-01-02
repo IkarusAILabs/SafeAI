@@ -79,6 +79,7 @@ def discover_parsers(include_external=True):
         ClaudeAgentSdkParser,  # noqa: F401
     )
     from safeai.frameworks.claude_code.parser import ClaudeCodeParser  # noqa: F401
+    from safeai.frameworks.codex.parser import CodexConfigParser  # noqa: F401
     from safeai.frameworks.copilot.parser import CopilotParser  # noqa: F401
     from safeai.frameworks.crewai.parser import CrewAIParser  # noqa: F401
     from safeai.frameworks.cursorrules.parser import CursorRulesParser  # noqa: F401

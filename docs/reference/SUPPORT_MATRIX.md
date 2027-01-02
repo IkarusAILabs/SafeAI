@@ -24,6 +24,7 @@
 |--------|--------|-------|
 | Python (`.py`) | Supported | Full analysis |
 | Jupyter notebook (`.ipynb`) | Supported | Python code cells only; markdown and outputs are not read, magic and shell lines are left out, a cell that is not Python is skipped and listed by cell number, findings use the line in the `.ipynb` file |
+| Codex project TOML | Experimental | `.codex/config.toml` at the scan root or in nested directories |
 | Other languages | Counted, not analysed | Reported as unread source |
 
 ## Framework Adapters
@@ -36,6 +37,7 @@
 | Anthropic Python SDK | `anthropic_sdk` | `@beta_tool`, `@beta_async_tool`, and `beta.messages.tool_runner` tools | Python imports |
 | Claude Agent SDK | `claude_agent_sdk` | Claude Agent SDK options and `@tool` tools | Python imports |
 | Claude Code | `claude_code` | Claude Code config | `.claude/settings.json`, `CLAUDE.md`, `.mcp.json` |
+| OpenAI Codex | `codex` | Declared approval policy, sandbox mode, and MCP servers | `.codex/config.toml` |
 | CrewAI | `crewai` | CrewAI framework | Python imports |
 | Cursor Rules | `cursorrules` | Cursor IDE config | `.cursorrules`, `.cursor/rules/*.mdc` |
 | Dify | `dify` | Dify workflow | Python imports |
@@ -132,6 +134,7 @@
 |----------|-------|-------------|
 | `CAP_*` | 27 | Capability detection |
 | `CC_*` | 10 | Claude Code specific |
+| `CODEX_*` | 2 | Codex approval and sandbox settings |
 | `DATA_*` | 1 | Data classification |
 | `DATAFLOW_*` | 6 | Data-flow tracking |
 | `DEP_*` | 2 | Dependency correlation |

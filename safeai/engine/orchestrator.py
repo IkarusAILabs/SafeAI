@@ -40,6 +40,7 @@ from safeai.engine.script_tools import find_script_tools
 from safeai.engine.unread_source import unread_source_type
 from safeai.engine.unrecognised_tools import find_unrecognised_tool_calls
 from safeai.frameworks import discover_parsers
+from safeai.frameworks.codex import is_codex_config_file
 from safeai.kya.assurance import build_analysis_completeness, build_assurance_boundary
 from safeai.kya.util import redact_document
 from safeai.rules.loader import load_rules
@@ -188,7 +189,7 @@ def _clamp_notebook_lines(value, path, cap):
 
 
 def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
-                  unread_paths=None):
+                  unread_paths=None, codex_paths=None):
     """Collect scannable files, pruning excluded directories and oversized files.
 
     ``skipped`` is an optional dict that accumulates ``reason -> count`` for
@@ -201,6 +202,9 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
     analyse (see :mod:`safeai.engine.unread_source`). ``unread_paths`` is an
     optional list that receives the same files, relative to ``root`` with
     ``/`` separators.
+
+    ``codex_paths`` optionally collects contained Codex paths for alias
+    protection, including files skipped by the size or path filters.
     """
     files = []
     counters = skipped if skipped is not None else {}
@@ -220,6 +224,9 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
             full = os.path.join(d, f)
 
             full_real = os.path.normcase(os.path.realpath(full))
+            codex = is_codex_config_file(full)
+            if codex and codex_paths is not None and _is_within_root(root, full):
+                codex_paths.append(full)
             if full_real in excluded:
                 continue
 
@@ -235,6 +242,7 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
                 or _is_claude_config_file(full)
                 or _is_copilot_config_file(full)
                 or _is_cursor_rules_file(full)
+                or codex
             ):
                 extension = os.path.splitext(f)[1].lower() or "(no extension)"
                 note(f"unsupported file type {extension}")
@@ -246,14 +254,16 @@ def collect_files(root, skipped=None, excluded_paths=None, unread_source=None,
                     unread_paths.append(relative)
                 continue
             try:
-                if os.path.getsize(full) > MAX_FILE_BYTES:
+                info = os.stat(full)
+                if info.st_size > MAX_FILE_BYTES:
                     logger.debug("Skipping oversized file: %s", full)
                     note("larger than the 2 MiB read limit")
                     continue
             except OSError:
                 note("unreadable")
                 continue
-            if is_safeai_scan_report(full):
+            # Defer multiply linked files to the scan's private-input check.
+            if info.st_nlink <= 1 and is_safeai_scan_report(full):
                 relative = os.path.relpath(full, root).replace(os.sep, "/")
                 note(f"SafeAI scan report ({relative})")
                 continue
@@ -265,9 +275,15 @@ def collect_dependency_files(root):
     files = []
     for filename in ["requirements.txt", "pyproject.toml", "Pipfile", "package.json"]:
         path = os.path.join(root, filename)
-        if os.path.exists(path):
+        if os.path.isfile(path):
             files.append(path)
     return files
+
+
+def _file_identity(path, info):
+    if info.st_ino:
+        return info.st_dev, info.st_ino
+    return os.path.normcase(os.path.realpath(path))
 
 
 def extract_dependencies(paths):
@@ -363,6 +379,9 @@ class ScanOrchestrator:
         self.dependencies = set()
         self.parsers = []
         self.file_cache = {}
+        self._codex_sources = {}
+        self._codex_file_ids = set()
+        self._unclassified_hardlinks = set()
         self.module_by_file = {}
         self.semantic_docs = {}
         self.import_graph = None
@@ -391,18 +410,49 @@ class ScanOrchestrator:
 
     def prepare(self):
         """Stage 1: resolve the root, collect files, load rules/deps/parsers."""
+        codex_paths = []
         self.files = collect_files(
             self.directory, skipped=self.skipped_files, excluded_paths=self.excluded_paths,
-            unread_source=self.unread_source, unread_paths=self.unread_paths,
+            unread_source=self.unread_source, unread_paths=self.unread_paths, codex_paths=codex_paths,
         )
         logger.info("Collected %d scannable files in %s", len(self.files), self.directory)
         self.rules, _ = load_rules(self.rules_dir, scan_root=self.directory)
-        self.dependencies = extract_dependencies(collect_dependency_files(self.directory))
+        for path in codex_paths:
+            try:
+                self._codex_file_ids.add(_file_identity(path, os.stat(path)))
+            except OSError:
+                continue
+        self.dependencies = extract_dependencies(
+            path for path in collect_dependency_files(self.directory)
+            if not self._private_input_reason(path)
+        )
         self.parsers = discover_parsers()
+
+    def _private_input_reason(self, path):
+        if is_codex_config_file(path) or (
+            os.path.islink(path) and is_codex_config_file(os.path.realpath(path))
+        ):
+            return "alias of a Codex configuration"
+        try:
+            info = os.stat(path)
+        except OSError:
+            return None
+        if self._codex_file_ids and _file_identity(path, info) in self._codex_file_ids:
+            return "alias of a Codex configuration"
+        if info.st_nlink > 1:
+            # Another name for this inode may be outside the discovery walk.
+            self._unclassified_hardlinks.add(os.path.relpath(path, self.directory).replace(os.sep, "/"))
+            return "unclassified hard-linked input"
+        return None
 
     def load_sources(self):
         """Stage 2: read files into cache and build semantic docs + import graph."""
         for path in list(self.files):
+            private = is_codex_config_file(path)
+            if not private and (reason := self._private_input_reason(path)):
+                self.skipped_files[reason] = self.skipped_files.get(reason, 0) + 1
+                self.files.remove(path)
+                continue
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     content = f.read()
@@ -454,7 +504,7 @@ class ScanOrchestrator:
                 # only logged, so the report can say the scan was partial
                 # (G-2). The exception type is kept and its message dropped:
                 # an OS error message carries the absolute path.
-                logger.debug("Failed to read %s: %s", path, exc)
+                logger.debug("Failed to read %s: %s", path, type(exc).__name__ if private else exc)
                 self.diagnostics.append({
                     "file": path,
                     "stage": "source_read",
@@ -463,6 +513,10 @@ class ScanOrchestrator:
                 })
                 continue
 
+            if private:
+                # Only the structured adapter receives this credential-bearing text.
+                self._codex_sources[path] = content
+                continue
             self.file_cache[path] = content
             if path.endswith(".py") or _is_notebook(path):
                 module_name = module_name_from_path(
@@ -527,6 +581,8 @@ class ScanOrchestrator:
             path = os.path.join(self.directory, ide_dir, filename)
             if not os.path.isfile(path):
                 continue
+            if self._private_input_reason(path):
+                continue
             try:
                 with open(path, "r", encoding="utf-8") as fh:
                     content = fh.read()
@@ -541,9 +597,14 @@ class ScanOrchestrator:
     def parse_frameworks(self):
         """Stage 3: run all framework parsers on all files, no mutual exclusion."""
         for path in self.files:
-            content = self.file_cache.get(path, "")
+            private = is_codex_config_file(path)
+            if private and path not in self._codex_sources:
+                continue  # load_sources already reported the read failure
+            content = self._codex_sources.pop(path) if private else self.file_cache.get(path, "")
             parser_path = _virtual_python_path(path)
             for parser in self.parsers:
+                if private and parser.name != "codex":
+                    continue
                 # One parser failing on one file must not abort the scan; it
                 # is reported as a diagnostic, like a component extractor.
                 try:
@@ -568,7 +629,7 @@ class ScanOrchestrator:
                         "stage": "framework_parsing",
                         "kind": "parse_error",
                         "parser": getattr(parser, "name", type(parser).__name__),
-                        "error": f"{type(exc).__name__}: {exc}",
+                        "error": type(exc).__name__ if private else f"{type(exc).__name__}: {exc}",
                     })
                     continue
                 if parsed is None:
@@ -576,6 +637,10 @@ class ScanOrchestrator:
                 framework = parsed.get("framework")
                 if not framework:
                     continue
+                if private:
+                    self.diagnostics.extend(
+                        {"file": path, **diagnostic} for diagnostic in parsed.pop("diagnostics", [])
+                    )
                 self.agent_models.append({
                     "file": path,
                     "framework": framework,
@@ -598,7 +663,8 @@ class ScanOrchestrator:
     def extract_components(self):
         """Stage 4: component-level extraction, aggregation, normalization."""
         self.diagnostics = [d for d in self.diagnostics
-                            if d.get("stage") in ("source_read", "source_partial", "framework_parsing")]
+                            if d.get("stage") in ("source_read", "source_partial", "framework_parsing",
+                                                  "configuration_parsing")]
         virtual_cache = {
             _virtual_python_path(path): content
             for path, content in self.file_cache.items()
@@ -759,7 +825,10 @@ class ScanOrchestrator:
         for entry in self.parse_provenance:
             entry["file"] = _relativize(entry.get("file"), self.directory)
         for asset in self.mcp_assets:
-            asset["file"] = _relativize(asset.get("file"), self.directory)
+            if asset.get("framework") == "codex":
+                asset["file"] = os.path.relpath(asset["file"], self.directory).replace(os.sep, "/")
+            else:
+                asset["file"] = _relativize(asset.get("file"), self.directory)
         for model in self.unified_models:
             model["file"] = _relativize(model.get("file"), self.directory)
         for component in self.components:
@@ -949,9 +1018,17 @@ class ScanOrchestrator:
         self._relativize_report()
         # Tools of a JavaScript or TypeScript agent, for review only: kept out
         # of the tool surface, findings and scores, which gates compare.
-        script_tools = find_script_tools(self.directory, self.unread_paths)
+        script_paths = [path for path in self.unread_paths
+                        if not self._private_input_reason(os.path.join(self.directory, path))]
+        script_tools = find_script_tools(self.directory, script_paths)
         if script_tools is not None:
             self.report["script_tools"] = script_tools
+        self.diagnostics.extend({
+            "file": path,
+            "stage": "source_excluded",
+            "kind": "unclassified_hardlink",
+            "error": "Skipped a multiply linked file whose other paths could not be classified",
+        } for path in sorted(self._unclassified_hardlinks))
         # Assurance boundary (v1.4): what this scan did and did not verify.
         # Derived from the run itself, never a fixed disclaimer string.
         self.report["analysis_completeness"] = build_analysis_completeness(
@@ -986,7 +1063,7 @@ class ScanOrchestrator:
         from safeai.iac import empty_graph, scan_iac
 
         try:
-            graph, meta = scan_iac(self.directory, self.excluded_paths)
+            graph, meta = scan_iac(self.directory, self.excluded_paths, skip_file=self._private_input_reason)
         except Exception:
             graph, meta = empty_graph(), {}
         self.iac_graph = graph

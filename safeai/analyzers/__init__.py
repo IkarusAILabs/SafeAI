@@ -110,6 +110,7 @@ _BUILTIN_ANALYZERS = (
     ("safeai.analyzers.env_dependency.analyzer", "EnvDependencyAnalyzer", CORE),
     ("safeai.analyzers.mcp.analyzer", "MCPAnalyzer", CORE),
     ("safeai.analyzers.claude_code.analyzer", "ClaudeCodeAnalyzer", CORE),
+    ("safeai.analyzers.codex.analyzer", "CodexConfigAnalyzer", CORE),
     ("safeai.analyzers.skill.analyzer", "SkillAnalyzer", COMPONENT),
     ("safeai.analyzers.prompt_file.analyzer", "PromptFileAnalyzer", COMPONENT),
     ("safeai.analyzers.tool_def.analyzer", "ToolDefAnalyzer", COMPONENT),

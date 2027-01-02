@@ -24,7 +24,7 @@ Source Code
 prepare ──► load_sources ──► parse_frameworks ──► extract_components
     │                                                      │
     ▼                                                      ▼
-analyze (13 analyzers) ──────────────────────► assemble (score, tool surface,
+analyze (14 analyzers) ──────────────────────► assemble (score, tool surface,
     │                                                      assurance boundary)
     ▼
 ScanPostProcessor: normalize → suppress → baseline → policy → identity
@@ -287,14 +287,14 @@ prepare: collect_files (.py/.json/.yaml/.yml + dependency manifests)
 load_sources: semantic documents (AST) + import graph
     │
     ▼
-parse_frameworks: all 28 parsers on all files (no mutual exclusion)
+parse_frameworks: 29 parsers, with Codex TOML routed to its structured adapter
     │
     ▼
 extract_components: component extraction + parser aggregation + capabilities
     │
     ▼
-analyze: 13 analyzers (capability, prompt, prompt_file, data_leakage,
-         dataflow, env_dependency, governance, mcp, claude_code, skill,
+analyze: 14 analyzers (capability, prompt, prompt_file, data_leakage,
+         dataflow, env_dependency, governance, mcp, claude_code, codex, skill,
          tool_def, model_config, workflow)
     │
     ▼

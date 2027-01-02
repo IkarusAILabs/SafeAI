@@ -33,6 +33,7 @@ def test_builtin_run_order_matches_legacy_orchestrator():
     component = [a.name for a in discover_analyzers(phase=COMPONENT, include_external=False)]
     assert core == [
         "capability", "prompt", "data_leakage", "env_dependency", "mcp", "claude_code",
+        "codex",
     ]
     assert component == [
         "skill", "prompt_file", "tool_def", "model_config",
@@ -40,8 +41,8 @@ def test_builtin_run_order_matches_legacy_orchestrator():
     ]
 
 
-def test_thirteen_builtins_registered():
-    assert len(discover_analyzers(include_external=False)) == 13
+def test_fourteen_builtins_registered():
+    assert len(discover_analyzers(include_external=False)) == 14
 
 
 def test_external_analyzer_registers_and_runs_last():
@@ -124,7 +125,7 @@ def test_manifest_records_analyzer_and_parser_versions(kya_project, tmp_path):
     # import extra parser modules directly (e.g. autogen), so assert the
     # built-in set as a subset, not an exact count.
     EXPECTED_PARSERS = {
-        "azure_foundry", "bedrock_agent", "claude_code", "copilot", "crewai",
+        "azure_foundry", "bedrock_agent", "claude_code", "codex", "copilot", "crewai",
         "cursorrules", "dify", "google_adk", "haystack", "langchain",
         "langgraph", "llamaindex", "mastra", "microsoft_agent_framework",
         "n8n", "openai_agents", "openclaw", "semantic_kernel", "windsurf",
@@ -132,12 +133,13 @@ def test_manifest_records_analyzer_and_parser_versions(kya_project, tmp_path):
     manifest = _scan_manifest(kya_project["root"], str(tmp_path))
     analyzers = manifest["safeai"]["analyzer_versions"]
     parsers = manifest["safeai"]["parser_versions"]
-    assert len(analyzers) == 13
+    assert len(analyzers) == 14
     assert EXPECTED_PARSERS <= set(parsers)
     # Built-ins resolve to the SafeAI version.
     assert set(analyzers.values()) == {safeai.__version__}
     assert all(parsers[name] == safeai.__version__ for name in EXPECTED_PARSERS)
     assert analyzers["governance"] == safeai.__version__
+    assert analyzers["codex"] == safeai.__version__
     assert parsers["copilot"] == safeai.__version__
 
 
@@ -271,7 +273,9 @@ def test_export_carries_plugin_pins(tmp_path):
         document = export_inventory(conn)
         assert document["projects"], "expected one exported project"
         pins = document["projects"][0]["plugin_versions"]
-        assert len(pins["analyzers"]) == 13
+        assert len(pins["analyzers"]) == 14
+        assert "codex" in pins["analyzers"]
+        assert "codex" in pins["parsers"]
         assert "governance" in pins["analyzers"]
         assert "copilot" in pins["parsers"]
         assert "openclaw" in pins["parsers"]

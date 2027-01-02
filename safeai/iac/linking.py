@@ -82,7 +82,7 @@ def _walk_nested(node, keys):
     return keys
 
 
-def _iter_config_files(root, excluded):
+def _iter_config_files(root, excluded, skip_file):
     """Yield ``(rel_path, text)`` for bounded config candidates."""
     seen = 0
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
@@ -103,7 +103,7 @@ def _iter_config_files(root, excluded):
                 if rel == clean or rel.startswith(clean + "/"):
                     skip = True
                     break
-            if skip:
+            if skip or (skip_file is not None and skip_file(full)):
                 continue
             try:
                 if os.path.getsize(full) > _MAX_CONFIG_BYTES:
@@ -137,7 +137,7 @@ def _parse_config(rel_path, text):
         return []
 
 
-def resolve_links(root, identities, workload_refs, excluded_paths=None):
+def resolve_links(root, identities, workload_refs, excluded_paths=None, *, skip_file=None):
     """Resolve Agent→Identity links from explicit repository evidence.
 
     Returns ``(links, meta)``. ``links`` use agent ``<repo>`` — the
@@ -176,7 +176,7 @@ def resolve_links(root, identities, workload_refs, excluded_paths=None):
         if source_file and source_file not in meta["workload_files"]:
             meta["workload_files"].append(source_file)
 
-    for rel_path, text in _iter_config_files(root, excluded_paths):
+    for rel_path, text in _iter_config_files(root, excluded_paths, skip_file):
         documents = _parse_config(rel_path, text)
         if not documents:
             continue

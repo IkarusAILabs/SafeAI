@@ -336,6 +336,16 @@
   severity: low
   owasp_llm: LLM09
 
+- id: CODEX_APPROVAL_DISABLED
+  description: Codex command approval prompts disabled in project configuration
+  severity: high
+  owasp_llm: LLM06
+
+- id: CODEX_SANDBOX_DISABLED
+  description: Codex command sandbox disabled in project configuration
+  severity: high
+  owasp_llm: LLM06
+
 # --- CE 1.5: dependency-to-capability correlation ---
 
 - id: ENV_DEP_INVENTORY

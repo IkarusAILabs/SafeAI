@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OpenAI Codex project configuration** ([#648](https://github.com/IkarusAILabs/SafeAI/issues/648)). SafeAI reads root and nested `.codex/config.toml`, reports disabled approval prompts and sandboxing independently, and includes enabled MCP servers in existing baseline escalation checks. Codex diagnostics and MCP report evidence omit credential values. Existing baselines may show newly visible Codex servers on the first comparison.
+
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,

@@ -42,6 +42,7 @@ we deliberately do not overclaim coverage.
 | Anthropic Python SDK | AST + imports (`anthropic`) | `@beta_tool`, `@beta_async_tool`, `beta.messages.tool_runner`, and built-in dict tools passed to `messages.create` / `beta.messages.create` (`bash_*`, `text_editor_*`, `computer_*`, `code_execution_*`; plain calls without tools are ignored) | Shell, filesystem, browser, code execution, external APIs, etc. | Minimal | Experimental |
 | Claude Agent SDK | AST + imports (`claude_agent_sdk`) | `ClaudeAgentOptions` (`allowed_tools`, `permission_mode`), subagents (`AgentDefinition`, named by their key in `agents`), `@tool` tools | Shell, filesystem, external APIs, MCP (via Claude Code tool model and tool bodies) | Minimal | Experimental |
 | Claude Code | CLAUDE.md + .claude config (deep) | Settings, permissions, MCP config, slash commands, subagents, hooks | Shell, filesystem, MCP, delegation | Partial | Partial |
+| OpenAI Codex | `.codex/config.toml` at the scan root or in a nested project | Approval policy, sandbox mode, and MCP declarations | Command approval, sandbox, MCP | Minimal | Experimental |
 | Google ADK | AST + imports | Agents, workflows, tools, code executors, models | External APIs, code execution | Minimal | Experimental |
 | Gemini CLI (`GEMINI.md`) | Filename + Markdown text | Instruction files | Shell, filesystem, external APIs, databases | Minimal | Experimental |
 | Mastra | AST + imports, `.py` files only: TypeScript, the language Mastra is written for, is not read | Agents, workflows, tools, models (Python only) | Multi-agent, RAG, external APIs | Minimal | Experimental |
@@ -422,6 +423,41 @@ SafeAI detects:
 
 ---
 
+## OpenAI Codex
+
+SafeAI uses `tomllib` for root and nested `.codex/config.toml` files inside the
+scan root. Invalid TOML appears in coverage diagnostics. Invalid types or
+unsupported values in the approval, sandbox, and MCP settings produce partial
+coverage while valid sibling settings and server declarations remain analyzable.
+
+- `approval_policy = "never"` disables command approval prompts. The selected
+  sandbox still controls what commands can do. `sandbox_mode = "danger-full-access"`
+  disables the command sandbox and has a separate finding. Permission profiles
+  selected through `default_permissions` are outside this adapter's coverage.
+  See the [Codex configuration reference](https://developers.openai.com/codex/config-reference).
+- `[mcp_servers.<name>]` declares a stdio command or a Streamable HTTP URL.
+  Enabled servers enter the existing MCP inventory and baseline escalation
+  gate with a stable identity based on the repository-relative config path and
+  server name. Disabled servers are listed in the adapter result. Tool allow
+  and deny lists and applicable tool approval overrides are recorded as
+  constraints. A header helper without other authentication evidence leaves
+  authentication unknown.
+  Reports retain the command, masked argument and environment values, and the
+  HTTP origin with header values masked. See the [Codex MCP guide](https://developers.openai.com/codex/mcp).
+
+Each file is inspected as a static declaration. Codex loads project config for
+trusted projects and applies configuration precedence. Effective settings,
+runtime tool catalogs, and authentication depend on the running client and
+server. SafeAI reads project files only. See [Codex configuration precedence](https://developers.openai.com/codex/config-basic).
+
+SafeAI skips multiply linked inputs in generic source analysis, dependency
+extraction, and auxiliary configuration scans when their other paths cannot
+be classified. A hard link can point to Codex configuration inside an excluded
+directory. Skipping these inputs produces a coverage diagnostic and can affect
+ordinary manifests or source files stored as hard links. Single-link inputs
+and discovered Codex configuration at its canonical path follow the usual
+scan rules.
+
 ## Claude Code
 
 ### Detection Approach
@@ -585,6 +621,7 @@ the community and cover the most common patterns for each framework.
 | LlamaIndex | `tests/test_llamaindex_framework.py` | `tests/fixtures/llamaindex/representative/agent.py` | Agent, tool, index, and model detection |
 | CrewAI | `tests/test_crewai_framework.py` | `tests/fixtures/crewai/representative/crew.py` | `Agent`, `Task`, tool, and model detection |
 | Claude Code | `tests/test_claude_code_deep.py` | `tests/fixtures/claude_code/` (`minimal`, `permissive`, `slash_injection`, `subagent_escalation`, `malformed`, `compatibility`) | Deep settings permissions, wildcards, bypass flags, shadowed denies, slash command shell/arg injection, subagent escalation, lifecycle hooks, and lenient JSON parsing |
+| OpenAI Codex | `tests/test_codex_config.py` | `tests/fixtures/codex/representative/.codex/config.toml` | Discovery, approval and sandbox settings, MCP constraints, secret masking, diagnostics, and baseline escalation |
 | Gemini CLI | `tests/test_gemini_cli_framework.py` | `tests/fixtures/gemini_cli/representative/GEMINI.md` | Root and nested discovery, shell findings, benign instructions, and exclusion of ordinary Markdown |
 | Cursor (.cursorrules, .cursor/rules/*.mdc) | `tests/test_cursorrules_framework.py` | `tests/fixtures/cursorrules/representative/.cursorrules` | JSON/YAML/frontmatter/free-text config parsing, `.cursor/rules/*.mdc` support, tool/model extraction, capability scanning, unrestricted grants, MCP references |
 | OpenClaw config | `tests/test_config_adapters.py` | `tests/fixtures/openclaw/representative/.openclaw/config.json` | Path detection, JSON/YAML/free-text parsing, tools, models, capabilities, and MCP servers |

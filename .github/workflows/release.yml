@@ -100,7 +100,7 @@ jobs:
           parsers = discover_parsers()
           frameworks = set()
           for parser in parsers:
-              for test_file, test_content in [('test.py', ''), ('test.json', '{}'), ('test.yaml', '')]:
+              for test_file, test_content in [('test.py', ''), ('test.json', '{}'), ('test.yaml', ''), ('.codex/config.toml', '')]:
                   result = parser.parse(test_file, test_content)
                   if isinstance(result, dict) and 'framework' in result:
                       frameworks.add(result['framework'])

@@ -116,8 +116,12 @@ def _mask_url(value):
     netloc = parts.netloc
     if parts.password:
         netloc = f"{parts.username or ''}:{MASK}@{parts.hostname or ''}"
-        if parts.port:
-            netloc += f":{parts.port}"
+        try:
+            port = parts.port
+        except ValueError:
+            port = None
+        if port:
+            netloc += f":{port}"
     query = "&".join(f"{k}={MASK if is_secret_key(k) else v}"
                      for k, v in parse_qsl(parts.query, keep_blank_values=True))
     return parts._replace(netloc=netloc, query=query).geturl()

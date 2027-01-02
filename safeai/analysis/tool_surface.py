@@ -547,6 +547,7 @@ def _collect_from_mcp_assets(report, accumulators):
         if not isinstance(asset, dict):
             continue
         path = asset.get("file")
+        framework = "codex" if asset.get("framework") == "codex" else "mcp"
         servers = list(_server_entries(asset))
         if not servers:
             # A config that declares no named server tells us nothing about
@@ -556,7 +557,7 @@ def _collect_from_mcp_assets(report, accumulators):
             servers = [(None, {})]
         for name, payload in servers:
             identity = (
-                make_tool_identity("mcp_server", name, "mcp", source_path=path)
+                make_tool_identity("mcp_server", name, framework, source_path=path)
                 if name else UNATTRIBUTED
             )
             key = tool_key(identity)

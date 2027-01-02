@@ -57,7 +57,7 @@ def make_tool_identity(kind, name, framework, source_path=None, server=None):
         The framework adapter that observed it (``"mcp"``, ``"langgraph"``…).
     source_path : str or None
         Repository-relative path where it was declared. Used for identity
-        **only** when no name is available.
+        for Codex MCP servers and when no name is available.
     server : str or None
         Owning MCP server (or parent agent) that scopes the name.
     """
@@ -85,6 +85,12 @@ def tool_key(identity):
     kind = identity.get("kind") if identity.get("kind") in TOOL_KINDS else "unknown"
     name_slug = _slug(identity.get("name"))
     server_slug = _slug(identity.get("server"))
+
+    if kind == "mcp_server" and identity.get("framework") == "codex":
+        # Scope is a repository-relative config path. Use the exact name in
+        # the digest so names with identical slugs still have distinct keys.
+        scope = identity.get("source_path")
+        return f"mcp_server:codex:{name_slug}:{_short_hash(scope, identity.get('name'))}"
 
     if name_slug:
         local = f"{server_slug}.{name_slug}" if server_slug and server_slug != name_slug else name_slug
@@ -128,6 +134,8 @@ def identity_summary(identity):
     }
     if identity.get("server"):
         summary["server"] = identity["server"]
+    if summary["framework"] == "codex" and summary["kind"] == "mcp_server":
+        summary["source_path"] = identity.get("source_path")
     return summary
 
 

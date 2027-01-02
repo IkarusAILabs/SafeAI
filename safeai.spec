@@ -29,6 +29,7 @@ a = Analysis(
         "safeai.engine",
         "safeai.engine.scan",
         "safeai.analyzers",
+        "safeai.analyzers.codex.analyzer",
         "safeai.analyzers.mcp",
         "safeai.analyzers.mcp.analyzer",
         "safeai.analyzers.mcp.validators",

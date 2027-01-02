@@ -1,0 +1,23 @@
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+
+[mcp_servers.files]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "/"]
+
+[mcp_servers.remote]
+url = "https://mcp.example.test/mcp"
+bearer_token_env_var = "REMOTE_MCP_TOKEN"
+enabled_tools = ["list", "edit"]
+disabled_tools = ["edit"]
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.remote.tools.list]
+approval_mode = "approve"
+
+[mcp_servers.remote.tools.edit]
+approval_mode = "auto"
+
+[mcp_servers.offline]
+command = "mcp-disabled-example"
+enabled = false

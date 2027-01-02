@@ -96,6 +96,8 @@ def _parse_failure_notes(report):
     for diagnostic in report.get("diagnostics") or []:
         if not isinstance(diagnostic, dict):
             continue
+        if diagnostic.get("stage") == "configuration_parsing":
+            continue  # Report partial configuration coverage separately.
         kind = str(diagnostic.get("kind") or diagnostic.get("type") or "")
         if kind in _NON_PARSE_KINDS:
             continue
@@ -283,12 +285,16 @@ def build_analysis_completeness(report, unread_source=None, python_files_read=0,
     (``unparsed``) is collected but not read, as an ``iac_parsing``
     failure.
 
+    Files intentionally withheld before being read (``source_excluded``)
+    count as collected inputs, but not as files read.
+
     Deterministic: failures are sorted and carry no error text, which can
     hold host paths. The full text stays in ``report["diagnostics"]``.
     """
     report = report or {}
     failures = set()
     unread = set()
+    excluded = set()
     for diagnostic in report.get("diagnostics") or []:
         if not isinstance(diagnostic, dict):
             continue
@@ -301,6 +307,8 @@ def build_analysis_completeness(report, unread_source=None, python_files_read=0,
         failures.add((path, stage, component))
         if stage == "source_read":
             unread.add(path)
+        elif stage == "source_excluded":
+            excluded.add(path)
     for finding in report.get("findings") or []:
         if isinstance(finding, dict) and finding.get("rule_id") in _PARSE_FAILURE_RULES:
             failures.add((finding.get("file") or "", "configuration_parsing",
@@ -310,8 +318,8 @@ def build_analysis_completeness(report, unread_source=None, python_files_read=0,
     for path in iac_unparsed:
         failures.add((path, "iac_parsing", "iac"))
 
-    collected = int(report.get("files_scanned") or 0) + len(iac_read) + len(iac_unparsed)
-    files_read = max(collected - len(unread) - len(iac_unparsed), 0)
+    collected = int(report.get("files_scanned") or 0) + len(iac_read) + len(iac_unparsed) + len(excluded)
+    files_read = max(collected - len(unread) - len(iac_unparsed) - len(excluded), 0)
     unread_record = None
     if unread_source is not None:
         unread_record = {
@@ -367,6 +375,8 @@ def _completeness_notes(report):
     wording = {
         "source_read": "could not be read and {verb} not analysed",
         "source_partial": "{verb} read in part: a notebook cell was skipped",
+        "source_excluded": "{verb} skipped because the other hard-link paths could not be classified",
+        "configuration_parsing": "{verb} analysed in part: invalid configuration fields were skipped",
         "component_extraction": "{verb} only partly analysed: a component extractor failed",
     }
     for stage, template in wording.items():
