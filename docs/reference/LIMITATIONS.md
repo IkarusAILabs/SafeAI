@@ -56,13 +56,17 @@ cannot tell you is essential to using its results responsibly.
   capability finding is still reported.
 - **Connections are followed only within one file** — a database
   connection opened at the top of a file belongs to a tool in that file
-  that uses it. A connection passed in as an argument, set on `self`, or
+  that uses it, itself or through a helper that is followed as above, and
+  also to a tool defined inside a function. A connection passed in as an
+  argument, set on `self`, opened inside the function around the tool, or
   imported from another file is not followed.
 - **Clients opened outside a tool are only partly followed** — a
   `requests.Session()`, `httpx.Client()`, `httpx.AsyncClient()` or
   `aiohttp.ClientSession()` opened at the top of the same file is followed to a tool that calls a method
-  on it, with the mode that method implies. A client passed in as an
-  argument, set on `self`, or imported from another file is not followed.
+  on it, itself or through a helper, with the mode that method implies. A tool
+  defined inside a function counts too. A client passed in as an
+  argument, set on `self`, opened inside the function around the tool, or
+  imported from another file is not followed.
 - **Unattributed authority is one bucket** — a second helper that gains a
   capability the bucket already holds, at the same access mode, does not
   show as a change.

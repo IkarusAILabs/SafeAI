@@ -969,6 +969,136 @@ def test_shared_http_client_belongs_to_the_tool(tmp_path, imports, opening, call
     assert _attributed(report) == {"tool:fetch": {"external_apis": mode}}
 
 
+# How a file opens something to share, how a function uses it, and the access that means.
+SHARED = [
+    pytest.param("import requests", "session = requests.Session()",
+                 "session.post(text)", {"external_apis": "write"}, id="client"),
+    pytest.param("import sqlite3", "session = sqlite3.connect('app.db')",
+                 "session.execute(text)", {"databases": "write"}, id="connection"),
+]
+
+
+@pytest.mark.parametrize(("imports", "opening", "use", "access"), SHARED)
+def test_something_shared_belongs_to_every_tool_that_reaches_it_through_a_helper(
+        tmp_path, imports, opening, use, access):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        {opening}
+
+        def send(text):
+            return {use}
+
+        def send_all(texts):
+            return [send(text) for text in texts]
+
+        def unused(text):
+            return {use}
+
+        @tool
+        def notify(text):
+            return send(text)
+
+        @tool
+        def notify_all(texts):
+            return send_all(texts)
+
+        @tool
+        def greet(name):
+            return name
+    """)
+    assert _attributed(report) == {"tool:notify": access, "tool:notify-all": access}
+    # The evidence is the line in the helper.
+    source = (tmp_path / "agent.py").read_text(encoding="utf-8").splitlines()
+    line = source.index(f"    return {use}") + 1
+    for entry in report["tool_surface"]:
+        if entry["tool_key"] in ("tool:notify", "tool:notify-all"):
+            assert entry["capabilities"][0]["evidence"] == [{"path": "agent.py", "line": line}]
+
+
+@pytest.mark.parametrize(("imports", "opening", "use", "access"), SHARED)
+def test_something_shared_belongs_to_a_tool_defined_inside_a_function(
+        tmp_path, imports, opening, use, access):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        {opening}
+
+        def send(text):
+            return {use}
+
+        def build(name):
+            if name:
+                @tool
+                def notify(text):
+                    return {use}
+
+            @tool
+            def relay(text):
+                return send(text)
+
+            @tool
+            def local(text):
+                session = {{}}
+                return {use}
+
+            return [notify, relay, local]
+    """)
+    assert _attributed(report) == {"tool:notify": access, "tool:relay": access}
+
+
+@pytest.mark.parametrize(("imports", "opening", "use", "access"), SHARED)
+@pytest.mark.parametrize("functions", [
+    # The helper's own parameter or local variable.
+    """
+        def send(text, session=None):
+            return {use}
+
+        @tool
+        def notify(text):
+            return send(text)
+    """,
+    """
+        def send(text):
+            session = make(text)
+            return {use}
+
+        @tool
+        def notify(text):
+            return send(text)
+    """,
+    # A parameter or local variable of the function around the tool.
+    """
+        def build(session):
+            @tool
+            def notify(text):
+                return {use}
+            return notify
+    """,
+    """
+        def build():
+            session = make()
+
+            @tool
+            def notify(text):
+                return {use}
+            return notify
+    """,
+])
+def test_another_variable_with_the_shared_name_gives_no_access(
+        tmp_path, imports, opening, use, access, functions):
+    head = f"""
+        {imports}
+        from langchain.tools import tool
+
+        {opening}
+    """
+    report = _scan(tmp_path, head + functions.replace("{use}", use))
+    assert _attributed(report) == {}
+
+
 def test_shared_http_client_shadowed_by_a_parameter(tmp_path):
     report = _scan(tmp_path, """
         import requests

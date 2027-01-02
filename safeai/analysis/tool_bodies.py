@@ -731,8 +731,63 @@ def _free_uses(node, bound):
     return uses
 
 
-def _shared_connection_capabilities(content, doc, units, framework, path):
-    """Database access for tools using a connection opened at file top level."""
+def _nested_functions(tree):
+    """``{qualified name: [(function, names bound around it)]}`` for every function.
+
+    A class holds its methods, as in ``units``. What a class body binds is
+    not visible in its methods, so it is not counted as bound around them.
+    """
+    found = {}
+
+    def collect(nodes, prefix, outer):
+        for node in nodes:
+            if isinstance(node, _FUNCTION_NODES):
+                qual = f"{prefix}{node.name}"
+                found.setdefault(qual, []).append((node, outer))
+                collect(node.body, f"{qual}.",
+                        outer | _parameter_names(node.args) | _bound_names(node))
+            elif isinstance(node, ast.ClassDef):
+                qual = f"{prefix}{node.name}"
+                found.setdefault(qual, []).extend(
+                    (m, outer) for m in node.body if isinstance(m, _FUNCTION_NODES))
+                collect(node.body, f"{qual}.", outer)
+            else:
+                collect(_inner_statements(node), prefix, outer)
+
+    collect(tree.body, "", frozenset())
+    return found
+
+
+def _tool_functions(tree, units, helper_tools):
+    """Yield ``(tool name, [(function, names that are not the file's own there)])``.
+
+    First each tool's own functions, then the same-file helpers it reaches.
+    """
+    nodes = {}
+    for node in tree.body:
+        if isinstance(node, _FUNCTION_NODES):
+            nodes[node.name] = [(node, frozenset())]
+        elif isinstance(node, ast.ClassDef):
+            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
+            nodes[node.name] = [(n, frozenset()) for n in methods]
+            nodes.update({f"{node.name}.{n.name}": [(n, frozenset())] for n in methods})
+    # Only a tool defined inside a function needs the names bound around it.
+    nested = _nested_functions(tree) if units.keys() - nodes.keys() else {}
+    helpers = _module_helpers(tree) if helper_tools else {}
+    found = [(tool, nodes.get(unit) or nested.get(unit, [])) for unit, tool in units.items()]
+    found += [(tool, [(helpers[helper], frozenset())])
+              for helper, tools in (helper_tools or {}).items() for tool in tools]
+    for tool, functions in found:
+        yield tool, [(node, outer | _parameter_names(node.args) | _bound_names(node))
+                     for node, outer in functions]
+
+
+def _shared_connection_capabilities(content, doc, units, framework, path, helper_tools=None):
+    """Database access for tools using a connection opened at file top level.
+
+    A use in a same-file helper counts for each tool of ``helper_tools`` that
+    reaches it, with the line in the helper.
+    """
     try:
         tree = ast.parse(content)
     except (SyntaxError, ValueError):
@@ -740,19 +795,10 @@ def _shared_connection_capabilities(content, doc, units, framework, path):
     connections = _module_openings(tree, doc, _DATABASE_CALLS)
     if not connections:
         return []
-    nodes = {}
-    for node in tree.body:
-        if isinstance(node, _FUNCTION_NODES):
-            nodes[node.name] = [node]
-        elif isinstance(node, ast.ClassDef):
-            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
-            nodes[node.name] = methods
-            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
     caps = []
-    for unit, tool in units.items():
+    for tool, functions in _tool_functions(tree, units, helper_tools):
         uses = {}
-        for node in nodes.get(unit, []):
-            bound = _parameter_names(node.args) | _bound_names(node)
+        for node, bound in functions:
             for name, line in _free_uses(node, bound).items():
                 uses.setdefault(name, line)
         for name in sorted(connections.keys() & uses.keys()):
@@ -837,8 +883,11 @@ def _is_payment_call(doc, call_name, stripe_clients=frozenset(), relative_import
 
 
 def _shared_http_capabilities(content, doc, units, framework, path,
-                              relative_imports=frozenset()):
-    """External API access for tools using a client opened at file top level."""
+                              relative_imports=frozenset(), helper_tools=None):
+    """External API access for tools using a client opened at file top level.
+
+    ``helper_tools`` counts as in :func:`_shared_connection_capabilities`.
+    """
     try:
         tree = ast.parse(content)
     except (SyntaxError, ValueError):
@@ -846,19 +895,10 @@ def _shared_http_capabilities(content, doc, units, framework, path,
     clients = _module_openings(tree, doc, _HTTP_CLIENT_CALLS, relative_imports)
     if not clients:
         return []
-    nodes = {}
-    for node in tree.body:
-        if isinstance(node, _FUNCTION_NODES):
-            nodes[node.name] = [node]
-        elif isinstance(node, ast.ClassDef):
-            methods = [n for n in node.body if isinstance(n, _FUNCTION_NODES)]
-            nodes[node.name] = methods
-            nodes.update({f"{node.name}.{n.name}": [n] for n in methods})
     caps = []
-    for unit, tool in units.items():
+    for tool, functions in _tool_functions(tree, units, helper_tools):
         seen = set()
-        for node in nodes.get(unit, []):
-            bound = _parameter_names(node.args) | _bound_names(node)
+        for node, bound in functions:
             _visit_shared_http(node, node, bound, clients, seen, caps,
                                tool, framework, path)
     return caps
@@ -1402,6 +1442,7 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
             or c.get("evidence") in module_level]
     boto3_sessions = _boto3_session_bindings(content, doc, relative_imports)
+    helper_tools = _helper_to_tools(content, units)
     parsed["capabilities"] = dedupe_capabilities(
         kept + body_capabilities(doc, units, framework, path, lambdas,
                                  stripe_clients, relative_imports,
@@ -1409,11 +1450,12 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
                                  _local_http_modes(content, doc, relative_imports),
                                  boto3_sessions, _aws_access_modes(content),
                                  nested_call_owners=nested_owners,
-                                 helper_tools=_helper_to_tools(content, units),
+                                 helper_tools=helper_tools,
                                  import_graph=import_graph)
-        + _shared_connection_capabilities(content, doc, units, framework, path)
+        + _shared_connection_capabilities(content, doc, units, framework, path,
+                                          helper_tools)
         + _shared_http_capabilities(content, doc, units, framework, path,
-                                    relative_imports))
+                                    relative_imports, helper_tools))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}
