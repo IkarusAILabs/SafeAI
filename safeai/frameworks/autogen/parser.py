@@ -13,6 +13,11 @@ from safeai.analysis.capabilities import (
     is_file_call,
     make_capability,
 )
+from safeai.analysis.code_executors import (
+    AUTOGEN_CODE_EXECUTOR_PREFIXES,
+    AUTOGEN_CODE_EXECUTORS,
+    CodeExecutorResolver,
+)
 from safeai.analysis.semantic import (
     build_semantic_document,
     resolve_symbol,
@@ -121,7 +126,16 @@ class AutoGenParser:
         models = []
         capabilities = []
         relationships = []
+        detection_evidence = ["imports:autogen", "ast:calls"]
         units = _tool_units(doc, content)
+        executor_resolver = CodeExecutorResolver(
+            self.name,
+            content,
+            doc,
+            import_graph,
+            AUTOGEN_CODE_EXECUTOR_PREFIXES,
+            AUTOGEN_CODE_EXECUTORS,
+        )
 
         for call in doc.calls:
             # The tool that holds this call's authority, when the call is in
@@ -135,8 +149,17 @@ class AutoGenParser:
             resolved = resolve_symbol(doc, call["name"])
             origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
             lname = (resolved or call["name"]).lower()
+            call_root = call["name"].split(".", 1)[0]
+            is_local_class = call["name"] in doc.classes or call_root in doc.classes
+            is_code_exec_agent = (
+                resolved
+                and resolved.startswith(("autogen_agentchat.", "autogen."))
+                and resolved.rsplit(".", 1)[-1] == "CodeExecutorAgent"
+                and not origin.get("file")
+                and not is_local_class
+            )
 
-            if "assistantagent" in lname or "userproxyagent" in lname:
+            if "assistantagent" in lname or "userproxyagent" in lname or is_code_exec_agent:
                 name = _agent_name(call)
                 agents.append({
                     "name": name or call["name"],
@@ -147,6 +170,17 @@ class AutoGenParser:
                     "evidence": call["name"],
                     **declared_name(call, resolved, positional=True),
                 })
+                exec_match = executor_resolver.resolve(call, path)
+                if exec_match:
+                    exec_cap, exec_name, exec_evidence = exec_match
+                    capabilities.append(exec_cap)
+                    tools.append({
+                        "name": exec_name,
+                        "line": exec_cap.get("line"),
+                        "kwargs": {},
+                        "evidence": exec_evidence,
+                    })
+                    detection_evidence.append(f"code_executor:{exec_evidence}")
 
             if "register_for_llm" in lname or "register_function" in lname:
                 tools.append({
@@ -221,9 +255,10 @@ class AutoGenParser:
             "relationships": relationships,
             "discovery_method": "ast+regex_fallback",
             "parser_confidence": 0.85,
-            "detection_evidence": ["imports:autogen", "ast:calls"],
+            "detection_evidence": detection_evidence,
         }
         # The shell and file calls above are reported without their tool; this
         # replaces those in function bodies with attributed ones, and adds
         # HTTP calls and access modes, as for every other framework.
-        return attach_tool_bodies(result, path, content, self.name, units=units)
+        return attach_tool_bodies(result, path, content, self.name, units=units,
+                                  import_graph=(scan_ctx or {}).get("import_graph"))

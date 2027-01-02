@@ -21,6 +21,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Selenium and Playwright are linked to the tool that uses them**
+  ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
+  started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,
+  `Safari()` or `Remote()`, or with `sync_playwright()` or
+  `async_playwright()`, is now reported as that tool's `browser` execute
+  access. A project's own module with the same name is not reported. Existing
+  baselines can show new access once.
+
+### Fixed
+
+- **MCP configs with JSONC comments and trailing commas are parsed** ([#690](https://github.com/IkarusAILabs/SafeAI/issues/690)). `MCPAnalyzer` now falls back to stripping `//` and `/* */` comments and trailing commas when standard JSON parsing fails (such as in VS Code's `.vscode/mcp.json`), while preserving comment-like sequences inside quoted strings and keeping broken JSON files handled as before.
+
+## [2.26.0] - 2027-01-01
+
+### Added
+
+- **Same-file helper functions called by a tool are followed**
+  ([#646](https://github.com/IkarusAILabs/SafeAI/issues/646)). Direct bare-name
+  calls from a Python tool to unambiguous module-level helpers in the same file
+  (up to 3 hops deep, with cycle handling) are now attributed to each calling
+  tool with the helper's line number. Names shadowed by parameters, locals, or
+  redefinitions are skipped. Capabilities attributed to a calling tool are
+  removed from `unknown:unattributed` to avoid duplicate entries, while helpers
+  not called by any tool remain in `unknown:unattributed`. Existing baselines
+  can show new tool access and fewer unattributed entries once.
+- **Tools defined inside functions and methods are recognised**
+  ([#664](https://github.com/IkarusAILabs/SafeAI/issues/664)). Decorated tool
+  functions nested inside functions or class methods (OpenAI Agents SDK,
+  LangChain, FastMCP, Pydantic AI, and other frameworks using
+  `tool_bodies`) are now discovered with their body capabilities. Plain inner
+  helpers are not listed as tools, calls in the outer function stay
+  unattributed, and duplicate nested tool names in one file are disambiguated
+  as `<outer>.<tool>` so neither tool is dropped. Existing baselines can show
+  new access once.
+- **LangChain and CrewAI built-in tools are recognised with their access**
+  ([#665](https://github.com/IkarusAILabs/SafeAI/issues/665)). `langchain` now
+  maps `ShellTool`, `PythonREPLTool`, `WriteFileTool`, `ReadFileTool`,
+  `DeleteFileTool`, `QuerySQLDatabaseTool`, `RequestsPostTool`,
+  `RequestsDeleteTool`, and `ShellToolMiddleware` to their capabilities and
+  access modes. `crewai` now maps `FileWriterTool`, `FileReadTool`,
+  `NL2SQLTool`, `ScrapeWebsiteTool`, and `E2BExecTool`. LangChain's SQL tool
+  runs any statement and counts as `write`; CrewAI's is `read` unless it is
+  created with `allow_dml=True`. Imports with aliases
+  are resolved, while local classes and project-defined packages with the same
+  name are ignored.
+- **Built-in tools passed as dictionaries to the Anthropic and OpenAI APIs are
+  reported** ([#666](https://github.com/IkarusAILabs/SafeAI/issues/666)).
+  `anthropic_sdk` now reads versioned provider tool dicts (`bash_*`,
+  `text_editor_*`, `computer_*`, `code_execution_*`) in `messages.create`,
+  `beta.messages.create`, `messages.stream`, `beta.messages.stream`, and
+  `beta.messages.tool_runner` calls. `openai_agents` now reads OpenAI Responses
+  API built-in tool dicts (`shell`, `local_shell`, `code_interpreter`,
+  `file_search`, `mcp`) in `responses.create`, `responses.stream` and
+  `responses.parse` calls.
+  Inline lists and same-file variables (`TOOLS = [...]`) are supported. Calls
+  without tools, custom function schemas (`input_schema` / `parameters`), files
+  without the SDK import, and shadowed local packages are ignored.
+- **Local and sandboxed code executors are reported for Google ADK and AutoGen**
+  ([#667](https://github.com/IkarusAILabs/SafeAI/issues/667)). `google_adk` now
+  reports `code_exec: execute` when an `Agent` or `LlmAgent` receives a
+  `google.adk.code_executors.*` executor (`UnsafeLocalCodeExecutor`,
+  `ContainerCodeExecutor`, `BuiltInCodeExecutor`, `VertexAiCodeExecutor`,
+  `AgentEngineSandboxCodeExecutor`). `autogen` now recognises AutoGen 0.4+
+  `CodeExecutorAgent` from `autogen_agentchat.agents` and reports
+  `code_exec: execute` for `autogen_ext.code_executors.*` executors
+  (`LocalCommandLineCodeExecutor`, `DockerCommandLineCodeExecutor`,
+  `DockerJupyterCodeExecutor`, `ACADynamicSessionsCodeExecutor`,
+  `JupyterCodeExecutor`, `create_default_code_executor`). Evidence clearly
+  distinguishes unsandboxed local execution (`local, unsandboxed`) from
+  sandboxed execution (`sandboxed: docker`, `sandboxed: remote`). Unused
+  imports, unattached executors, `code_executor=None`, and project-defined
+  classes or packages with the same name are ignored.
 - **Gemini CLI instructions are scanned**
   ([#671](https://github.com/IkarusAILabs/SafeAI/issues/671)). The `gemini_cli`
   adapter reads root and nested `GEMINI.md` files and detects capability
@@ -106,6 +178,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tool's `cloud` `write` access. Other Azure services and lookalike or relative
   modules are not reported.
 
+- **GitLab CI guide and example** (`docs/gitlab-ci-example.md`), with the
+  baseline commands. It has not been run on GitLab yet
+  ([#524](https://github.com/IkarusAILabs/SafeAI/issues/524)).
+
 ### Fixed
 
 - **A `NOTICE` file credits the GitHub Advisory Database.** Two study files in
@@ -123,6 +199,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Gates can fail once on unchanged code.** Many of the additions above show
+  access that older versions missed. The release notes list which gates fail
+  for which code. Review the result, then write a new baseline.
 - **The published authority results cover all 85 reviewed cases.** They still
   held 64 cases and no longer reproduced: #635 changed nine of them without
   regenerating the records. End-to-end attribution coverage is now 0.652

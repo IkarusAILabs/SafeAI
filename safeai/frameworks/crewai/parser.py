@@ -17,7 +17,19 @@ from safeai.analysis.semantic import (
     resolve_symbol_origin,
 )
 from safeai.analysis.tool_calls import ToolCalls
+from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
+
+#: CrewAI built-in tool classes mapped to
+#: (capability_name, category, access_mode, risk_weight).
+_BUILTIN_TOOL_CAPABILITIES = {
+    "FileWriterTool": ("filesystem_access", "Filesystem", "write", 1.2),
+    "FileReadTool": ("filesystem_access", "Filesystem", "read", 0.7),
+    # Read-only unless it is created with ``allow_dml=True``.
+    "NL2SQLTool": ("databases", "Databases", "read", 1.0),
+    "ScrapeWebsiteTool": ("external_apis", "External APIs", "read", 0.9),
+    "E2BExecTool": ("code_exec", "Shell", "execute", 1.2),
+}
 
 
 @register_parser
@@ -71,6 +83,35 @@ class CrewAIParser:
                 planners.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
             if tool_calls.is_tool(call):
                 tools.append({"name": call["name"], "line": call.get("line"), "kwargs": call.get("kwargs", {}), "evidence": call["name"]})
+            call_root = call["name"].split(".", 1)[0]
+            if (
+                resolved
+                and resolved.startswith("crewai_tools.")
+                and not origin.get("file")
+                and call["name"] not in doc.classes
+                and call_root not in doc.classes
+            ):
+                class_name = resolved.rsplit(".", 1)[-1]
+                builtin = _BUILTIN_TOOL_CAPABILITIES.get(class_name)
+                if builtin is not None:
+                    cap_name, category, access_mode, risk_weight = builtin
+                    if class_name == "NL2SQLTool" and (call.get("kwargs") or {}).get("allow_dml", False) is not False:
+                        access_mode, risk_weight = "write", 1.3
+                    tools.append({
+                        "name": class_name,
+                        "line": call.get("line"),
+                        "kwargs": call.get("kwargs", {}),
+                        "evidence": call["name"],
+                    })
+                    capabilities.append(make_capability(
+                        cap_name, category, self.name, class_name,
+                        confidence=0.95, risk_weight=risk_weight,
+                        access_mode=access_mode,
+                        tool_identity=make_tool_identity(
+                            "tool", class_name, self.name, source_path=path),
+                        line=call.get("line"),
+                        resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
+                    ))
             if "memory" in lname:
                 memory.append({"name": call["name"], "line": call.get("line"), "evidence": call["name"]})
                 capabilities.append(make_capability("memory", "Memory", self.name, call["name"], confidence=0.85, resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}"))

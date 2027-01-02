@@ -192,7 +192,7 @@ class TestUnattributedAuthority:
             (project / "agent.py").write_text(
                 "import subprocess\nfrom langchain.agents import AgentExecutor\n"
                 f"from langchain.tools import tool\n\n\ndef _helper():\n    {body}\n\n\n"
-                "@tool\ndef act(q: str) -> str:\n    \"\"\"Act.\"\"\"\n    _helper()\n"
+                "@tool\ndef act(q: str) -> str:\n    \"\"\"Act.\"\"\"\n"
                 "    return q\n\n\nex = AgentExecutor(agent=None, tools=[act])\n",
                 encoding="utf-8")
 

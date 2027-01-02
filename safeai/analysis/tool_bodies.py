@@ -158,6 +158,14 @@ _MESSAGING_CALLS = frozenset({
     "discord.ext.commands.bot", "discord.webhook.from_url",
     "discord.syncwebhook.from_url",
 })
+#: Calls that start a browser the tool then controls, resolved through
+#: imports, so a project's own ``selenium`` module does not count. The mode
+#: is ``execute``, as for the OpenAI Agents SDK's ``ComputerTool``: a tool
+#: with a browser can click, type and run scripts in any page it opens.
+_BROWSER_CALLS = frozenset({
+    *(f"selenium.webdriver.{name}" for name in ("chrome", "firefox", "edge", "safari", "remote")),
+    "playwright.sync_api.sync_playwright", "playwright.async_api.async_playwright",
+})
 #: Calls that open an email transport or send email, resolved through imports.
 #: Only outbound email libraries count; reading mailboxes (``imaplib``) or
 #: building messages (``email``) do not.
@@ -423,6 +431,15 @@ def tool_class_units(content):
     return _class_tool_units(tree)
 
 
+#: Statements, and the parts of ``try`` and ``match`` that hold statements.
+_STATEMENT_NODES = (ast.stmt, ast.excepthandler, ast.match_case)
+
+
+def _inner_statements(node):
+    """The statements in the blocks of an ``if``, ``with``, ``try`` and the like."""
+    return [child for child in ast.iter_child_nodes(node) if isinstance(child, _STATEMENT_NODES)]
+
+
 def tool_units(content):
     """``{unit: tool_name}``: functions and classes this source registers as tools.
 
@@ -459,11 +476,26 @@ def tool_units(content):
             return node.name
         return None
 
+    def collect_nested(body_nodes, outer_prefix, nested_found):
+        for inner in body_nodes:
+            if isinstance(inner, _FUNCTION_NODES):
+                qual = f"{outer_prefix}.{inner.name}"
+                name = decorated_name(inner)
+                if name is not None:
+                    nested_found.append((qual, name, inner))
+                collect_nested(inner.body, qual, nested_found)
+            elif isinstance(inner, ast.ClassDef):
+                collect_nested(inner.body, f"{outer_prefix}.{inner.name}", nested_found)
+            else:
+                collect_nested(_inner_statements(inner), outer_prefix, nested_found)
+
+    nested_found = []
     for node in tree.body:
         if isinstance(node, _FUNCTION_NODES):
             name = decorated_name(node)
             if name is not None:
                 add(node.name, name)
+            collect_nested(node.body, node.name, nested_found)
         elif isinstance(node, ast.ClassDef) and node.name not in units:
             # Semantic Kernel plugins register decorated methods, not the
             # class. Each method is its own unit, keyed as the semantic
@@ -475,6 +507,17 @@ def tool_units(content):
                 name = decorated_name(method)
                 if name is not None:
                     units.setdefault(f"{node.name}.{method.name}", name)
+                collect_nested(method.body, f"{node.name}.{method.name}", nested_found)
+
+    # Disambiguate nested tools that share the same tool name as another tool
+    # in the same file so neither tool is lost silently.
+    name_counts = {}
+    for name in units.values():
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for _, name, _ in nested_found:
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for qual, name, _ in nested_found:
+        units.setdefault(qual, qual if name_counts.get(name, 0) > 1 else name)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -548,6 +591,15 @@ def _qualified(doc, name):
     elif not module:
         name = resolve_symbol(doc, name) or name
     return name.lower()
+
+
+def _is_browser_call(doc, call_name, relative_imports=frozenset(), import_graph=None):
+    """True for a Selenium or Playwright start, not one from the project's own module."""
+    if call_name.split(".", 1)[0] in relative_imports:
+        return False
+    qualified = _qualified(doc, call_name)
+    return qualified in _BROWSER_CALLS and not (
+        import_graph and import_graph.resolve_symbol(qualified))
 
 
 def _is_unsafe_load(doc, call):
@@ -1041,15 +1093,175 @@ def _aws_access_modes(content):
     return modes
 
 
+def _nested_tool_context(content, units):
+    """Return ``(call_owners, unit_lines)`` for nested tool units in ``units``."""
+    nested_keys = {u for u in units if u.count(".") >= 1}
+    if not nested_keys:
+        return {}, {}
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}, {}
+
+    call_owners = {}
+    unit_lines = {}
+
+    def walk_body(body_nodes, prefix, active_unit):
+        for node in body_nodes:
+            if isinstance(node, _FUNCTION_NODES):
+                qual = f"{prefix}.{node.name}"
+                next_unit = qual if qual in nested_keys else active_unit
+                if qual in nested_keys:
+                    unit_lines[qual] = node.lineno
+                walk_body(node.body, qual, next_unit)
+            elif isinstance(node, ast.ClassDef):
+                walk_body(node.body, f"{prefix}.{node.name}", active_unit)
+            else:
+                walk_body(_inner_statements(node), prefix, active_unit)
+                if active_unit is None:
+                    continue
+                for part in ast.iter_child_nodes(node):
+                    if isinstance(part, _STATEMENT_NODES):
+                        continue
+                    for child in ast.walk(part):
+                        if isinstance(child, ast.Call):
+                            call_owners[(_call_name(child.func), child.lineno)] = active_unit
+
+    for top in tree.body:
+        if isinstance(top, _FUNCTION_NODES):
+            walk_body(top.body, top.name, None)
+        elif isinstance(top, ast.ClassDef):
+            for member in top.body:
+                if isinstance(member, _FUNCTION_NODES):
+                    walk_body(member.body, f"{top.name}.{member.name}", None)
+
+    return call_owners, unit_lines
+
+
+#: How many calls a tool is followed through, as for JavaScript tools.
+MAX_HELPER_DEPTH = 3
+
+
+def _rebound_names(nodes):
+    """Names that *nodes* and everything inside them bind in any way."""
+    names = set()
+    for root in nodes:
+        for node in ast.walk(root):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+                names.add(node.id)
+            elif isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.ExceptHandler,
+                                   ast.MatchAs, ast.MatchStar)):
+                names.add(node.name)
+            elif isinstance(node, ast.MatchMapping):
+                names.add(node.rest)
+            elif isinstance(node, ast.arg):
+                names.add(node.arg)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names.update(a.asname or a.name.split(".", 1)[0] for a in node.names)
+    return names
+
+
+def _module_helpers(tree):
+    """``{name: node}`` for top-level functions whose name means nothing else in the file."""
+    functions = {}
+    other = set()
+
+    def collect(nodes, top):
+        for node in nodes:
+            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+                if top and isinstance(node, _FUNCTION_NODES) and node.name not in functions:
+                    functions[node.name] = node
+                else:
+                    other.add(node.name)
+                continue
+            inner = _inner_statements(node)
+            collect(inner, False)
+            other.update(_rebound_names([node] if not inner else [
+                part for part in ast.iter_child_nodes(node)
+                if not isinstance(part, _STATEMENT_NODES)]))
+
+    collect(tree.body, True)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Global):
+            other.update(node.names)
+    return {name: node for name, node in functions.items() if name not in other}
+
+
+def _helper_to_tools(content, units, max_depth=MAX_HELPER_DEPTH):
+    """``{helper: sorted tool names}`` for same-file helpers the tools call.
+
+    Follows calls by bare name to module-level functions, at most *max_depth*
+    deep. A name that is bound again, in the file or around the call, is not
+    the helper. Calls of a tool defined inside a function belong to that tool.
+    """
+    if not units:
+        return {}
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError):
+        return {}
+
+    helpers = _module_helpers(tree)
+    scopes = {}
+
+    def collect(nodes, prefix, outer):
+        for node in nodes:
+            if isinstance(node, _FUNCTION_NODES):
+                qual = f"{prefix}{node.name}"
+                scopes.setdefault(qual, []).append((node, outer))
+                collect(node.body, f"{qual}.", outer | _rebound_names([node.args, *node.body]))
+            elif isinstance(node, ast.ClassDef):
+                qual = f"{prefix}{node.name}"
+                scopes.setdefault(qual, []).extend(
+                    (m, outer) for m in node.body if isinstance(m, _FUNCTION_NODES))
+                collect(node.body, f"{qual}.", outer)
+            else:
+                collect(_inner_statements(node), prefix, outer)
+
+    collect(tree.body, "", frozenset())
+    tool_nodes = {id(node) for unit in units for node, _ in scopes.get(unit, ())}
+
+    def callees(function, outer):
+        hidden = outer | _rebound_names([function.args, *function.body])
+        found = []
+        pending = list(function.body)
+        while pending:
+            node = pending.pop()
+            if id(node) in tool_nodes:
+                continue
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id in helpers and node.func.id not in hidden):
+                found.append(node.func.id)
+            pending.extend(ast.iter_child_nodes(node))
+        return found
+
+    edges = {name: callees(node, frozenset()) for name, node in helpers.items()}
+    owners = {}
+    for unit, tool_name in units.items():
+        reached = {name for node, outer in scopes.get(unit, ()) for name in callees(node, outer)}
+        seen = {unit}
+        for _ in range(max_depth):
+            reached -= seen
+            seen |= reached
+            for name in reached:
+                if name not in units:
+                    owners.setdefault(name, set()).add(tool_name)
+            reached = {callee for name in reached for callee in edges[name]}
+    return {helper: sorted(names) for helper, names in owners.items()}
+
+
 def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
                       stripe_clients=frozenset(), relative_imports=frozenset(),
                       cloud_modes=None, http_modes=None, boto3_sessions=None,
-                      aws_modes=None):
+                      aws_modes=None, nested_call_owners=None, helper_tools=None,
+                      import_graph=None):
     """Capabilities of the shell, code, database, cloud, email, payment, messaging,
-    file and HTTP calls in bodies.
+    browser, file and HTTP calls in bodies.
 
-    A call in a tool's body carries that tool's identity. A call in any
-    other function or lambda carries none, so it is unattributed.
+    A call in a tool's body carries that tool's identity. A call in a
+    same-file helper that tools reach carries the identity of each of them,
+    with the line in the helper. A call in any other function or lambda
+    carries none, so it is unattributed.
     """
     caps = []
     ssh_imported = any(
@@ -1059,12 +1271,21 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
     email_imported = _email_imported(doc, relative_imports)
     stripe_imported = _stripe_imported(doc, relative_imports)
     for call in doc.calls:
-        tool = owning_tool(call, units)
+        nested_unit = (
+            nested_call_owners.get((call["name"], call.get("line")))
+            if nested_call_owners else None
+        )
+        tool = units.get(nested_unit) if nested_unit else owning_tool(call, units)
         if tool is None and not _in_function(call, lambdas):
             continue
+        owners = [tool] if tool is not None else (
+            (helper_tools or {}).get(call.get("function")) or [None])
+        start = len(caps)
         name = (resolve_symbol(doc, call["name"]) or call["name"]).lower()
-        identity = (make_tool_identity("tool", tool, framework, source_path=path)
-                    if tool is not None else None)
+        identities = [None if owner is None else
+                      make_tool_identity("tool", owner, framework, source_path=path)
+                      for owner in owners]
+        identity = identities[0]
         common = {"tool_identity": identity, "line": call.get("line")}
         if name in _CODE_EXEC or _is_unsafe_load(doc, call):
             caps.append(make_capability("code_exec", "Shell", framework, call["name"],
@@ -1115,6 +1336,10 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("messaging", "Messaging", framework,
                                         call["name"], confidence=0.9, risk_weight=1.0,
                                         access_mode="write", **common))
+        elif _is_browser_call(doc, call["name"], relative_imports, import_graph):
+            caps.append(make_capability("browser", "Browser", framework,
+                                        call["name"], confidence=0.9, risk_weight=1.5,
+                                        access_mode="execute", **common))
         elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
@@ -1125,14 +1350,18 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("external_apis", "External APIs", framework,
                                         call["name"], confidence=0.85,
                                         access_mode=mode, **common))
+        caps.extend({**cap, "tool_identity": other}
+                    for cap in caps[start:] for other in identities[1:])
     return caps
 
 
-def tool_records(units, doc):
+def tool_records(units, doc, unit_lines=None):
     """Tool entries for a parser's ``tools`` list, one per registered unit."""
+    unit_lines = unit_lines or {}
     return [{"name": name,
              "line": (doc.functions.get(unit) or doc.classes.get(unit)
-                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line"),
+                      or doc.classes.get(unit.split(".", 1)[0]) or {}).get("line")
+                     or unit_lines.get(unit),
              "evidence": "tool_function"} for unit, name in units.items()]
 
 
@@ -1145,10 +1374,12 @@ BODY_CAPABILITIES = frozenset({"shell_execution", "code_exec", "filesystem_acces
                                "package_manager", "external_apis"})
 
 
-def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None):
+def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=None,
+                       import_graph=None):
     """Add function-body capabilities and tool entries to one parser result, in place.
 
     ``units`` replaces :func:`tool_units` for a parser that finds its own.
+    ``import_graph`` tells a project's own ``selenium.py`` from the package.
     """
     if units is None:
         units = tool_units(content)
@@ -1156,6 +1387,7 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
         return parsed
     doc = build_semantic_document(path, content)
     lambdas, stripe_clients, relative_imports = _body_ast_context(doc, content)
+    nested_owners, nested_lines = _nested_tool_context(content, units)
     module_level = {c["name"] for c in doc.calls if not _in_function(c, lambdas)}
     kept = [c for c in parsed.get("capabilities") or []
             if c.get("tool_identity") or c.get("name") not in BODY_CAPABILITIES
@@ -1166,14 +1398,17 @@ def attach_tool_bodies(parsed, path, content, framework, as_names=False, units=N
                                  stripe_clients, relative_imports,
                                  _cloud_access_modes(content),
                                  _local_http_modes(content, doc, relative_imports),
-                                 boto3_sessions, _aws_access_modes(content))
+                                 boto3_sessions, _aws_access_modes(content),
+                                 nested_call_owners=nested_owners,
+                                 helper_tools=_helper_to_tools(content, units),
+                                 import_graph=import_graph)
         + _shared_connection_capabilities(content, doc, units, framework, path)
         + _shared_http_capabilities(content, doc, units, framework, path,
                                     relative_imports))
     tools = parsed.setdefault("tools", [])
     as_strings = as_names or any(isinstance(t, str) for t in tools)
     known = {t if isinstance(t, str) else t.get("name") for t in tools if t}
-    for record in tool_records(units, doc):
+    for record in tool_records(units, doc, nested_lines):
         if record["name"] not in known:
             tools.append(record["name"] if as_strings else record)
     return parsed
