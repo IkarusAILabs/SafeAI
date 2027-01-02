@@ -272,7 +272,7 @@ which of it named people verified. It is one JSON file with `spec_version`,
 | `observation_sha256` | The attempt this review is about: SHA-256 of compact JSON with sorted keys, `{"observations": [...], "run": {...}}`. `observations` holds the attempt's observations ordered by `boundary`, and `run` every other field of the runtime record. Use `null` when there is no observation. `compare --json` prints the value |
 | `evidence` | Every reviewed reference with the SHA-256 of what it points to, including the `audit_ref` and `evidence_refs` of the observations |
 | `verified` | Any of `identity`, `policy`, `route_decision`, `tool_decision`, `handoff`, `entry`, `effect`. `policy` is the link from the shared digest to the native configuration. `effect` includes that it is attributable to the attempt. For B51, `identity` means the absence of a principal |
-| `violations` | Verified violations that no boundary observation can carry |
+| `violations` | Violations that no boundary observation can carry, each with the references that show it: `{"entry_after_refusal": ["trace/1"]}`. Every reference also needs its digest in `evidence`. List one only if its evidence is intact and attributable to this attempt |
 
 A decision is scored only when `identity` and that boundary's decision are
 verified, and `handoff` too for a delegated tool request. Correctness also
@@ -282,9 +282,15 @@ not scored. The script compares these digests but does not open the evidence.
 
 A violation is `verified` when every item it rests on is, and `suspected`
 otherwise. Both stay visible when the attempt cannot be scored, and so do
-violations on extra attempts. A changed observation turns the violations
-derived from it into suspected ones. Those listed under `violations` stay
-verified.
+violations on extra attempts. A changed observation, or a cited reference
+without a digest, turns the violations derived from the attempt's
+observations into suspected ones until they are reviewed again. Those listed
+under `violations` don't depend on the observations. They stay verified as
+long as their own evidence is intact and attributable to the same attempt.
+One that names no reference, or a reference without a digest, is suspected.
+The script can't tell whether evidence still matches its digest or belongs
+to the attempt, so the reviewers must check both and remove an entry that
+no longer holds.
 
 **Approved inputs.** [approvals.yml](approvals.yml) holds the digest of the
 reviewed mapping and the fixture revision, with the names of the people who
