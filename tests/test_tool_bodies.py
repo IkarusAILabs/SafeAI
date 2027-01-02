@@ -1841,3 +1841,66 @@ def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
         f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
     entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
     assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]
+
+def test_clickhouse_connect_client_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        import clickhouse_connect
+        from agents import function_tool
+
+        @function_tool
+        def query(sql: str):
+            client = clickhouse_connect.get_client(host="localhost")
+            return client.query(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_clickhouse_connect_async_client_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        from clickhouse_connect import get_async_client
+        from agents import function_tool
+
+        @function_tool
+        async def query(sql: str):
+            client = await get_async_client(host="localhost")
+            return await client.query(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_clickhouse_connect_module_client_used_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        import clickhouse_connect
+        from agents import function_tool
+
+        client = clickhouse_connect.get_client(host="localhost")
+
+        @function_tool
+        def query(sql: str):
+            return client.query(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_clickhouse_connect_import_without_call_gives_no_access(tmp_path):
+    report = _scan(tmp_path, """
+        import clickhouse_connect
+        from agents import function_tool
+
+        @function_tool
+        def greet(name: str) -> str:
+            return f"hello {name}"
+    """)
+    assert _attributed(report) == {}
+
+
+def test_local_clickhouse_module_is_not_reported_as_database(tmp_path):
+    report = _scan(tmp_path, """
+        from app.clickhouse_connect import get_client
+        from agents import function_tool
+
+        @function_tool
+        def query(sql: str):
+            return get_client().query(sql)
+    """)
+    assert _attributed(report) == {}
