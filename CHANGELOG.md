@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Snowflake connections are recognised as database access**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)).
+  `snowflake.connector.connect()` (both inside a tool body and via a
+  module-level connection used by a tool) now reports `databases: write`,
+  while unused imports and local modules with a similar name are ignored.
+  Existing baselines can show new access once.
 - **smolagents `PythonInterpreterTool` is recognised as code execution**
   ([#693](https://github.com/IkarusAILabs/SafeAI/issues/693)). `smolagents` now
   maps `PythonInterpreterTool` (including aliased, module-attribute, and

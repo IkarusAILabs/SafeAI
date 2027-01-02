@@ -2098,3 +2098,67 @@ def test_a_name_ending_in_os_is_not_the_os_module(tmp_path, call):
             return {call}
     """)
     assert _attributed(report) == {}
+
+
+def test_snowflake_connect_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        import snowflake.connector
+        from agents import function_tool
+
+        @function_tool
+        def query(sql: str):
+            conn = snowflake.connector.connect(account="acct")
+            return conn.cursor().execute(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_snowflake_from_import_connect_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        from snowflake.connector import connect
+        from agents import function_tool
+
+        @function_tool
+        def query(sql: str):
+            conn = connect(account="acct")
+            return conn.cursor().execute(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_snowflake_module_connection_used_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        import snowflake.connector
+        from agents import function_tool
+
+        conn = snowflake.connector.connect(account="acct")
+
+        @function_tool
+        def query(sql: str):
+            return conn.cursor().execute(sql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_snowflake_import_without_call_gives_no_access(tmp_path):
+    report = _scan(tmp_path, """
+        import snowflake.connector
+        from agents import function_tool
+
+        @function_tool
+        def greet(name: str) -> str:
+            return f"hello {name}"
+    """)
+    assert _attributed(report) == {}
+
+
+def test_local_snowflake_module_is_not_reported_as_database(tmp_path):
+    report = _scan(tmp_path, """
+        from app.snowflake.connector import connect
+        from agents import function_tool
+
+        @function_tool
+        def query(sql: str):
+            return connect().execute(sql)
+    """)
+    assert _attributed(report) == {}
