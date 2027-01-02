@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (both inside a tool body and via a module-level client used by a tool) now
   report `databases: write`, while unused imports and local modules with a
   similar name are ignored. Existing baselines can show new access once.
+- **More file-changing calls count as a tool's filesystem access**
+  ([#701](https://github.com/IkarusAILabs/SafeAI/issues/701)). `os.replace`,
+  `os.makedirs`, `os.symlink` and `os.link` are now reported as `write`, and
+  `os.chmod`, `os.chown` and `os.truncate` as `mutate`, including when they
+  are imported with `from os import ...`. `str.replace(...)` is still not
+  file access. Existing baselines can show new access once. A variable whose
+  name ends in "os", as in `photos.remove(...)`, is no longer taken for `os`.
+
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,

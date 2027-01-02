@@ -263,7 +263,8 @@ def is_file_call(name):
     """
     name = str(name or "").lower()
     return (name.rsplit(".", 1)[-1] == "open"
-            or any(s in name for s in ("pathlib", "os.remove", "os.write")))
+            or "pathlib" in name
+            or any(s in "." + name for s in (".os.remove", ".os.write")))
 
 
 def dedupe_capabilities(caps):

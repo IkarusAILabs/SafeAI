@@ -1904,3 +1904,67 @@ def test_local_clickhouse_module_is_not_reported_as_database(tmp_path):
             return get_client().query(sql)
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize(("call", "mode"), [
+    ("os.replace(src, dst)", "write"),
+    ("os.makedirs(path, exist_ok=True)", "write"),
+    ("os.symlink(src, dst)", "write"),
+    ("os.link(src, dst)", "write"),
+    ("os.chmod(path, 0o777)", "mutate"),
+    ("os.chown(path, 0, 0)", "mutate"),
+    ("os.truncate(path, 0)", "mutate"),
+])
+def test_more_os_file_calls_belong_to_the_tool(tmp_path, call, mode):
+    report = _scan(tmp_path, f"""
+        import os
+        from langchain.tools import tool
+
+        @tool
+        def change(path, src, dst):
+            {call}
+    """)
+    assert _attributed(report) == {"tool:change": {"filesystem_access": mode}}
+
+
+@pytest.mark.parametrize(("imports", "call", "mode"), [
+    ("from os import chmod", "chmod(path, 0o777)", "mutate"),
+    ("from os import makedirs as make", "make(path, exist_ok=True)", "write"),
+    ("import os as system", "system.truncate(path, 0)", "mutate"),
+])
+def test_os_file_calls_through_aliases_keep_their_mode(tmp_path, imports, call, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def change(path):
+            {call}
+    """)
+    assert _attributed(report) == {"tool:change": {"filesystem_access": mode}}
+
+
+def test_text_replace_is_not_a_file_change(tmp_path):
+    report = _scan(tmp_path, """
+        from langchain.tools import tool
+
+        @tool
+        def tidy(text):
+            return text.replace("a", "b")
+    """)
+    assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize("call", [
+    "photos.remove(x)", "pos.replace(x, 'b')", "videos.link(x)",
+])
+def test_a_name_ending_in_os_is_not_the_os_module(tmp_path, call):
+    report = _scan(tmp_path, f"""
+        from agents import function_tool
+        from app import photos, pos, videos
+
+        @function_tool
+        def act(x: str) -> str:
+            return {call}
+    """)
+    assert _attributed(report) == {}
