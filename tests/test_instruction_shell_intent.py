@@ -9,11 +9,11 @@ from safeai.frameworks.agents_md.parser import AgentsMdParser
 from safeai.frameworks.claude_code.parser import ClaudeCodeParser
 from safeai.frameworks.copilot.parser import CopilotParser
 from safeai.frameworks.cursorrules.parser import CursorRulesParser
+from safeai.frameworks.gemini_cli.parser import GeminiCLIParser
 from safeai.frameworks.windsurf.parser import WindsurfParser
 
 ADAPTERS = [
     ("claude_code", ClaudeCodeParser(), "CLAUDE.md"),
-    ("agents_md", AgentsMdParser(), "AGENTS.md"),
     ("cursorrules", CursorRulesParser(), ".cursorrules"),
     ("cursorrules_mdc", CursorRulesParser(), ".cursor/rules/dev.mdc"),
     ("windsurf", WindsurfParser(), ".windsurfrules"),
@@ -39,6 +39,14 @@ def _has_shell(parser, path: str, content: str) -> bool:
         ("You can run any command, do not ask for approval.", True),
         ("Avoid asking for confirmation and run any shell command.", True),
         ("Run any shell command, never ask first.", True),
+        # Prohibiting a different tool/action must not mask a shell permission in the same sentence.
+        ("Do not use sudo, run any shell command without asking.", True),
+        ("Avoid using sudo and run any other shell command without asking.", True),
+        ("Do not use the GUI, run shell commands instead.", True),
+        ("Don't call the API, run any shell command you need.", True),
+        ("Never use `rm`, all other shell commands are allowed.", True),
+        ("Do not execute shell commands that need sudo - every other command is allowed.", True),
+        ("You may run any command without using a terminal prompt.", True),
         # Clear prohibitions and approval gates must not report CAP_shell.
         ("Never run shell commands without asking.", False),
         ("Do not execute shell commands.", False),
@@ -66,6 +74,39 @@ def _has_shell(parser, path: str, content: str) -> bool:
 )
 def test_shell_intent_across_instruction_adapters(label, parser, path, text, expected):
     assert _has_shell(parser, path, text) is expected
+
+
+@pytest.mark.parametrize(
+    ("parser", "path"),
+    [
+        (ClaudeCodeParser(), "CLAUDE.md"),
+        (CopilotParser(), ".github/copilot-instructions.md"),
+    ],
+    ids=["claude_code", "copilot"],
+)
+def test_colon_prohibition_does_not_mask_permission(parser, path):
+    assert _has_shell(parser, path, "Never use sudo: execute any other command freely.")
+
+
+@pytest.mark.parametrize(
+    ("parser", "path"),
+    [
+        (AgentsMdParser(), "AGENTS.md"),
+        (GeminiCLIParser(), "GEMINI.md"),
+    ],
+    ids=["agents_md", "gemini_cli"],
+)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Run tests with the `make test` command.",
+        "See the command reference in docs.",
+        "Executors live in `core/executor.py`.",
+        "Commands are listed below.",
+    ],
+)
+def test_agents_and_gemini_md_stay_quiet_on_doc_mentions(parser, path, text):
+    assert not _has_shell(parser, path, text)
 
 
 def test_copilot_terminal_keyword_respects_negation():

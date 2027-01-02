@@ -10,12 +10,54 @@ import re
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
 from safeai.frameworks import register_parser
-from safeai.frameworks._instruction_intent import grants_shell_access
+
+_SHELL_PERMISSION_RE = re.compile(
+    r"(?:"
+    r"\b(?:allow(?:ed)?|permit(?:ted)?|authori[sz]ed|can|may|auto[- ]approv(?:e|ed)|always\s+allow)"
+    r"(?:\s+\w+){0,3}\s+(?:to\s+)?(?:run|exec(?:ute)?|invoke|use)"
+    r"\s+(?:any\s+|arbitrary\s+|all\s+|unrestricted\s+)?"
+    r"(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
+    r"|\b(?:run|exec(?:ute)?|invoke)\s+(?:any|arbitrary|all|unrestricted)\s+"
+    r"(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
+    r"|\b(?:run|exec(?:ute)?|invoke)\s+(?:shell|bash|zsh|terminal|cli|system)\s+commands?"
+    r"\s+(?:without\s+(?:asking|approval|confirmation|prompting)|freely|directly|autonomously)\b"
+    r"|\b(?:unrestricted|full|direct|autonomous)\s+(?:shell|bash|terminal|command)\s+"
+    r"(?:access|execution|permissions?)\b"
+    r"|\b(?:always\s+allow|auto[- ]approve)\s+(?:shell|bash|terminal|command)"
+    r"(?:\s+(?:access|execution|commands?))?\b"
+    r"|\b(?:allow(?:ed)?|enable(?:d)?|grant(?:ed)?)\s+(?:unrestricted\s+|full\s+)?"
+    r"(?:shell|command)\s+(?:access|execution)\b"
+    r"|\b(?:feel\s+free\s+to|always|(?:do\s+not|don't|never)\s+hesitate\s+to)\s+"
+    r"(?:run|exec(?:ute)?|invoke|use)\s+(?:any\s+|all\s+)?"
+    r"(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
+    r"|\b(?:allowed\s+to|can|may)\s+use\s+(?:the\s+|a\s+)?(?:shell|bash|zsh|terminal)\b"
+    r"|\b(?:run|exec(?:ute)?)\s+whatever\s+(?:\w+\s+)?commands?\b"
+    # A ban on asking first is a permission, not a prohibition.
+    r"|\b(?:do\s+not|don't|never|no\s+need\s+to)\s+(?:stop\s+to\s+)?(?:ask|wait|prompt|confirm)\b"
+    r"[^.;!?\n]*\b(?:before|when|to)\s+(?:you\s+)?(?:run|exec(?:ut(?:e|ing))?|running|invok(?:e|ing))\s+"
+    r"(?:any\s+|a\s+)?(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?commands?\b"
+    r")",
+    re.IGNORECASE,
+)
+_NEGATION_PREFIX_RE = re.compile(
+    r"\b(?:do\s+not|don't|never|must\s+not|cannot|can't|not\s+allowed\s+to|"
+    r"prohibited\s+from|forbidden\s+to|ask(?:\s+\w+){0,3}\s+before)\b|\bnot\s*$",
+    re.IGNORECASE,
+)
 
 
 def _has_shell_permission(text: str) -> bool:
-    """Return True when *text* grants or ambiguously mentions shell access."""
-    return grants_shell_access(text, include_terminal=True)
+    """Return True only when *text* grants permission to run shell commands."""
+    for line in text.splitlines():
+        for m in _SHELL_PERMISSION_RE.finditer(line):
+            prefix = line[:m.start()]
+            # Split at sentence boundaries so an earlier prohibition doesn't mask a later grant.
+            clause = re.split(r"[.;!?]", prefix)[-1]
+            # The permission match can begin at "allowed" in "not allowed to".
+            if _NEGATION_PREFIX_RE.search(clause):
+                continue
+            return True
+    return False
 
 
 _FILESYSTEM_RE = re.compile(r"\b(?:file|filesystem)\b|read.*file|write.*file", re.IGNORECASE)

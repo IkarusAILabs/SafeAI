@@ -23,7 +23,7 @@ _SHELL_WITH_TERMINAL_RE = re.compile(
 )
 
 _CLAUSE_SPLIT_RE = re.compile(
-    r"\r?\n|(?<=[.!?])\s+|\s*;\s*|\s*,\s+(?=(?:but|however|although|though)\b)",
+    r"\r?\n|(?<=[.!?])\s+|\s*[;:,]\s*|\s+[-–—]+\s+|\s+\band\b\s+",
     re.IGNORECASE,
 )
 _LEADING_MD_RE = re.compile(r"^(?:[>#*\-+]|\d+\.)\s+")
@@ -42,16 +42,19 @@ _EXEC_VERB = (
     r"(?:run(?:ning)?|exec(?:ut(?:e|ing))?|us(?:e|ing)|invok(?:e|ing)|"
     r"call(?:ing)?|spawn(?:ing)?|launch(?:ing)?|access(?:ing)?|open(?:ing)?)"
 )
+_SHELL_TARGET = (
+    r"(?:(?:any|a|an|the|all|arbitrary|unrestricted|direct|raw)\s+)?"
+    r"(?:(?:shell|bash|zsh|terminal|cli|system)\s+)?"
+    r"(?:shell|bash|zsh|terminal|subprocess|commands?|exec(?:ution)?)"
+)
 
 _PROHIBITED_SHELL_RE = re.compile(
-    rf"\b{_NEG_WORD}\s+{_SAFE_ADVERBS}{_EXEC_VERB}\b"
+    rf"\b{_NEG_WORD}\s+{_SAFE_ADVERBS}{_EXEC_VERB}\s+{_SHELL_TARGET}\b"
     r"|\bno\s+(?:shell|bash|zsh|command|exec(?:ution)?|terminal|subprocess)\s+"
     r"(?:access|execution|commands?|calls?|tools?|permissions?)\b"
     r"|\b(?:shell|bash|zsh|command|exec(?:ution)?|terminal|subprocess)"
     r"(?:\s+(?:access|execution|commands?|calls?|tools?|permissions?))?\s+"
-    r"(?:is|are)\s+(?:forbidden|prohibited|disallowed|disabled|not\s+allowed|not\s+permitted)\b"
-    r"|\bwithout\s+(?:running|executing|using|invoking|calling)\s+"
-    r"(?:any\s+|a\s+|the\s+)?(?:shell|bash|zsh|commands?|exec|terminal|subprocess)\b",
+    r"(?:is|are)\s+(?:forbidden|prohibited|disallowed|disabled|not\s+allowed|not\s+permitted)\b",
     re.IGNORECASE,
 )
 
