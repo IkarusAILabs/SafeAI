@@ -51,6 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the same name is not reported. Existing baselines can show new
   access once.
 
+- **Shared clients and connections are linked to tools that use them through a helper**
+  ([#694](https://github.com/IkarusAILabs/SafeAI/issues/694)). A
+  `requests.Session()`, another HTTP client or a database connection opened at
+  the top of a file is now followed through same-file helper functions, and to
+  tools defined inside a function. The access is reported with the line in the
+  helper. A parameter or local variable with the same name still gives no
+  access. Existing baselines can show new access once.
+
 ### Fixed
 
 - **aiohttp requests that send data are reported as write access**
