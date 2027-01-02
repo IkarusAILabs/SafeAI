@@ -191,11 +191,16 @@ _STRIPE_CALLS = frozenset(
 )
 
 
+def _is_file_change(name, calls):
+    """Whether *name* is one of *calls*: ``photos.remove`` is not ``os.remove``."""
+    return any(s in name if s.startswith(".") else "." + s in "." + name for s in calls)
+
+
 def _file_mode(name, call):
     """``mutate``, ``write`` or ``read`` for a file call, from its name and open mode."""
-    if any(s in name for s in _MUTATE_FILE):
+    if _is_file_change(name, _MUTATE_FILE):
         return "mutate"
-    if any(s in name for s in _WRITE_FILE):
+    if _is_file_change(name, _WRITE_FILE):
         return "write"
     if _last(name) == "open":
         args = call.get("args") or []
@@ -1341,7 +1346,7 @@ def body_capabilities(doc, units, framework, path, lambdas=frozenset(),
             caps.append(make_capability("browser", "Browser", framework,
                                         call["name"], confidence=0.9, risk_weight=1.5,
                                         access_mode="execute", **common))
-        elif is_file_call(name) or any(s in name for s in _MUTATE_FILE + _WRITE_FILE):
+        elif is_file_call(name) or _is_file_change(name, _MUTATE_FILE + _WRITE_FILE):
             caps.append(make_capability("filesystem_access", "Filesystem", framework,
                                         call["name"], confidence=0.85, risk_weight=1.2,
                                         access_mode=_file_mode(name, call), **common))

@@ -1808,3 +1808,18 @@ def test_text_replace_is_not_a_file_change(tmp_path):
             return text.replace("a", "b")
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize("call", [
+    "photos.remove(x)", "pos.replace(x, 'b')", "videos.link(x)",
+])
+def test_a_name_ending_in_os_is_not_the_os_module(tmp_path, call):
+    report = _scan(tmp_path, f"""
+        from agents import function_tool
+        from app import photos, pos, videos
+
+        @function_tool
+        def act(x: str) -> str:
+            return {call}
+    """)
+    assert _attributed(report) == {}
