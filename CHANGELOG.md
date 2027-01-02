@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   access. A project's own module with the same name is not reported. Existing
   baselines can show new access once.
 
+- **Elasticsearch is linked to the tool that uses it**
+  ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)). A client
+  opened in a tool body (or at the top of the file and used in a tool) with
+  `elasticsearch.Elasticsearch(...)` or `AsyncElasticsearch(...)` is now
+  reported as that tool's `databases: write` access. A project's own module
+  with the same name is not reported. Existing baselines can show new
+  access once.
+
 ### Fixed
 
 - **aiohttp requests that send data are reported as write access**

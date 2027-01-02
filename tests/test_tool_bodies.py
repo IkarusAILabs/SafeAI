@@ -531,6 +531,9 @@ def test_database_connection_belongs_to_the_tool(tmp_path, imports, call):
     ("import redis.asyncio as redis", "redis.from_url(url)"),
     ("from redis.asyncio import Redis", "Redis.from_url(url)"),
     ("from supabase import acreate_client", "acreate_client(url, key)"),
+    ("import elasticsearch", "elasticsearch.Elasticsearch(url)"),
+    ("from elasticsearch import Elasticsearch", "Elasticsearch(url)"),
+    ("from elasticsearch import AsyncElasticsearch", "AsyncElasticsearch(url)"),
 ])
 def test_supabase_bigquery_redis_connection_belongs_to_the_tool(tmp_path, imports, call):
     report = _scan(tmp_path, f"""
@@ -580,6 +583,36 @@ def test_local_supabase_bigquery_and_redis_modules_are_not_database_access(tmp_p
     surface = _surface(report)
     assert "tool:local-only" not in surface or "databases" not in surface["tool:local-only"]
     assert surface.get("tool:real-only", {}).get("databases") == "write"
+
+
+def test_elasticsearch_top_level_and_import_only(tmp_path):
+    report = _scan(tmp_path, """
+        from elasticsearch import Elasticsearch
+        from langchain.tools import tool
+
+        client = Elasticsearch("http://localhost:9200")
+
+        @tool
+        def remove_entry(entry_id):
+            return client.delete(index="notes", id=entry_id)
+
+        @tool
+        def greet(name):
+            return f"hello {name}"
+    """)
+    assert _attributed(report) == {"tool:remove-entry": {"databases": "write"}}
+
+
+def test_elasticsearch_import_without_call_is_no_access(tmp_path):
+    report = _scan(tmp_path, """
+        from elasticsearch import Elasticsearch
+        from langchain.tools import tool
+
+        @tool
+        def greet(name):
+            return f"hello {name}"
+    """)
+    assert _attributed(report) == {}
 
 
 def test_database_access_found_by_a_parser_is_kept(tmp_path):
