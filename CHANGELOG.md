@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **More file-changing calls count as a tool's filesystem access**
+  ([#701](https://github.com/IkarusAILabs/SafeAI/issues/701)). `os.replace`,
+  `os.makedirs`, `os.symlink` and `os.link` are now reported as `write`, and
+  `os.chmod`, `os.chown` and `os.truncate` as `mutate`, including when they
+  are imported with `from os import ...`. `str.replace(...)` is still not
+  file access. Existing baselines can show new access once.
+
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,

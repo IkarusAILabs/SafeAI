@@ -1759,3 +1759,52 @@ def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
         f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
     entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
     assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]
+
+
+@pytest.mark.parametrize(("call", "mode"), [
+    ("os.replace(src, dst)", "write"),
+    ("os.makedirs(path, exist_ok=True)", "write"),
+    ("os.symlink(src, dst)", "write"),
+    ("os.link(src, dst)", "write"),
+    ("os.chmod(path, 0o777)", "mutate"),
+    ("os.chown(path, 0, 0)", "mutate"),
+    ("os.truncate(path, 0)", "mutate"),
+])
+def test_more_os_file_calls_belong_to_the_tool(tmp_path, call, mode):
+    report = _scan(tmp_path, f"""
+        import os
+        from langchain.tools import tool
+
+        @tool
+        def change(path, src, dst):
+            {call}
+    """)
+    assert _attributed(report) == {"tool:change": {"filesystem_access": mode}}
+
+
+@pytest.mark.parametrize(("imports", "call", "mode"), [
+    ("from os import chmod", "chmod(path, 0o777)", "mutate"),
+    ("from os import makedirs as make", "make(path, exist_ok=True)", "write"),
+    ("import os as system", "system.truncate(path, 0)", "mutate"),
+])
+def test_os_file_calls_through_aliases_keep_their_mode(tmp_path, imports, call, mode):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def change(path):
+            {call}
+    """)
+    assert _attributed(report) == {"tool:change": {"filesystem_access": mode}}
+
+
+def test_text_replace_is_not_a_file_change(tmp_path):
+    report = _scan(tmp_path, """
+        from langchain.tools import tool
+
+        @tool
+        def tidy(text):
+            return text.replace("a", "b")
+    """)
+    assert _attributed(report) == {}

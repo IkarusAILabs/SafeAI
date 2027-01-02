@@ -178,9 +178,10 @@ _EMAIL_CALLS = frozenset({
 })
 
 
-_MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "shutil.rmtree", ".unlink", ".rmdir")
-_WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "shutil.copy",
-               "shutil.move", ".rename")
+_MUTATE_FILE = ("os.remove", "os.unlink", "os.rmdir", "os.chmod", "os.chown", "os.truncate",
+                "shutil.rmtree", ".unlink", ".rmdir")
+_WRITE_FILE = (".write_text", ".write_bytes", ".mkdir", ".touch", "os.write", "os.makedirs",
+               "os.replace", "os.symlink", "os.link", "shutil.copy", "shutil.move", ".rename")
 _HTTP_MODES = {"get": "read", "head": "read", "options": "read", "post": "write", "put": "write",
                "patch": "write", "delete": "mutate"}
 _STRIPE_CALLS = frozenset(
