@@ -1,0 +1,71 @@
+name: "Independent evaluation result"
+description: "Report a test, reproduction or review that you carried out, whatever the outcome."
+title: "[Evaluation] "
+labels: ["evaluation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing SafeAI. For one of the blind studies ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375) to [#378](https://github.com/IkarusAILabs/SafeAI/issues/378)), do **not** use this form: labels must stay private until they are scored.
+
+        Remove user names, private paths, private source code, credentials and production details before you post.
+  - type: input
+    id: version
+    attributes:
+      label: "Project version or commit"
+      description: "Output of `safeai --version`."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: "Operating system and environment"
+      description: "Operating system and version, language version, and anything else that matters."
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: "Test scenario"
+      description: "What you tested and why."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected result"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Actual result"
+      description: "Include failures and anything unexpected."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Commands and inputs that someone else can repeat."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Supporting evidence"
+      description: "Shortened output, or a link to public data."
+  - type: textarea
+    id: limitations
+    attributes:
+      label: "Known limitations"
+      description: "What your test does not show."
+    validations:
+      required: true
+  - type: textarea
+    id: interests
+    attributes:
+      label: "Conflicts of interest"
+      description: "For example, work on this project or on a competing product. Write \"None\" if there are none."
+    validations:
+      required: true

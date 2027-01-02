@@ -1,0 +1,24 @@
+name: "Documentation improvement"
+description: "Something in the documentation is wrong, missing or hard to understand."
+title: "[Docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: "Page or file"
+      description: "A link or a file name."
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What is wrong or missing?"
+      description: "What were you trying to find out?"
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: "Suggested wording or change"
+      description: "Optional. A rough draft is fine."

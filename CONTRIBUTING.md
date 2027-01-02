@@ -22,6 +22,35 @@ Our mission: **The lightweight, open-source Static AI Capability & Risk Analyzer
 
 ---
 
+## What SafeAI does, and what it does not claim
+
+SafeAI reads an agent's source code and configuration, without running it, and shows what the agent could do and what changed. It does not watch running agents, see live permissions, or certify that an agent is safe. See [Limitations](./docs/reference/LIMITATIONS.md).
+
+## Ways to take part
+
+You don't have to write code.
+
+| You are… | You could… |
+|---|---|
+| **A developer** | Take a [starter task](https://github.com/IkarusAILabs/SafeAI/issues/1), or add a framework, rule or capability ([guides](./docs/guides)) |
+| **A security researcher** | Look for authority that SafeAI misses, or join the [discussion on a model for agent authority](https://github.com/IkarusAILabs/SafeAI/discussions/710) |
+| **An academic researcher** | Review or label for a [pre-registered study](https://github.com/IkarusAILabs/SafeAI/issues/712), or propose one |
+| **A tester** | Scan a real project and [tell us what was wrong or missing](https://github.com/IkarusAILabs/SafeAI/issues/713) |
+| **A technical writer** | Improve a page that confused you |
+| **A practitioner** | [Run SafeAI on your pull requests for a month](https://github.com/IkarusAILabs/SafeAI/issues/379) and say whether it helped |
+
+| You want to… | Go to |
+|---|---|
+| Ask a technical question | [Discussions, Q&A](https://github.com/IkarusAILabs/SafeAI/discussions/categories/q-a) |
+| Discuss a research idea | [Discussions, Ideas](https://github.com/IkarusAILabs/SafeAI/discussions/categories/ideas). Once it is concrete, use the *Research contribution* form |
+| Report a bug or a false positive | The [issue forms](https://github.com/IkarusAILabs/SafeAI/issues/new/choose) |
+| Report a test or a reproduction | The *Independent evaluation result* form |
+| Report a vulnerability | [SECURITY.md](./SECURITY.md), never a public issue |
+
+SafeAI is part of the [Ikarus Open Research Community](./docs/community/README.md). Its [governance page](./docs/community/GOVERNANCE.md) covers credit, conflicts of interest and how a proposal becomes a decision.
+
+---
+
 ## Quick Start for Contributors
 
 ```bash

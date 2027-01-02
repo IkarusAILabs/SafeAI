@@ -1,0 +1,40 @@
+name: "Framework or integration proposal"
+description: "Ask for, or offer, support for an agent framework that SafeAI does not read well yet."
+title: "[Integration] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: framework
+    attributes:
+      label: "Framework or product, and its version"
+      description: "Link to its documentation."
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: "Who needs this, and for what?"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: "Small public or invented example"
+      description: "No private code."
+    validations:
+      required: true
+  - type: textarea
+    id: interests
+    attributes:
+      label: "Your relation to the framework"
+      description: "For example user, maintainer or vendor."
+  - type: dropdown
+    id: help
+    attributes:
+      label: "Would you like to work on it?"
+      options:
+        - "Yes, I can open a pull request"
+        - "Yes, with some guidance"
+        - "No, I am only suggesting it"
+    validations:
+      required: true
