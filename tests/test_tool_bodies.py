@@ -2098,3 +2098,59 @@ def test_a_name_ending_in_os_is_not_the_os_module(tmp_path, call):
             return {call}
     """)
     assert _attributed(report) == {}
+
+
+@pytest.mark.parametrize("imports,call", [
+    ("import cassandra.cluster", 'cassandra.cluster.Cluster(["127.0.0.1"])'),
+    ("from cassandra.cluster import Cluster", 'Cluster(["127.0.0.1"])'),
+])
+def test_cassandra_cluster_in_tool_reports_database_write(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from agents import function_tool
+
+        @function_tool
+        def query(cql: str):
+            cluster = {call}
+            session = cluster.connect("demo")
+            return session.execute(cql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_cassandra_module_cluster_used_in_tool_reports_database_write(tmp_path):
+    report = _scan(tmp_path, """
+        import cassandra.cluster
+        from agents import function_tool
+
+        cluster = cassandra.cluster.Cluster(["127.0.0.1"])
+
+        @function_tool
+        def query(cql: str):
+            return cluster.connect("demo").execute(cql)
+    """)
+    assert _attributed(report) == {"tool:query": {"databases": "write"}}
+
+
+def test_cassandra_import_without_call_gives_no_access(tmp_path):
+    report = _scan(tmp_path, """
+        import cassandra.cluster
+        from agents import function_tool
+
+        @function_tool
+        def greet(name: str) -> str:
+            return f"hello {name}"
+    """)
+    assert _attributed(report) == {}
+
+
+def test_local_cassandra_module_is_not_reported_as_database(tmp_path):
+    report = _scan(tmp_path, """
+        from app.cassandra.cluster import Cluster
+        from agents import function_tool
+
+        @function_tool
+        def query(cql: str):
+            return Cluster(["127.0.0.1"]).connect("demo").execute(cql)
+    """)
+    assert _attributed(report) == {}
