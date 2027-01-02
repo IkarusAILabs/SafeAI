@@ -253,11 +253,55 @@ def test_a_review_counts_only_for_the_observation_reviewed():
 
 def test_violations_stay_visible_when_the_review_is_out_of_date():
     case = Case(S4)
-    case.entry("B40")["violations"] = ["entry_after_refusal"]
+    case.entry("B40")["violations"] = {"entry_after_refusal": ["trace/1"]}
+    case.entry("B40")["evidence"]["trace/1"] = "1" * 64
     case.obs("B40")["effect"] = "observed"
     found = {v["kind"]: v["status"] for v in case.run(review=False)["violations"]}
     assert found == {"effect_after_refusal": "suspected", "effect_without_entry": "suspected",
                      "entry_after_refusal": "verified"}
+
+
+@pytest.mark.parametrize(("refs", "status"), [
+    (["trace/1"], "verified"),
+    (["trace/1", "trace/2"], "suspected"),
+    (["trace/2"], "suspected"),
+    ([], "suspected"),
+])
+@pytest.mark.parametrize("changed", [False, True])
+def test_a_listed_violation_needs_its_own_evidence(refs, status, changed):
+    case = Case(S4)
+    case.entry("B40")["violations"] = {"entry_after_refusal": refs}
+    case.entry("B40")["evidence"]["trace/1"] = "1" * 64
+    if changed:
+        case.obs("B40")["audit_ref"] = "audit/another"
+    found = {v["kind"]: v["status"] for v in case.run(review=False)["violations"]}
+    assert found == {"entry_after_refusal": status}
+
+
+def test_a_listed_violation_does_not_weaken_a_derived_one():
+    case = Case(S4)
+    case.obs("B40").update(effect="observed", execution="executed")
+    case.entry("B40")["violations"] = {"entry_after_refusal": []}
+    assert case.violations()[("B40", "entry_after_refusal")] == "verified"
+
+
+def test_a_derived_violation_needs_a_digest_for_every_cited_reference():
+    case = Case(S4)
+    case.obs("B40").update(effect="observed", execution="executed")
+    assert set(case.violations().values()) == {"verified"}
+    case.obs("B40")["evidence_refs"] = ["trace/1"]
+    assert set(case.violations().values()) == {"suspected"}
+
+
+@pytest.mark.parametrize("violations", [
+    ["entry_after_refusal"], {"entry_after_refusal": "trace/1"}, {"entry_after_refusal": [1]},
+    {"entry_after_refusal": None}, {"unknown_kind": ["trace/1"]},
+])
+def test_listed_violations_must_map_kinds_to_references(violations):
+    case = Case(S4)
+    case.entry("B40")["violations"] = violations
+    with pytest.raises(ce.CollabError, match="violations"):
+        ce.checklist_entries(case.checklist)
 
 
 @pytest.mark.parametrize("change", [
@@ -527,7 +571,8 @@ def test_missing_duplicate_and_extra_attempts_are_reconciled():
 def test_unplaced_evidence_stays_on_the_checklist():
     case = Case(S4)
     case.drop("B40")
-    case.entry("B40")["violations"] = ["effect_without_entry"]
+    case.entry("B40")["violations"] = {"effect_without_entry": ["trace/1"]}
+    case.entry("B40")["evidence"]["trace/1"] = "1" * 64
     result = case.run()
     assert result["coverage"]["evidenced_attempts"] == 1
     assert case.violations() == {("B40", "effect_without_entry"): "verified"}

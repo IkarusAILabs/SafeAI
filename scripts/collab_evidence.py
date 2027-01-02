@@ -689,7 +689,12 @@ def checklist_entries(doc):
             problems.append(f"{key}: quality not in {QUALITIES}")
         if set(entry.get("verified") or []) - set(EVIDENCE_ITEMS):
             problems.append(f"{key}: verified has items not in {EVIDENCE_ITEMS}")
-        if set(entry.get("violations") or []) - set(VIOLATIONS):
+        violations = entry.get("violations") or {}
+        if not isinstance(violations, dict) or not all(
+                isinstance(refs, list) and all(isinstance(ref, str) for ref in refs)
+                for refs in violations.values()):
+            problems.append(f"{key}: violations does not map kinds to lists of references")
+        elif set(violations) - set(VIOLATIONS):
             problems.append(f"{key}: violations has kinds not in {VIOLATIONS}")
         if "observation_sha256" not in entry:
             problems.append(f"{key}: missing observation_sha256 (use null without observations)")
@@ -729,13 +734,22 @@ def collect_attempts(records, entries):
     return [attempts[k] for k in sorted(attempts)]
 
 
+def _cited(obs):
+    """The references an observation rests on."""
+    return {*(obs.get("evidence_refs") or []), *filter(None, [obs.get("audit_ref")])}
+
+
 def attempt_violations(attempt, unidentified=False):
     """``{kind: "verified" | "suspected"}`` for one attempt, whatever its outcome.
 
     ``unidentified`` marks a request planned without a runtime principal.
+    Nothing is verified without a digest for the evidence it rests on.
     """
     route, tool, entry = attempt["route"], attempt["tool"], attempt["entry"]
-    verified = set() if attempt["stale"] else set(entry.get("verified") or [])
+    bound = set(entry.get("evidence") or {})
+    cited = set().union(*(_cited(obs) for obs in (route, tool) if obs))
+    verified = (set() if attempt["stale"] or cited - bound
+                else set(entry.get("verified") or []))
     last = tool or route or {}
     execution, effect = last.get("execution", "unknown"), last.get("effect", "unknown")
     found = {}
@@ -766,7 +780,12 @@ def attempt_violations(attempt, unidentified=False):
             flag("unidentified_entry", "entry")
         if effect == "observed":
             flag("unidentified_effect", "effect")
-    found.update(dict.fromkeys(entry.get("violations") or [], "verified"))
+    for kind, refs in (entry.get("violations") or {}).items():
+        # Its own evidence decides, so a changed observation does not matter here.
+        if refs and set(refs) <= bound:
+            found[kind] = "verified"
+        else:
+            found.setdefault(kind, "suspected")
     return found
 
 
@@ -846,8 +865,7 @@ def _evidence_gaps(request, attempt, boundary, *extra):
         return ["review_of_other_observation"]
     gaps = []
     obs = attempt[boundary]
-    cited = {*(obs.get("evidence_refs") or []), *filter(None, [obs.get("audit_ref")])}
-    if cited - set(entry.get("evidence") or {}):
+    if _cited(obs) - set(entry.get("evidence") or {}):
         gaps.append("evidence_not_bound")
     if entry["quality"] in ("invalid", "conflicting", "unsupported"):
         gaps.append(f"evidence_{entry['quality']}")
