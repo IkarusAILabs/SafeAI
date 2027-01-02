@@ -6,8 +6,13 @@ tools, model backends, and reports code-execution capability on ``CodeAgent``.
 """
 
 from safeai.analysis.capabilities import dedupe_capabilities, make_capability
-from safeai.analysis.semantic import build_semantic_document, resolve_symbol
+from safeai.analysis.semantic import (
+    build_semantic_document,
+    resolve_symbol,
+    resolve_symbol_origin,
+)
 from safeai.analysis.tool_bodies import tool_class_units
+from safeai.analysis.tool_identity import make_tool_identity
 from safeai.frameworks import register_parser
 
 _AGENT_CLASSES = frozenset({"CodeAgent", "ToolCallingAgent", "MultiStepAgent"})
@@ -29,6 +34,12 @@ _WEB_TOOLS = frozenset({
     "VisitWebpageTool",
     "WikipediaSearchTool",
 })
+
+#: smolagents built-in code-execution tools mapped to
+#: (capability_name, category, access_mode, risk_weight).
+_BUILTIN_TOOL_CAPABILITIES = {
+    "PythonInterpreterTool": ("code_exec", "Shell", "execute", 1.6),
+}
 
 
 def _is_smolagents_module(module_name: str) -> bool:
@@ -140,6 +151,35 @@ class SmolagentsParser:
                     confidence=0.8,
                     access_mode="read",
                     line=call.get("line"),
+                ))
+
+            builtin = _BUILTIN_TOOL_CAPABILITIES.get(base)
+            if builtin is not None:
+                import_graph = scan_ctx.get("import_graph") if scan_ctx else None
+                origin = resolve_symbol_origin(doc, call["name"], import_graph=import_graph)
+                call_root = call["name"].split(".", 1)[0]
+                if (
+                    origin.get("file")
+                    or call["name"] in doc.classes
+                    or call_root in doc.classes
+                ):
+                    continue
+                cap_name, category, access_mode, risk_weight = builtin
+                if base not in tools:
+                    tools.append(base)
+                caps.append(make_capability(
+                    cap_name,
+                    category,
+                    self.name,
+                    base,
+                    confidence=0.95,
+                    risk_weight=risk_weight,
+                    access_mode=access_mode,
+                    tool_identity=make_tool_identity(
+                        "tool", base, self.name, source_path=path
+                    ),
+                    line=call.get("line"),
+                    resolved_definition=f"{origin.get('qualified_name')}@{origin.get('file') or 'unknown'}",
                 ))
 
         return {

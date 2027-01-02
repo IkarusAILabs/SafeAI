@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **smolagents `PythonInterpreterTool` is recognised as code execution**
+  ([#693](https://github.com/IkarusAILabs/SafeAI/issues/693)). `smolagents` now
+  maps `PythonInterpreterTool` (including aliased, module-attribute, and
+  `smolagents.default_tools` imports) to `code_exec: execute`, while ignoring
+  unused imports, local classes, other packages, and project-defined
+  `smolagents` packages with the same name.
 - **ClickHouse connections are recognised as database access**
   ([#702](https://github.com/IkarusAILabs/SafeAI/issues/702)).
   `clickhouse_connect.get_client()` and `clickhouse_connect.get_async_client()`
