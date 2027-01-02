@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Additional `os` file modification calls are recognised in tool bodies**
+  ([#701](https://github.com/IkarusAILabs/SafeAI/issues/701)). `os.replace`,
+  `os.makedirs`, `os.symlink`, and `os.link` now report `filesystem_access`:
+  `write`, and `os.chmod`, `os.chown`, and `os.truncate` report
+  `filesystem_access`: `mutate` (including `from os import ...` aliases),
+  without matching unrelated `.replace(...)` calls such as `str.replace`.
+  Existing baselines can show new access once.
 - **Selenium and Playwright are linked to the tool that uses them**
   ([#691](https://github.com/IkarusAILabs/SafeAI/issues/691)). A browser
   started in a tool body with `webdriver.Chrome()`, `Firefox()`, `Edge()`,

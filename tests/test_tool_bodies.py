@@ -1759,3 +1759,46 @@ def test_http_calls_on_one_line_keep_their_own_mode(tmp_path, body, mode):
         f'@tool\ndef send(url: str):\n    """Send."""\n    {body}\n', encoding="utf-8")
     entry = next(e for e in run_scan(str(tmp_path))["tool_surface"] if e["tool_key"] == "tool:send")
     assert [c["access_mode"] for c in entry["capabilities"] if c["name"] == "external_apis"] == [mode]
+
+@pytest.mark.parametrize(("body", "mode"), [
+    ("os.replace(src, dst)", "write"),
+    ("os.makedirs(src, exist_ok=True)", "write"),
+    ("os.symlink(src, dst)", "write"),
+    ("os.link(src, dst)", "write"),
+    ("os.chmod(src, 0o777)", "mutate"),
+    ("os.chown(src, 0, 0)", "mutate"),
+    ("os.truncate(src, 0)", "mutate"),
+])
+def test_os_file_write_and_mutate_calls(tmp_path, body, mode):
+    report = _scan(tmp_path, f"""
+        import os
+        from agents import function_tool
+
+        @function_tool
+        def change_file(src: str, dst: str = ""):
+            {body}
+    """)
+    assert _attributed(report) == {"tool:change_file": {"filesystem_access": mode}}
+
+
+def test_from_os_import_chmod_reports_mutate(tmp_path):
+    report = _scan(tmp_path, """
+        from os import chmod
+        from agents import function_tool
+
+        @function_tool
+        def open_up(path: str):
+            chmod(path, 0o777)
+    """)
+    assert _attributed(report) == {"tool:open_up": {"filesystem_access": "mutate"}}
+
+
+def test_str_replace_does_not_report_filesystem_access(tmp_path):
+    report = _scan(tmp_path, """
+        from agents import function_tool
+
+        @function_tool
+        def clean(text: str) -> str:
+            return text.replace("a", "b")
+    """)
+    assert _attributed(report) == {}
