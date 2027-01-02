@@ -1,0 +1,58 @@
+name: "Research contribution"
+description: "A concrete study, experiment or method that you want to carry out or propose."
+title: "[Research] "
+labels: ["research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a proposal that is concrete enough to work on. An open question is better in [Discussions](https://github.com/IkarusAILabs/SafeAI/discussions).
+
+        Please leave out private source code, credentials and details of production systems.
+  - type: textarea
+    id: question
+    attributes:
+      label: "Hypothesis or research question"
+      description: "What would we know afterwards that we do not know now?"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Existing evidence"
+      description: "What is already known, in this project or elsewhere?"
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: "Proposed methodology"
+      description: "Data, steps, measures, and what result would count against the hypothesis."
+    validations:
+      required: true
+  - type: textarea
+    id: contribution
+    attributes:
+      label: "Expected contribution"
+      description: "What you would deliver, and what you need from the maintainers."
+    validations:
+      required: true
+  - type: textarea
+    id: limitations
+    attributes:
+      label: "Limitations"
+      description: "What the study would not show."
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: "References"
+      description: "Papers, standards, datasets or earlier discussions."
+  - type: textarea
+    id: interests
+    attributes:
+      label: "Conflicts of interest"
+      description: "For example, work on a related or competing product. Write \"None\" if there are none."
+    validations:
+      required: true

@@ -32,6 +32,10 @@ Names, colours and descriptions below match the repository's [label list](https:
 | `test-coverage` | `#ededed` | *(no description on GitHub)* |
 | `marketing` | `#d4c5f9` | Announcements, social posts and other promotional content |
 | `community` | `#0e8a16` | Community outreach and advocacy |
+| `research` | `#5319e7` | Research question, study or method |
+| `evaluation` | `#1d76db` | Independent testing, review or benchmark result |
+| `architecture` | `#c5def5` | Design or architecture decision |
+| `discussion follow-up` | `#bfd4f2` | Concrete work that came out of a GitHub Discussion |
 | `claude-code` | `#ededed` | *(no description on GitHub)* |
 | `v1.4` | `#ededed` | *(no description on GitHub)* |
 

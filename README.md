@@ -733,6 +733,16 @@ See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 
 ---
 
+## Community and research
+
+SafeAI is part of the [Ikarus Open Research Community](./docs/community/README.md). You can take part without writing code:
+
+- **Ask or debate:** [Discussions](https://github.com/IkarusAILabs/SafeAI/discussions), for example [Can we establish an open, evidence-based model for AI agent authority?](https://github.com/IkarusAILabs/SafeAI/discussions/710)
+- **Test:** [try SafeAI on a real project](https://github.com/IkarusAILabs/SafeAI/issues/713) and report what it missed.
+- **Review:** [check our methods and results independently](https://github.com/IkarusAILabs/SafeAI/issues/712).
+
+---
+
 ## Community Contributors
 
 SafeAI is built by and for the AI security community. Thank you to all
