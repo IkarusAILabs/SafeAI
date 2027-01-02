@@ -35,8 +35,9 @@ Status labels reflect the actual repository (re-baselined at v2.5.0;
 status rows re-checked at v2.16.0 on 2026-11-06; the current release
 is v2.26.0, 2027-01-01; the benchmark figures, the Credibility track
 and the 2027 items D-2 and D-3 were re-checked against `main` on
-2026-12-07, and the Credibility track again on 2026-12-19; see
-*Repository status* below), not earlier milestone claims:
+2026-12-07, the Credibility track again on 2026-12-19, and the
+benchmark figures again on 2027-01-02; see *Repository status*
+below), not earlier milestone claims:
 
 - **SHIPPED AND VERIFIED** — implemented, tested, and exercised by
   SafeAI's own tests and benchmark corpus. That corpus was written or
@@ -141,8 +142,9 @@ published.
   autonomy, new delegation paths, new credential dependencies,
   infrastructure authority changes.
 - **GOVERN** — should the change be allowed? Deterministic outcomes
-  (`pass | warn | review-required | block | accepted-exception`,
-  `safeai/kya/contract.py: POLICY_OUTCOMES`), each explaining what
+  (`pass | warn | review-required | block | accepted-exception |
+  insufficient-evidence`, `safeai/kya/contract.py: POLICY_OUTCOMES`;
+  the last one since v2.19.0), each explaining what
   changed, why it matters, the evidence, affected tool / capability /
   destination, confidence, responsible policy, and baseline used.
   Scores inform; they never decide.
@@ -235,25 +237,25 @@ authority → REVIEW, with all of the above attached.
 
 ---
 
-## Repository status (verified at v2.5.0; v2.6 benchmark hardened; v2.7 evidence metrics + CI benchmark gate; v2.8 provenance audit + control mappings in JSON/SARIF; v2.10–v2.16 rows updated; benchmark row current at v2.17.0)
+## Repository status (verified at v2.5.0; v2.6 benchmark hardened; v2.7 evidence metrics + CI benchmark gate; v2.8 provenance audit + control mappings in JSON/SARIF; v2.10–v2.16 rows updated; benchmark and manifest rows current at v2.26.0)
 
 | Area | Status | Evidence |
 |---|---|---|
 | Authority diff, ChangeGuard, ESC_* rules, access-mode transitions | SHIPPED AND VERIFIED | `capability_diff.py` schema v2, change classes, `--fail-on-authority-change` |
 | Review lanes, policy-as-code, exceptions + strict mode | SHIPPED AND VERIFIED | `policy.py` lanes, `exceptions.py` scope states, #220 scope-escape review |
 | Provenance/gateability per finding, assurance boundary | SHIPPED AND VERIFIED | Contract v1 enums, manifest + reports |
-| KYA manifest Contract v1, digests, verify | SHIPPED AND VERIFIED | `schemas/safeai-manifest/v1.0.0.json`, `v1.1.0.json` (v2.12), `v1.2.0.json` and `v1.3.0.json` (v2.16), `manifest validate/verify` |
+| KYA manifest Contract v1, digests, verify | SHIPPED AND VERIFIED | `schemas/safeai-manifest/v1.0.0.json`, `v1.1.0.json` (v2.12), `v1.2.0.json` and `v1.3.0.json` (v2.16), `v1.4.0.json` (v2.19), `v1.4.1.json` (v2.24), `manifest validate/verify` |
 | IaC authority evidence (TF + K8s RBAC, identities/grants/bindings, 5 verdicts) | SHIPPED AND VERIFIED | `safeai/iac/`, Lane-B only, benchmark corpus + harness |
 | security_brief reporting layer, decision-support HTML | SHIPPED AND VERIFIED | `safeai/report/security_brief.py`, PR Lane-B sections |
 | Plugin SDK, custom rules, control mappings (taxonomy) | SHIPPED AND VERIFIED | entry points, `rules check`, OWASP/NIST mappings |
 | Registry, suppressions, lifecycle, components, dependency inventory + DEP correlation | SHIPPED AND VERIFIED | SQLite registry, export/import, lockfile |
 | Governance signals, dataflow (heuristic), scorecard, SARIF/JSON/terminal | SHIPPED AND VERIFIED | GOV_*, DATAFLOW_* (gate-inert), scorecard opt-in gating |
 | IaC precision/recall, attribution accuracy, escalation precision | **SHIPPED AND VERIFIED (v2.6 hardened)** | hardened measurements published: `docs/benchmarks/authority/VALIDATION_REPORT.md` (58/58 hold; digest `de9cb45150bd39da1ba793cc0b44420f32451e2ffbb474408f792fddb515c64b`; entity discovery calibrated 1.0; attributable-only 1.0; end-to-end 0.4851 with 69/134 unattributed; change P/R/F1 1.0 on 5; escalation P/R/F1 1.0 on 4 with measured corpus false-escalation 0.0; per-class verdict: capability/identity LANE-A CANDIDATE, authority attribution/change/escalation LANE-B, overall NOT LANE-A READY + unknown veto; provenance: 21 independent / 37 migrated). **Current (tool-body attribution, #334; LangGraph file-access fix, #412; MCP domain-matching fix, #437; adversarial fixtures, #429; capabilities without a rule, #513; S3 clients, #635):** 85/85 hold; end-to-end 0.652 with 71/204 unattributed; change P/R 1.0 on 7; escalation P/R 1.0 on 5 (LANE-A CANDIDATE on this corpus); provenance 58 independent / 27 migrated; digest `2676f7ed…` |
-| Delegation depth (sub-agent scope, indirect authority) | IMPLEMENTED BUT INSUFFICIENTLY VALIDATED (v2.10) | static delegation graph (Claude Code, OpenAI Agents SDK, CrewAI; LangGraph and AutoGen in v2.14) and delegation change types, Lane B; precision pending review (#300); ESC_COMBO proxies kept |
+| Delegation depth (sub-agent scope, indirect authority) | IMPLEMENTED BUT INSUFFICIENTLY VALIDATED (v2.10) | static delegation graph (Claude Code, OpenAI Agents SDK, CrewAI; LangGraph and AutoGen in v2.14) and delegation change types, Lane B; precision pending review (#375, which replaced #300); ESC_COMBO proxies kept |
 | CFN/Helm/serverless IaC | IMPLEMENTED BUT INSUFFICIENTLY VALIDATED (v2.16) | `safeai/iac/cloudformation.py`, `serverless.py`, `helm.py`; Lane B; three pending cases |
 | Curated signed packs, component manifests | PLANNED | process work |
 | Authority attestation object, cross-plane contract, flagship experiment | RESEARCH ITEM (experimental attestation prototype in v2.12; predicate v0.2 with governance metadata in v2.16) | `--experimental-attestation`, `manifest verify --attestation`; unsigned in the Community Edition; §§ below |
-| Public authority benchmark (hardened slice: 58 cases + canonical v2 truth + harness + published measurements) | **SHIPPED AND VERIFIED (v2.6; CI-gated v2.7)** | `tests/benchmarks/authority/` (truth_schema_version 2.0, human-reviewed), `safeai benchmark`, `docs/benchmarks/authority/VALIDATION_REPORT.md`; `authority-benchmark` CI job fails on any case that stops holding |
+| Public authority benchmark (85 cases at v2.26.0, 58 in the v2.6 hardened slice + canonical v2 truth + harness + published measurements) | **SHIPPED AND VERIFIED (v2.6; CI-gated v2.7)** | `tests/benchmarks/authority/` (truth_schema_version 2.0, human-reviewed), `safeai benchmark`, `docs/benchmarks/authority/VALIDATION_REPORT.md`; `authority-benchmark` CI job fails on any case that stops holding |
 | Evidence metrics (evidence-backed / inferred / unattributed authority rates, evidence completeness, finding provenance, unknown authority-dimension rate) | **SHIPPED AND VERIFIED (v2.7)** | `safeai/analysis/evidence_metrics.py`, manifest `summary.evidence_metrics`, JSON report; informational, never gates |
 | Trend charts (`safeai trend`), generic compliance dashboard, AI-BOM-as-CE-core, exploitability AI triage, interactive MCP consent, per-finding risk scores, runtime enforcement in core | OBSOLETE / REMOVE | kept listed so they stay dropped |
 
@@ -268,9 +270,11 @@ v2.4.0. The layer statuses above supersede those markers.
 
 *Framework analysis, tools, MCP, skills, prompts, workflows, capabilities.*
 
-- **SHIPPED AND VERIFIED:** 19+ framework adapters via community plugin
-  SDK (core-team depth on Claude Code, MCP, OpenAI Agents, LangGraph,
-  CrewAI, Cursor, Windsurf; long tail via packs, not core team);
+- **SHIPPED AND VERIFIED:** 28 framework adapters at v2.26.0 via community
+  plugin SDK, 6 rated Partial, 22 Experimental and none Supported yet
+  (`docs/reference/FRAMEWORK_SUPPORT.md`; core-team depth on Claude
+  Code, MCP, OpenAI Agents, LangGraph, CrewAI, Cursor, Windsurf; long
+  tail via packs, not core team);
   config-file adapters; secret/config inventory (names + provenance
   only); destination taxonomy; conservative heuristic dataflow
   (gate-inert); MCP poisoning detection.
@@ -410,7 +414,7 @@ accountable human decisions.*
 ## Layer 8 — Research Validation
 
 - **Agent Authority Benchmark (SHIPPED AND VERIFIED on corpus; publishable
-  dataset still RESEARCH ITEM):** 58-case corpus
+  dataset still RESEARCH ITEM):** 85-case corpus (58 at v2.17.0)
   (`tests/benchmarks/authority/` with canonical v2.0 gold truth:
   capability-escalation, governance-change, delegation-change, MCP,
   IaC-mismatch, unknown-scenario, and targeted attribution/adversarial
@@ -418,8 +422,8 @@ accountable human decisions.*
   classification) + `safeai benchmark` harness (entity/attribution/change/unknown
   PRF with three-state outcomes, determinism digests, 8-area mutation tests)
   + published measurements (`docs/benchmarks/authority/VALIDATION_REPORT.md`;
-  digest at v2.17.0, CI path, `d8e3c02f4cfbac3e442fc27f9a8163d52d3f174c92f07c10be5bbf558f115580`;
-  `de9cb451…` before tool-body attribution, #334).
+  current digest, CI path, `6b73e0b004fc102be451761bc3b7f673deafb367b9521a64b960e568c3c9432f`;
+  `d8e3c02f…` at v2.17.0. The report's change history has the earlier ones).
   Target remainder: publishable dataset + reproducibility package.
 - **Evaluation methodology (IMPLEMENTED, VALIDATED on corpus):**
   entity discovery P/R/F1 (with insufficient_evidence, never 0/1);
@@ -763,7 +767,7 @@ which is where SafeAI should compete.
   `tests/benchmarks/authority-pending/`. Follow-up in v2.9: literal
   `subprocess` / `os.system` commands in LangGraph, CrewAI and AutoGen
   source (detected), and MCP tool names (inferred); nine pending cases
-  in all, review tracked in #296. Still open: parsers that do not model
+  in all, review tracked in #375 (which replaced #296). Still open: parsers that do not model
   subprocess calls (LangChain), and repository-wide credential
   inventory linking.
 - **E2 — Comparative measurement against open-source agent scanners
